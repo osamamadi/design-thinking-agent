@@ -1,0 +1,188 @@
+// One chat turn on the server: save the student message, stream the model, save the reply and
+// update stats. Framework-free (no Next / Firebase imports) so it runs against the in-memory
+// store and the fake provider in tests. The route only adds auth and the real dependencies.
+import { createConversationRepository } from "@/lib/data/conversations";
+import { createMessageRepository, HISTORY_LIMIT } from "@/lib/data/messages";
+import type { ConversationRef } from "@/lib/data/paths";
+import type { DocStore } from "@/lib/data/store";
+import { completeTurn } from "@/lib/data/turns";
+import type { UserSeed } from "@/lib/data/users";
+import { ModelError, type ModelProvider } from "@/lib/gemini/types";
+import { companionMessageId } from "@/lib/ids";
+import { withRetry, type RetryOptions } from "@/lib/retry";
+import type { ChatErrorCode, ChatRequestBody, ChatStreamEvent } from "@/lib/types";
+import { toModelHistory } from "./history";
+import { encodeEvent } from "./ndjson";
+
+export interface ChatTurnDeps {
+  store: DocStore;
+  provider: ModelProvider;
+  systemPrompt: () => Promise<string>;
+  now?: () => number;
+  sleep?: RetryOptions["sleep"];
+  /** Server-side logging only; never sent to the client. */
+  log?: (message: string, details?: Record<string, unknown>) => void;
+}
+
+export interface ChatTurnInput {
+  uid: string;
+  userSeed: UserSeed;
+  body: ChatRequestBody;
+  /** Aborts when the client disconnects or presses stop. */
+  signal: AbortSignal;
+}
+
+export function isAbortError(error: unknown): boolean {
+  return (
+    error instanceof Error && (error.name === "AbortError" || error.name === "APIUserAbortError")
+  );
+}
+
+export function toErrorCode(error: unknown): ChatErrorCode {
+  return error instanceof ModelError ? error.code : "unknown";
+}
+
+/**
+ * Pre-stream work (create conversation, upsert the student message) happens before this
+ * resolves, so a failure there rejects and the route answers with a JSON error.
+ * The returned stream emits NDJSON ChatStreamEvents.
+ */
+export async function startChatTurn(
+  deps: ChatTurnDeps,
+  input: ChatTurnInput,
+): Promise<ReadableStream<Uint8Array>> {
+  const now = deps.now ?? Date.now;
+  const log = deps.log ?? (() => {});
+  const ref: ConversationRef = { uid: input.uid, conversationId: input.body.conversationId };
+  const messages = createMessageRepository(deps.store);
+  const conversations = createConversationRepository(deps.store);
+
+  const startedAt = now();
+  await conversations.ensure(ref, { firstMessageText: input.body.text, now: startedAt });
+  const { message: student } = await messages.upsertStudent(ref, {
+    id: input.body.messageId,
+    text: input.body.text,
+    now: startedAt,
+  });
+  const replyId = companionMessageId(student.id);
+  const existingReply = await messages.get(ref, replyId);
+
+  const abort = new AbortController();
+  const onClientAbort = () => abort.abort();
+  if (input.signal.aborted) abort.abort();
+  else input.signal.addEventListener("abort", onClientAbort, { once: true });
+
+  const encoder = new TextEncoder();
+  let closed = false;
+
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      const emit = (event: ChatStreamEvent) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(encodeEvent(event)));
+        } catch {
+          closed = true;
+        }
+      };
+      const finish = () => {
+        input.signal.removeEventListener("abort", onClientAbort);
+        if (closed) return;
+        closed = true;
+        try {
+          controller.close();
+        } catch {
+          // already closed by the consumer
+        }
+      };
+
+      const run = async () => {
+        if (existingReply) {
+          // Idempotent resend of an answered message: replay the saved reply, count nothing.
+          const conversation = await conversations.get(ref);
+          emit({ type: "delta", text: existingReply.text });
+          emit({ type: "done", messageId: replyId, xp: conversation?.xp ?? 0, unlockedBadges: [] });
+          return;
+        }
+        const history = toModelHistory(await messages.listRecent(ref, HISTORY_LIMIT), student);
+        const systemPrompt = await deps.systemPrompt();
+        const request = { systemPrompt, history, currentText: student.text, signal: abort.signal };
+
+        // Retry only until the first token: open the stream and wait for its first chunk.
+        const first = await withRetry(
+          async () => {
+            const iterator = deps.provider.stream(request)[Symbol.asyncIterator]();
+            return { iterator, result: await iterator.next() };
+          },
+          {
+            signal: abort.signal,
+            sleep: deps.sleep,
+            onRetry: (error, attempt, delayMs) =>
+              log("chat: transient model error, retrying", {
+                attempt,
+                delayMs,
+                error: describe(error),
+              }),
+          },
+        );
+
+        let text = "";
+        let result = first.result;
+        try {
+          while (!result.done) {
+            text += result.value;
+            emit({ type: "delta", text: result.value });
+            if (abort.signal.aborted) break;
+            result = await first.iterator.next();
+          }
+        } catch (error) {
+          if (!isAbortError(error) && !abort.signal.aborted) throw error;
+        }
+
+        if (abort.signal.aborted) {
+          await first.iterator.return?.();
+          if (text) await saveTurn(text, "stopped");
+          return;
+        }
+        if (!text.trim()) throw new ModelError("model_unavailable", false, "Empty model reply");
+        const turn = await saveTurn(text, "complete");
+        emit({
+          type: "done",
+          messageId: replyId,
+          xp: turn.xp,
+          unlockedBadges: turn.unlockedBadges,
+        });
+      };
+
+      const saveTurn = (text: string, status: "complete" | "stopped") =>
+        completeTurn(deps.store, {
+          ref,
+          studentMessageId: student.id,
+          studentText: student.text,
+          companionText: text,
+          status,
+          userSeed: input.userSeed,
+          now: Math.max(now(), startedAt + 1),
+        });
+
+      run()
+        .catch((error: unknown) => {
+          if (abort.signal.aborted && isAbortError(error)) return;
+          log("chat: turn failed", { error: describe(error) });
+          emit({ type: "error", code: toErrorCode(error) });
+        })
+        .finally(finish);
+    },
+    cancel() {
+      closed = true;
+      abort.abort();
+    },
+  });
+}
+
+/** Safe error summary for server logs (no request data, no secrets). */
+export function describe(error: unknown): Record<string, unknown> {
+  if (!(error instanceof Error)) return { value: String(error) };
+  const e = error as Error & { status?: unknown; code?: unknown };
+  return { name: e.name, message: e.message, status: e.status, code: e.code };
+}

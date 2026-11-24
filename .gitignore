@@ -39,3 +39,17 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# phase 1: local firebase + env
+!.env.local.example
+.emulator-data/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+database-debug.log
+.claude/worktrees/
+.qa-screenshots/
+
+# never publish
+public/templates/sela-form.pdf
+.claude/settings.local.json
