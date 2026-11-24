@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { mergeMessages } from "@/lib/chat/merge";
 import { EMPTY_SESSION, getChatSession, type ChatTransport } from "@/lib/chat/session";
 import { subscribeMessages } from "@/lib/data/client";
+import { refreshDevMock } from "@/lib/data/mock-client";
+import { isDevMock } from "@/lib/dev-mock/enabled";
 import type { LoadStatus, Message, UseChatResult } from "@/lib/types";
 import { useFirebaseUser } from "./auth";
 
@@ -55,13 +57,16 @@ export function useChat(conversationId: string): UseChatResult {
     async (body, signal) => {
       if (!user) throw codedError("unauthorized");
       const token = await user.getIdToken();
-      return fetch("/api/chat", {
+      const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(body),
         signal,
         cache: "no-store",
       });
+      // Dev mock mode: the server has saved the student message by now; show it without a poll delay.
+      if (isDevMock()) void refreshDevMock();
+      return response;
     },
     [user],
   );

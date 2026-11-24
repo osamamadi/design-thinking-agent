@@ -49,3 +49,7 @@ ui-debug.log
 database-debug.log
 .claude/worktrees/
 .qa-screenshots/
+
+# never publish
+public/templates/sela-form.pdf
+.claude/settings.local.json
