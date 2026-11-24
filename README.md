@@ -121,7 +121,11 @@ are listed below. Get the values from the project owner; do not paste them in ch
 | `GEMINI_API_KEY`        | Google AI Studio key (https://aistudio.google.com/apikey)                       |
 | `GEMINI_MODEL`          | Model id, read from here and never hardcoded; use any model your key can access |
 
-The same names must be set in the Vercel project (Production) for the deployed site.
+The same names must be set in the Vercel project (Production) for the deployed site. Two Vercel-only settings are also
+needed, otherwise `/api/chat` answers 500 (`firebase-admin` loads the ES-only `jose` package through `require()`):
+
+- Project setting **Node.js Version = 24.x** (the Firebase packages ask for Node 24.12 or newer).
+- Environment variable `NODE_OPTIONS=--experimental-require-module` (Production).
 
 ### 4. Start
 
