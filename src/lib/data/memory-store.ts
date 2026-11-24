@@ -16,12 +16,18 @@ function clone<T>(value: T): T {
   return structuredClone(value);
 }
 
-/** Firestore-like deep merge of maps; arrays and scalars are replaced. */
+/**
+ * Firestore-like deep merge of maps; arrays and scalars are replaced.
+ * Like real Firestore, an EMPTY map in a merge is a leaf value and replaces the existing map
+ * (it does not "merge nothing"), so callers must omit empty maps they don't mean to overwrite.
+ */
 export function deepMerge(target: DocData, source: DocData): DocData {
   const out: DocData = { ...target };
   for (const [key, value] of Object.entries(source)) {
     const current = out[key];
-    out[key] = isPlainObject(value) && isPlainObject(current) ? deepMerge(current, value) : value;
+    const mergeable =
+      isPlainObject(value) && Object.keys(value).length > 0 && isPlainObject(current);
+    out[key] = mergeable ? deepMerge(current, value) : value;
   }
   return out;
 }

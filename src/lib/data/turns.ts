@@ -63,11 +63,16 @@ export async function completeTurn(
     );
     tx.set(studentPath, { counted: true }, { merge: true });
 
-    const badges: DocData = {};
-    for (const id of unlockedBadges) badges[id] = { unlockedAt: now };
     // Merge only what changed, so a concurrent client write (onboardingCompleted) is untouched.
     const userBase: DocData = userData ? {} : newUserDoc(input.userSeed, now);
-    tx.set(userPath, { ...userBase, stats: { studentMessages }, badges }, { merge: true });
+    const userUpdate: DocData = { ...userBase, stats: { studentMessages } };
+    if (unlockedBadges.length > 0) {
+      // Never write an empty `badges` map: in Firestore a merge with {} REPLACES the saved map.
+      const badges: DocData = {};
+      for (const id of unlockedBadges) badges[id] = { unlockedAt: now };
+      userUpdate.badges = badges;
+    }
+    tx.set(userPath, userUpdate, { merge: true });
 
     const convBase: DocData = convData ? {} : newConversationDoc(input.studentText, now);
     tx.set(

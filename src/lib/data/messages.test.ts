@@ -124,6 +124,33 @@ describe("completeTurn", () => {
     expect(store.dump()[paths.user("u1")]).toMatchObject({ stats: { studentMessages: 1 } });
   });
 
+  it("keeps saved badges when a later message unlocks nothing new", async () => {
+    const store = createMemoryStore();
+    const turn = (id: string, now: number) =>
+      completeTurn(store, {
+        ref,
+        studentMessageId: id,
+        studentText: "hi",
+        companionText: "reply",
+        status: "complete",
+        userSeed: seed,
+        now,
+      });
+    await createMessageRepository(store).upsertStudent(ref, { id: "m1", text: "hi", now: 10 });
+    await createMessageRepository(store).upsertStudent(ref, { id: "m2", text: "hi", now: 11 });
+    await createMessageRepository(store).upsertStudent(ref, { id: "m3", text: "hi", now: 12 });
+
+    expect((await turn("m1", 20)).unlockedBadges).toEqual(["first-answer"]);
+    expect((await turn("m2", 30)).unlockedBadges).toEqual([]);
+    expect(store.dump()[paths.user("u1")]).toMatchObject({
+      badges: { "first-answer": { unlockedAt: 20 } },
+    });
+    expect((await turn("m3", 40)).unlockedBadges).toEqual([]);
+    expect(store.dump()[paths.user("u1")]).toMatchObject({
+      badges: { "first-answer": { unlockedAt: 20 } },
+    });
+  });
+
   it("does not overwrite fields the client owns (onboardingCompleted)", async () => {
     const store = createMemoryStore({
       [paths.user("u1")]: {
