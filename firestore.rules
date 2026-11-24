@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// Local emulator rules (Phase 1). Conversations and messages are written by the server
+// (Admin SDK bypasses rules); the client may only read its own tree and mark onboarding done.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.onboardingCompleted == false;
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['onboardingCompleted']);
+
+      match /conversations/{conversationId} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow write: if false;
+
+        match /messages/{messageId} {
+          allow read: if request.auth != null && request.auth.uid == uid;
+          allow write: if false;
+        }
+      }
+    }
+  }
+}

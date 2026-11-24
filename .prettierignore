@@ -1,0 +1,7 @@
+.next
+node_modules
+.emulator-data
+package-lock.json
+docs/PLAN.md
+public
+docs/phase-1.md
