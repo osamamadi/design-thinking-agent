@@ -48,3 +48,4 @@ firestore-debug.log
 ui-debug.log
 database-debug.log
 .claude/worktrees/
+.qa-screenshots/
