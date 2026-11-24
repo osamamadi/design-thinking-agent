@@ -8,6 +8,6 @@ export default defineConfig({
   test: {
     environment: "node",
     passWithNoTests: true, // remove once the first tests land
-    include: ["src/**/*.test.ts", "scripts/**/*.test.mjs"],
+    include: ["src/**/*.test.ts"],
   },
 });

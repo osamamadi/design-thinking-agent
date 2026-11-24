@@ -5,10 +5,6 @@ import { encodeEvent, NDJSON_CONTENT_TYPE } from "@/lib/chat/ndjson";
 import { describe, startChatTurn } from "@/lib/chat/turn";
 import { bearerToken, parseChatRequestBody } from "@/lib/chat/validate";
 import { createAdminStore } from "@/lib/data/admin-store";
-import type { DocStore } from "@/lib/data/store";
-import { isDevMock } from "@/lib/dev-mock/enabled";
-import { getDevMockStore } from "@/lib/dev-mock/server-store";
-import { MOCK_UID, MOCK_USER_SEED } from "@/lib/dev-mock/user";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import { getModelProvider, loadSystemPrompt } from "@/lib/gemini";
 import type { ChatErrorCode } from "@/lib/types";
@@ -35,33 +31,16 @@ function log(message: string, details?: Record<string, unknown>) {
   console.error(`[api/chat] ${message}`, details ?? "");
 }
 
-interface Caller {
-  uid: string;
-  name?: unknown;
-  email?: string;
-  picture?: string;
-}
-
 export async function POST(request: Request): Promise<Response> {
-  // Dev mock mode (DEV_MOCK=1, never in production): fake user, no token check, in-memory store.
-  const devMock = isDevMock();
+  const token = bearerToken(request.headers.get("authorization"));
+  if (!token) return errorResponse("unauthorized");
 
-  let decoded: Caller;
-  if (devMock) {
-    decoded = {
-      uid: MOCK_UID,
-      name: MOCK_USER_SEED.displayName,
-      email: MOCK_USER_SEED.email ?? "",
-    };
-  } else {
-    const token = bearerToken(request.headers.get("authorization"));
-    if (!token) return errorResponse("unauthorized");
-    try {
-      decoded = await getAdminAuth().verifyIdToken(token);
-    } catch (error) {
-      log("token verification failed", describe(error));
-      return errorResponse("unauthorized");
-    }
+  let decoded: Awaited<ReturnType<ReturnType<typeof getAdminAuth>["verifyIdToken"]>>;
+  try {
+    decoded = await getAdminAuth().verifyIdToken(token);
+  } catch (error) {
+    log("token verification failed", describe(error));
+    return errorResponse("unauthorized");
   }
 
   let raw: unknown;
@@ -81,10 +60,9 @@ export async function POST(request: Request): Promise<Response> {
     return errorResponse("model_unavailable");
   }
 
-  const store: DocStore = devMock ? getDevMockStore() : createAdminStore(getAdminDb());
   try {
     const stream = await startChatTurn(
-      { store, provider, systemPrompt: loadSystemPrompt, log },
+      { store: createAdminStore(getAdminDb()), provider, systemPrompt: loadSystemPrompt, log },
       {
         uid: decoded.uid,
         userSeed: {

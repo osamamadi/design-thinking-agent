@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Local emulator rules (Phase 1). Conversations, messages, stats and badges are written by the
+// Firestore security rules (Phase 1). Conversations, messages, stats and badges are written by the
 // server (Admin SDK bypasses rules). The client may only read its own tree, create its own user
 // doc in its initial shape (see newUserDoc in src/lib/data/users.ts) and set onboardingCompleted.
 service cloud.firestore {

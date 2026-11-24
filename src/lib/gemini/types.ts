@@ -1,4 +1,4 @@
-// Model provider interface used by /api/chat. Real: Gemini (`gemini.ts`). Fake: `fake.ts`.
+// Model provider interface used by /api/chat. Implemented by Gemini (`gemini.ts`).
 import type { ChatErrorCode } from "@/lib/types";
 
 export interface ModelTurn {

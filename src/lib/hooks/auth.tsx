@@ -1,8 +1,7 @@
 "use client";
 
 // AuthProvider + useAuth. Mount <AuthProvider> once in the root layout (inside <body>).
-// Google popup sign-in (Auth emulator in dev); first sign-in creates users/{uid}.
-// With DEV_MOCK=1 (dev only) the mock provider in ./mock-auth.tsx is used instead.
+// Google popup sign-in (real Firebase Auth); first sign-in creates users/{uid}.
 import {
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -10,17 +9,20 @@ import {
   signOut as firebaseSignOut,
   type User,
 } from "firebase/auth";
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { ensureUserDoc, setOnboardingCompleted, subscribeUser } from "@/lib/data/client";
 import { newUserDoc } from "@/lib/data/users";
 import { toUserProfile } from "@/lib/data/convert";
-import { isDevMock } from "@/lib/dev-mock/enabled";
-import type { SessionUser } from "@/lib/dev-mock/user";
 import { getClientAuth } from "@/lib/firebase/client";
 import type { UseAuthResult, UserProfile } from "@/lib/types";
-import { AuthContext, type AuthContextValue } from "./auth-context";
-import { MockAuthProvider } from "./mock-auth";
+
+interface AuthContextValue extends UseAuthResult {
+  /** The Firebase user (for ID tokens). Internal to the hooks; pages use `user`. */
+  firebaseUser: User | null;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
 
 interface SessionState {
   firebaseUser: User | null;
@@ -32,16 +34,7 @@ function fallbackProfile(user: User): UserProfile {
   return toUserProfile(user.uid, newUserDoc(user, Date.now()));
 }
 
-/** Mount once in the root layout. Real Firebase auth, or the fake user in dev mock mode. */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  return isDevMock() ? (
-    <MockAuthProvider>{children}</MockAuthProvider>
-  ) : (
-    <FirebaseAuthProvider>{children}</FirebaseAuthProvider>
-  );
-}
-
-function FirebaseAuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<SessionState>({
     firebaseUser: null,
     profile: null,
@@ -127,7 +120,7 @@ export function useAuth(): UseAuthResult {
   return useAuthContext();
 }
 
-/** Internal: the signed-in user (uid + ID token), real or mock. */
-export function useFirebaseUser(): SessionUser | null {
+/** Internal: the Firebase user, for ID tokens and the signed-in uid. */
+export function useFirebaseUser(): User | null {
   return useAuthContext().firebaseUser;
 }

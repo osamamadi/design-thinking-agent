@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryStore } from "@/lib/data/memory-store";
 import { paths } from "@/lib/data/paths";
-import { createFakeProvider, fakeReply } from "@/lib/gemini/fake";
 import { ModelError, type ModelProvider } from "@/lib/gemini/types";
 import type { ChatStreamEvent } from "@/lib/types";
 import { createNdjsonParser } from "./ndjson";
@@ -24,7 +23,29 @@ async function collect(stream: ReadableStream<Uint8Array>): Promise<ChatStreamEv
   return [...out, ...parser.flush()];
 }
 
-function setup(provider: ModelProvider = createFakeProvider({ tokenDelayMs: 0 })) {
+const REPLY_CHUNKS = ["שמעתי ", "אתכם. ", "מי המשתמש?"];
+
+/** A scripted model for these tests: yields fixed chunks. */
+function replyProvider(chunks: string[] = REPLY_CHUNKS): ModelProvider {
+  return {
+    name: "test",
+    async *stream() {
+      for (const chunk of chunks) yield chunk;
+    },
+  };
+}
+
+/** A model that fails before the first token on every call. */
+function failingProvider(error: ModelError): ModelProvider {
+  return {
+    name: "test",
+    async *stream() {
+      throw error;
+    },
+  };
+}
+
+function setup(provider: ModelProvider = replyProvider()) {
   const store = createMemoryStore();
   let clock = 1000;
   const deps: ChatTurnDeps = {
@@ -49,7 +70,7 @@ describe("startChatTurn", () => {
     const { store, run } = setup();
     const events = await collect(await run("m1", "שלום"));
     const text = events.flatMap((e) => (e.type === "delta" ? [e.text] : [])).join("");
-    expect(text).toBe(fakeReply("שלום", 1));
+    expect(text).toBe(REPLY_CHUNKS.join(""));
     expect(events.at(-1)).toEqual({
       type: "done",
       messageId: "m1_r",
@@ -76,8 +97,10 @@ describe("startChatTurn", () => {
   });
 
   it("on a non-transient error: error event, student saved, no companion message", async () => {
-    const { store, run } = setup();
-    const events = await collect(await run("m1", "test [[fail]]"));
+    const { store, run } = setup(
+      failingProvider(new ModelError("model_unavailable", false, "down")),
+    );
+    const events = await collect(await run("m1", "hi"));
     expect(events).toEqual([{ type: "error", code: "model_unavailable" }]);
     const docs = store.dump();
     expect(docs[paths.message(ref, "m1")]).toBeDefined();
@@ -86,15 +109,34 @@ describe("startChatTurn", () => {
   });
 
   it("a failed, unanswered message does not poison the next turn", async () => {
-    const { run } = setup();
-    await collect(await run("m1", "test [[fail]]"));
+    let healthy = false;
+    const provider: ModelProvider = {
+      name: "test",
+      stream: (request) =>
+        healthy
+          ? replyProvider().stream(request)
+          : failingProvider(new ModelError("model_unavailable", false, "down")).stream(request),
+    };
+    const { run } = setup(provider);
+    await collect(await run("m1", "hi"));
+    healthy = true;
     const events = await collect(await run("m2", "second message"));
     expect(events.at(-1)?.type).toBe("done");
   });
 
   it("retries transient errors before the first token", async () => {
-    const { run } = setup();
-    const events = await collect(await run("m1", "[[flaky]] hi"));
+    let calls = 0;
+    const provider: ModelProvider = {
+      name: "test",
+      async *stream(request) {
+        calls++;
+        if (calls <= 2) throw new ModelError("rate_limited", true, "429");
+        yield* replyProvider().stream(request);
+      },
+    };
+    const { run } = setup(provider);
+    const events = await collect(await run("m1", "hi"));
+    expect(calls).toBe(3);
     expect(events.at(-1)?.type).toBe("done");
   });
 

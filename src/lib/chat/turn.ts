@@ -1,6 +1,6 @@
 // One chat turn on the server: save the student message, stream the model, save the reply and
 // update stats. Framework-free (no Next / Firebase imports) so it runs against the in-memory
-// store and the fake provider in tests. The route only adds auth and the real dependencies.
+// store and a scripted provider in tests. The route only adds auth and the real dependencies.
 import { createConversationRepository } from "@/lib/data/conversations";
 import { createMessageRepository, HISTORY_LIMIT } from "@/lib/data/messages";
 import type { ConversationRef } from "@/lib/data/paths";

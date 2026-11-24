@@ -1,8 +1,7 @@
-// Server only. Picks the model provider: GEMINI_FAKE=1 -> deterministic fake, else Gemini.
+// Server only. The model provider for /api/chat (Gemini).
 // Never import from client code (pulls Node-only SDKs).
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { createFakeProvider } from "./fake";
 import { createGeminiProvider } from "./gemini";
 import type { ModelProvider } from "./types";
 
@@ -12,7 +11,7 @@ let cached: ModelProvider | undefined;
 
 export function getModelProvider(): ModelProvider {
   if (cached) return cached;
-  cached = process.env.GEMINI_FAKE === "1" ? createFakeProvider() : createGeminiProvider();
+  cached = createGeminiProvider();
   return cached;
 }
 
