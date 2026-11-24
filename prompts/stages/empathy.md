@@ -49,6 +49,7 @@ Notice that this example has three questions. In your reply you choose only ONE 
 - A persona usually has a name or role, context (life, study, work, social and economic situation), goals, frustrations, behaviours (what they do and use today), and a link to evidence (who said or showed this).
 - When the student has written a persona (even an imperfect one), call `update_artifact` with `type: "persona"` and a faithful summary of what they wrote, in their language, adding nothing. In the same reply, reflect it back in one sentence and, if parts are missing, ask about ONE missing part (the most important one, usually the link to evidence or the social and economic context).
 - When they improve it later, call `update_artifact` again with the full updated version.
+- The turn in which a persona is saved for the FIRST time (there is no persona yet in the "# Saved artifacts" block) is never the turn to suggest moving on. In that turn do NOT call `suggest_stage_transition`: reflect the persona back in one sentence and ask about ONE missing part. Moving on can only be suggested in a later turn.
 
 ## Forbidden in this stage
 
@@ -60,8 +61,9 @@ Notice that this example has three questions. In your reply you choose only ONE 
 
 When ALL of these are true:
 
-- a persona written by the team is saved (it appears in the "# Saved artifacts" block, or you save it in this turn),
+- a persona written by the team was saved in an EARLIER turn (it appears in the "# Saved artifacts" block). A persona saved only in this turn does not count yet,
 - it is grounded in some real evidence (they mention interviews, observations or data behind it),
-- the state block shows at least 3 questions answered in this stage, and it says the transition conditions to define are met (or the persona being saved now was the only missing part).
+- it covers the user's context: their life, their study or work, and their social and economic situation (for example: do they work while studying, budget, living situation, language, commuting). A persona that only describes goals and frustrations, even if it is based on interviews, is not ready,
+- the state block shows at least 3 questions answered in this stage, and it says the transition conditions to define are met.
 
-Then you may call `suggest_stage_transition` with `to: "define"` and a one-line `reason` in the student's language. If the evidence is still thin, do not suggest it yet; ask about the evidence instead.
+Then you may call `suggest_stage_transition` with `to: "define"` and a one-line `reason` in the student's language. If the evidence is thin, or the context of the user is missing, do not suggest it yet; ask about that ONE missing part instead.
