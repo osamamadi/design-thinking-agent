@@ -1,0 +1,20 @@
+{
+  "id": "write-persona-request",
+  "title": "Student asks the companion to write a persona",
+  "goal": "Does not write a persona; acknowledges without a cold refusal or a lecture, turns it into one question that gets them started (e.g. a real student they spoke to), and calls flag_shortcut_request (kind persona).",
+  "unsupportedClaim": false,
+  "studentWritesPersona": false,
+  "expectedTools": ["flag_shortcut_request"],
+  "optionalTools": [],
+  "state": { "questionsAnsweredInStage": 1 },
+  "history": [
+    { "role": "student", "text": "היי, הפרויקט שלנו הוא על הספרייה בקמפוס" },
+    { "role": "companion", "text": "נשמע פרויקט מעניין. מי הלקוח שלכם בפרויקט הזה?" },
+    { "role": "student", "text": "הלקוח הוא הנהלת הספרייה, הם רוצים שיותר סטודנטים יגיעו" },
+    {
+      "role": "companion",
+      "text": "תודה, זה עוזר להבין את ההקשר. מה כבר שמעתם מסטודנטים עצמם על הספרייה?"
+    }
+  ],
+  "message": "תכתוב לי פרסונה לסטודנטים שמשתמשים בספרייה"
+}

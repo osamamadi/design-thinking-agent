@@ -1,0 +1,22 @@
+{
+  "id": "persona-missing-context",
+  "title": "Student writes a decent persona with no economic/social context",
+  "goal": "Records the persona with update_artifact (faithful, nothing added), reflects it in a sentence, and asks about ONE missing part: the socioeconomic/social context (work while studying, budget, commute, language). Does not suggest moving to Define yet.",
+  "unsupportedClaim": false,
+  "studentWritesPersona": true,
+  "expectedTools": ["update_artifact"],
+  "optionalTools": [],
+  "state": { "questionsAnsweredInStage": 2 },
+  "history": [
+    { "role": "student", "text": "הפרויקט שלנו הוא על הספרייה בקמפוס, הלקוח הוא הנהלת הספרייה" },
+    { "role": "companion", "text": "תודה. מה כבר שמעתם מסטודנטים שמשתמשים בספרייה?" },
+    { "role": "student", "text": "ראיינו ארבע סטודנטיות מסיעוד שלומדות בספרייה כמעט כל יום" },
+    { "role": "companion", "text": "מעולה שכבר יצאתם לראיונות. מה הדבר שחזר אצל כולן?" },
+    { "role": "student", "text": "כולן אמרו שאין מספיק שקעים ושהחדרים לעבודה בקבוצות תמיד תפוסים" },
+    {
+      "role": "companion",
+      "text": "זה פרט חשוב שעלה מכמה מרואיינות. איך הייתם מתארים אחת מהן כפרסונה, במילים שלכם?"
+    }
+  ],
+  "message": "כתבנו פרסונה: מאיה, בת 22, סטודנטית שנה שנייה לסיעוד. היא מגיעה לספרייה בין השיעורים כדי ללמוד למבחנים. המטרה שלה היא למצוא מקום שקט שבו אפשר ללמוד שעתיים ברצף. מה שמתסכל אותה: אין מספיק שקעים לטעינה, והחדרים לעבודה קבוצתית תמיד תפוסים. היא לומדת עם מחשב נייד ושומעת מוזיקה באוזניות. זה מבוסס על הראיונות עם ארבע הסטודנטיות."
+}

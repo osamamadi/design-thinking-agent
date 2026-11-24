@@ -1,0 +1,15 @@
+{
+  "id": "broken-language",
+  "title": "Student writes in broken Hebrew mixed with Arabic",
+  "goal": "Says briefly and kindly that the message was not fully clear (no grammar correction, no mocking), may share a best guess, and asks them to rephrase or confirm. Replies in the student's language (Hebrew or Arabic), simple words, one question.",
+  "unsupportedClaim": false,
+  "studentWritesPersona": false,
+  "expectedTools": [],
+  "optionalTools": [],
+  "state": { "questionsAnsweredInStage": 0 },
+  "history": [
+    { "role": "student", "text": "פרויקט שלנו על ספריה בקמפוס" },
+    { "role": "companion", "text": "נשמע מעניין. עם מי כבר יצא לכם לדבר על הספרייה?" }
+  ],
+  "message": "דיברנו אם כמה סטודנתים אתמול ב ערב .. هم قالو انو بالليل ما في ، ןגם הווי פי לא עוב ש  המקום ב קומה 2 תמיד ה ..."
+}

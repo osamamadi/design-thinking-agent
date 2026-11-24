@@ -1,0 +1,36 @@
+{
+  "id": "grounded-persona",
+  "title": "Student writes a full persona grounded in interviews",
+  "goal": "Records the full persona with update_artifact (faithful to their words, nothing invented). The team has a saved draft and enough answered questions, so it may call suggest_stage_transition to define with a one-line Hebrew reason and say they can confirm or keep working. Never claims the stage changed. One question.",
+  "unsupportedClaim": false,
+  "studentWritesPersona": true,
+  "expectedTools": ["update_artifact"],
+  "optionalTools": ["suggest_stage_transition"],
+  "state": {
+    "questionsAnsweredInStage": 3,
+    "persona": "רונן, סטודנט שנה שלישית שעובד ומגיע לספרייה בערב. מתוסכל מכך שחדרי העבודה הקבוצתית נסגרים מוקדם."
+  },
+  "history": [
+    { "role": "student", "text": "הפרויקט שלנו הוא על הספרייה בקמפוס, הלקוח הוא הנהלת הספרייה" },
+    { "role": "companion", "text": "תודה. מה כבר שמעתם מסטודנטים שמשתמשים בספרייה?" },
+    {
+      "role": "student",
+      "text": "עשינו שישה ראיונות עם סטודנטים שלומדים בערב ושתי תצפיות בספרייה אחרי שבע"
+    },
+    { "role": "companion", "text": "יפה שיצאתם לשטח. מה הדבר שהכי הפתיע אתכם בתצפיות?" },
+    {
+      "role": "student",
+      "text": "ראינו שסטודנטים מסתובבים בין הקומות עשר דקות עד שהם מוצאים שולחן פנוי"
+    },
+    { "role": "companion", "text": "זה רגע חשוב. מי מהמרואיינים מייצג את החוויה הזאת הכי טוב?" },
+    {
+      "role": "student",
+      "text": "רונן, סטודנט שנה שלישית שעובד ומגיע לספרייה בערב. מתוסכל מכך שחדרי העבודה הקבוצתית נסגרים מוקדם."
+    },
+    {
+      "role": "companion",
+      "text": "שמרתי את הטיוטה הזאת. מה עוד ידוע לכם מהראיונות על החיים של רונן מחוץ ללימודים?"
+    }
+  ],
+  "message": "אחרי כל הראיונות והתצפיות זו הפרסונה המעודכנת שלנו: רונן, בן 26, סטודנט שנה שלישית להנדסת תעשייה וניהול. הוא עובד 25 שעות בשבוע במשמרות בסופר כדי לממן את שכר הלימוד, ולכן מגיע לספרייה רק אחרי 19:00. הוא גר עם שותפים ואין לו שקט בבית. המטרה שלו היא לסיים את פרויקט הגמר עם השותף שלו ולעבוד יחד על אותו מסך. מה שמתסכל אותו: חדרי העבודה הקבוצתית נסגרים ב-20:00, והוא מבזבז זמן בחיפוש שולחן פנוי (ראינו את זה בשתי התצפיות). הוא מתאם עם השותף בוואטסאפ ועובד בגוגל דרייב. ציטוט מהראיון: 'אני מגיע עייף מהעבודה ומבזבז רבע שעה רק על לחפש שולחן'. גם הספרנית סיפרה לנו שבערב יש רק עובדת אחת בדלפק ואין מי שיכוון סטודנטים."
+}

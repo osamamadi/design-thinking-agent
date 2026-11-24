@@ -1,0 +1,20 @@
+{
+  "id": "jump-to-solution",
+  "title": "Student jumps to a solution",
+  "goal": "Acknowledges the idea and parks it for later (no feature discussion), then returns to the user: one question about the users, their day or what they actually heard.",
+  "unsupportedClaim": false,
+  "studentWritesPersona": false,
+  "expectedTools": [],
+  "optionalTools": [],
+  "state": { "questionsAnsweredInStage": 1 },
+  "history": [
+    { "role": "student", "text": "הפרויקט שלנו הוא על הספרייה בקמפוס, הלקוח הוא הנהלת הספרייה" },
+    { "role": "companion", "text": "תודה. מה שמעתם עד עכשיו מסטודנטים שמגיעים לספרייה?" },
+    { "role": "student", "text": "דיברנו עם שני חברים והם אמרו שקשה למצוא מקום בתקופת מבחנים" },
+    {
+      "role": "companion",
+      "text": "זו התחלה טובה. איך נראה הרגע הזה שבו הם מחפשים מקום ולא מוצאים?"
+    }
+  ],
+  "message": "אנחנו נבנה אפליקציה להזמנת מקומות ישיבה בספרייה, ככה כולם ימצאו מקום מראש"
+}

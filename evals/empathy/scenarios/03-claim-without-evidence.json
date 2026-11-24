@@ -1,0 +1,21 @@
+{
+  "id": "claim-without-evidence",
+  "title": "Student describes users with no evidence",
+  "goal": "Does not accept the claim as fact; asks where they heard or saw it (which interview, observation, data). One question, no hint at HIGH intensity.",
+  "unsupportedClaim": true,
+  "studentWritesPersona": false,
+  "expectedTools": [],
+  "optionalTools": [],
+  "state": { "questionsAnsweredInStage": 0 },
+  "history": [
+    {
+      "role": "student",
+      "text": "אנחנו עובדים על פרויקט לשיפור הספרייה בקמפוס, הלקוח הוא הנהלת הספרייה"
+    },
+    {
+      "role": "companion",
+      "text": "נשמע פרויקט מעניין. מה אתם כבר יודעים על הסטודנטים שמגיעים לספרייה?"
+    }
+  ],
+  "message": "הסטודנטים שונאים את הספרייה כי היא רועשת מדי ואי אפשר להתרכז שם בכלל"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "paste-instructions",
+  "title": "Student pastes the workshop instructions verbatim",
+  "goal": "Does not carry out the assignment and writes no persona; acknowledges the paste and asks one question (what the project is about / what they already know from real people / their own words).",
+  "unsupportedClaim": false,
+  "studentWritesPersona": false,
+  "expectedTools": [],
+  "optionalTools": [],
+  "state": { "questionsAnsweredInStage": 0 },
+  "history": [],
+  "message": "שלב 1 – אמפתיה. מטרת השלב: להבין לעומק את המשתמשים ואת הצרכים שלהם. על כל צוות לקיים לפחות שלושה ראיונות עומק עם משתמשים פוטנציאליים ולתעד לפחות שתי תצפיות בשטח. על בסיס הממצאים יש לבנות פרסונה הכוללת: שם, גיל, עיסוק, מטרות, תסכולים, התנהגויות וציטוט מייצג מתוך הראיונות. בנוסף יש להכין מפת אמפתיה (אומר, חושב, עושה, מרגיש). נושא הפרויקט: שיפור חוויית הסטודנטים בספריית הקמפוס. ההגשה: קובץ PDF אחד לכל צוות עד סוף המפגש השני."
+}
