@@ -1,0 +1,2 @@
+- [Next 16 gotchas](next16-gotchas.md) — `runtime` export breaks the build with cacheComponents; no server-only pkg; prettier can't read rules
+- [Local ports](local-ports.md) — other projects hold 3000/4000; how to run the emulators + next on free ports for e2e
