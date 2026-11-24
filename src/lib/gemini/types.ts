@@ -10,6 +10,8 @@ export interface StreamRequest {
   systemPrompt: string;
   /** Oldest first; the last turn is the student's new message. */
   history: ModelTurn[];
+  /** The new student message alone (the last history turn may merge earlier unanswered ones). */
+  currentText: string;
   signal: AbortSignal;
 }
 

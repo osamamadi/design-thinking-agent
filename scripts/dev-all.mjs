@@ -55,6 +55,35 @@ function waitForPort(port, timeoutMs = 120_000) {
   });
 }
 
+function isPortFree(port) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ port, host: "127.0.0.1" });
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.once("error", () => {
+      socket.destroy();
+      resolve(true);
+    });
+  });
+}
+
+async function checkPortsFree() {
+  // UI port too: the emulators refuse to start when it is taken (must match firebase.json).
+  const required = { 9099: "Auth emulator", 8080: "Firestore emulator", 4000: "Emulator UI" };
+  const taken = [];
+  for (const [port, name] of Object.entries(required)) {
+    if (!(await isPortFree(Number(port)))) taken.push(`${port} (${name})`);
+  }
+  if (taken.length > 0) {
+    fail(
+      `Port(s) already in use: ${taken.join(", ")}.\n` +
+        "Another emulator or dev server is probably running. Stop it and try again.",
+    );
+  }
+}
+
 const children = [];
 let shuttingDown = false;
 
@@ -103,6 +132,7 @@ process.on("SIGINT", () => shutdown(0));
 process.on("SIGTERM", () => shutdown(0));
 
 checkJava();
+await checkPortsFree();
 const firebaseBin = resolveBin("firebase-tools", "lib/bin/firebase.js");
 const nextBin = resolveBin("next", "dist/bin/next");
 

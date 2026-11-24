@@ -85,6 +85,13 @@ describe("startChatTurn", () => {
     expect(docs[paths.user("u1")]).toBeUndefined();
   });
 
+  it("a failed, unanswered message does not poison the next turn", async () => {
+    const { run } = setup();
+    await collect(await run("m1", "test [[fail]]"));
+    const events = await collect(await run("m2", "second message"));
+    expect(events.at(-1)?.type).toBe("done");
+  });
+
   it("retries transient errors before the first token", async () => {
     const { run } = setup();
     const events = await collect(await run("m1", "[[flaky]] hi"));

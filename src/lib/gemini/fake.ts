@@ -65,8 +65,8 @@ export function createFakeProvider(options: FakeProviderOptions = {}): ModelProv
   const slowDelay = options.slowTokenDelayMs ?? 300;
   return {
     name: "fake",
-    async *stream({ history, signal }: StreamRequest) {
-      const last = history.at(-1)?.text ?? "";
+    async *stream({ history, currentText, signal }: StreamRequest) {
+      const last = currentText;
       if (last.includes(FAKE_FAIL_TRIGGER)) {
         await sleep(200, signal);
         throw new ModelError("model_unavailable", false, "Fake provider: forced failure");

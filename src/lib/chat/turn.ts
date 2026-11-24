@@ -106,7 +106,7 @@ export async function startChatTurn(
         }
         const history = toModelHistory(await messages.listRecent(ref, HISTORY_LIMIT), student);
         const systemPrompt = await deps.systemPrompt();
-        const request = { systemPrompt, history, signal: abort.signal };
+        const request = { systemPrompt, history, currentText: student.text, signal: abort.signal };
 
         // Retry only until the first token: open the stream and wait for its first chunk.
         const first = await withRetry(
