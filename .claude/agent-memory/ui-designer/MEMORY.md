@@ -1,0 +1,2 @@
+- [Workshop-wall design tokens](design_tokens_workshop_wall.md) — palette, stage colours, Rubik font, radii, bubble/bidi patterns for Design Thinking Agent
+- [Next 16 + QA gotchas](next16_app_gotchas.md) — dropped-segment error, Suspense for pathname, stale HMR, playwright-core via global n8n

@@ -1,26 +1,280 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens — "Workshop wall" direction.
+ * Whiteboard paper, marker-indigo ink, and six stage colours that read like the
+ * sticky notes on a Design Thinking wall. One family (Rubik) for Hebrew, Arabic
+ * and Latin; JetBrains Mono for code only.
+ *
+ * Theme switching: <html data-theme="light|dark"> is set before hydration by the
+ * inline script in layout.tsx (system preference by default, persisted toggle).
+ * Every colour is a CSS variable so Tailwind utilities (bg-surface, text-ink,
+ * text-stage-empathy-ink ...) follow the theme automatically.
+ */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+
+  /* Base */
+  --c-paper: #f6f5f1; /* app background, whiteboard white */
+  --c-surface: #ffffff; /* cards, bubbles, sidebar */
+  --c-surface-2: #eeece6; /* sunken areas, hover, skeleton */
+  --c-line: #dedad1; /* borders, dividers */
+  --c-ink: #1f1b2e; /* body text, plum-black */
+  --c-muted: #5b5670; /* secondary text, 7:1 on surface */
+  --c-faint: #6a657e; /* placeholders, timestamps, >=4.5:1 on paper and surface */
+
+  /* Brand: marker indigo + post-it yellow */
+  --c-primary: #4433cc;
+  --c-primary-hover: #3727b0;
+  --c-on-primary: #ffffff;
+  --c-primary-soft: #e9e6fb;
+  --c-primary-ink: #3a2bb3; /* indigo text on light surfaces */
+  --c-note: #ffd84d; /* the "thinking" highlight, used sparingly */
+  --c-on-note: #2a2100;
+
+  /* Feedback */
+  --c-danger: #b42335;
+  --c-danger-soft: #fbe5e8;
+  --c-success: #17734a;
+
+  /* Stage colours: fill (shapes), ink (text, AA on surface), soft (tinted bg) */
+  --c-empathy: #e0467c;
+  --c-empathy-ink: #ad2257;
+  --c-empathy-soft: #fde6ee;
+  --c-define: #f08a24;
+  --c-define-ink: #9c4b00;
+  --c-define-soft: #fdead6;
+  --c-diverge: #f2c230;
+  --c-diverge-ink: #7a5a00;
+  --c-diverge-soft: #fbf1cc;
+  --c-converge: #2fa56b;
+  --c-converge-ink: #156b45;
+  --c-converge-soft: #dcf2e5;
+  --c-prototype: #3a7bea;
+  --c-prototype-ink: #1d53b3;
+  --c-prototype-soft: #e0eafc;
+  --c-test: #8a5ce6;
+  --c-test-ink: #6234c0;
+  --c-test-soft: #ece3fc;
+
+  /* Plum-tinted shadows, never neutral grey */
+  --sh-1: 0 1px 2px rgb(31 27 46 / 0.06), 0 1px 1px rgb(31 27 46 / 0.04);
+  --sh-2: 0 2px 4px rgb(31 27 46 / 0.05), 0 6px 16px -4px rgb(31 27 46 / 0.1);
+  --sh-3: 0 12px 32px -8px rgb(31 27 46 / 0.22), 0 4px 8px rgb(31 27 46 / 0.06);
+  --sh-note: 0 1px 0 rgb(31 27 46 / 0.08), 0 8px 14px -8px rgb(31 27 46 / 0.35);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --c-paper: #14121c;
+  --c-surface: #1d1a28;
+  --c-surface-2: #272336;
+  --c-line: #363149;
+  --c-ink: #f1eff7;
+  --c-muted: #b3aec6;
+  --c-faint: #918ba6;
+
+  --c-primary: #9488ff;
+  --c-primary-hover: #aaa0ff;
+  --c-on-primary: #14121c;
+  --c-primary-soft: #2b2652;
+  --c-primary-ink: #b4abff;
+  --c-note: #ffd84d;
+  --c-on-note: #2a2100;
+
+  --c-danger: #ff8a96;
+  --c-danger-soft: #3d1a22;
+  --c-success: #7fdcaa;
+
+  --c-empathy: #f06a9a;
+  --c-empathy-ink: #ff9fc1;
+  --c-empathy-soft: #3a1a2a;
+  --c-define: #f59a45;
+  --c-define-ink: #ffbd80;
+  --c-define-soft: #3a2614;
+  --c-diverge: #f5cf4c;
+  --c-diverge-ink: #ffe08a;
+  --c-diverge-soft: #352d12;
+  --c-converge: #45c287;
+  --c-converge-ink: #86e0b4;
+  --c-converge-soft: #12321f;
+  --c-prototype: #5a93f2;
+  --c-prototype-ink: #a6c6ff;
+  --c-prototype-soft: #172846;
+  --c-test: #a07cf0;
+  --c-test-ink: #cab3ff;
+  --c-test-soft: #2a1e46;
+
+  --sh-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --sh-2: 0 2px 4px rgb(0 0 0 / 0.3), 0 8px 18px -6px rgb(0 0 0 / 0.5);
+  --sh-3: 0 16px 40px -8px rgb(0 0 0 / 0.65), 0 4px 10px rgb(0 0 0 / 0.35);
+  --sh-note: 0 1px 0 rgb(0 0 0 / 0.3), 0 10px 16px -8px rgb(0 0 0 / 0.7);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Fonts (CSS variables injected by next/font in layout.tsx) */
+  --font-sans: var(--font-rubik), "Rubik", system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "Cascadia Code", monospace;
+
+  --color-paper: var(--c-paper);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-line: var(--c-line);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-faint: var(--c-faint);
+  --color-primary: var(--c-primary);
+  --color-primary-hover: var(--c-primary-hover);
+  --color-on-primary: var(--c-on-primary);
+  --color-primary-soft: var(--c-primary-soft);
+  --color-primary-ink: var(--c-primary-ink);
+  --color-note: var(--c-note);
+  --color-on-note: var(--c-on-note);
+  --color-danger: var(--c-danger);
+  --color-danger-soft: var(--c-danger-soft);
+  --color-success: var(--c-success);
+
+  --color-stage-empathy: var(--c-empathy);
+  --color-stage-empathy-ink: var(--c-empathy-ink);
+  --color-stage-empathy-soft: var(--c-empathy-soft);
+  --color-stage-define: var(--c-define);
+  --color-stage-define-ink: var(--c-define-ink);
+  --color-stage-define-soft: var(--c-define-soft);
+  --color-stage-diverge: var(--c-diverge);
+  --color-stage-diverge-ink: var(--c-diverge-ink);
+  --color-stage-diverge-soft: var(--c-diverge-soft);
+  --color-stage-converge: var(--c-converge);
+  --color-stage-converge-ink: var(--c-converge-ink);
+  --color-stage-converge-soft: var(--c-converge-soft);
+  --color-stage-prototype: var(--c-prototype);
+  --color-stage-prototype-ink: var(--c-prototype-ink);
+  --color-stage-prototype-soft: var(--c-prototype-soft);
+  --color-stage-test: var(--c-test);
+  --color-stage-test-ink: var(--c-test-ink);
+  --color-stage-test-soft: var(--c-test-soft);
+
+  /* Radii: hierarchy, not one radius on everything */
+  --radius-xs: 4px; /* chips, code */
+  --radius-sm: 8px; /* inputs, small buttons */
+  --radius-md: 12px; /* buttons, list rows */
+  --radius-lg: 18px; /* cards, bubbles */
+  --radius-xl: 28px; /* hero panels, sheets */
+
+  --shadow-1: var(--sh-1);
+  --shadow-2: var(--sh-2);
+  --shadow-3: var(--sh-3);
+  --shadow-note: var(--sh-note);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@theme {
+  /* 4px spacing base (Tailwind default --spacing: 0.25rem) plus named layout sizes */
+  --spacing-sidebar: 18rem;
+  --spacing-sidebar-collapsed: 4.5rem;
+  --spacing-topbar: 3.75rem;
+  --spacing-measure: 46rem; /* chat column, ~70 Hebrew characters */
+
+  /* Type scale: 1.2 minor third from a 16px base */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.35rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.65rem;
+  --text-lg: 1.2rem;
+  --text-lg--line-height: 1.8rem;
+  --text-xl: 1.44rem;
+  --text-xl--line-height: 2rem;
+  --text-2xl: 1.728rem;
+  --text-2xl--line-height: 2.25rem;
+  --text-3xl: 2.0736rem;
+  --text-3xl--line-height: 2.5rem;
+  --text-4xl: 2.986rem;
+  --text-4xl--line-height: 3.3rem;
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-drift: drift 22s ease-in-out infinite alternate;
+  --animate-blink: blink 1.2s ease-in-out infinite;
+
+  @keyframes drift {
+    from {
+      transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+    to {
+      transform: translate3d(-3%, 4%, 0) rotate(8deg);
+    }
+  }
+  @keyframes blink {
+    0%,
+    80%,
+    100% {
+      opacity: 0.25;
+      transform: translateY(0);
+    }
+    40% {
+      opacity: 1;
+      transform: translateY(-3px);
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  body {
+    background: var(--c-paper);
+    color: var(--c-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "kern";
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: var(--c-note);
+    color: var(--c-on-note);
+  }
+  :focus-visible {
+    outline: 2.5px solid var(--c-primary);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  /* Code is always LTR, even inside RTL text */
+  code,
+  pre,
+  kbd,
+  samp {
+    font-family: var(--font-mono);
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--c-line) transparent;
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+  .break-anywhere {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Non-Framer animation respects reduced motion. Framer uses MotionConfig reducedMotion="user". */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

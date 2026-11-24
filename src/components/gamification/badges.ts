@@ -1,0 +1,16 @@
+import { Footprints, HeartHandshake, Lightbulb, Shovel, type LucideIcon } from "lucide-react";
+import type { BadgeId } from "@/lib/types";
+
+export interface BadgeMeta {
+  icon: LucideIcon;
+  /** Tailwind classes for the unlocked sticker. */
+  fill: string;
+  ink: string;
+}
+
+export const badgeMeta: Record<BadgeId, BadgeMeta> = {
+  "first-answer": { icon: Footprints, fill: "bg-stage-diverge", ink: "text-on-note" },
+  "ten-messages": { icon: Shovel, fill: "bg-stage-test", ink: "text-on-note" },
+  "empathy-explorer": { icon: HeartHandshake, fill: "bg-stage-empathy", ink: "text-on-note" },
+  "idea-storm": { icon: Lightbulb, fill: "bg-stage-define", ink: "text-on-note" },
+};
