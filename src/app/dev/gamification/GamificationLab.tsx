@@ -11,6 +11,7 @@ import { Celebration } from "@/components/gamification/Celebration";
 import { ProgressRing } from "@/components/gamification/ProgressRing";
 import { StageJourneyBar } from "@/components/gamification/StageJourneyBar";
 import { journeyPercent, stageTone } from "@/components/gamification/stages";
+import { StageLab } from "./StageLab";
 
 type Badges = UserProfile["badges"];
 
@@ -104,6 +105,8 @@ export function GamificationLab() {
         <StageJourneyBar stage={null} />
         <StageJourneyBar stage={null} loading />
       </section>
+
+      <StageLab />
 
       <BadgeUnlock badges={fresh} onDismiss={() => setFresh([])} />
       <Celebration show={party} onDone={() => setParty(false)} />

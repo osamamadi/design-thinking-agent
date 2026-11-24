@@ -1,11 +1,13 @@
 // Raw document data -> domain types. Tolerant of missing fields (defaults) and of both
 // Firestore Timestamps (client listeners) and epoch ms numbers (DocStore), so it is shared.
+import { isStageId } from "@/lib/stage/order";
 import {
   BADGE_IDS,
-  STAGES,
+  type Artifacts,
   type Conversation,
   type Message,
-  type StageId,
+  type PendingTransition,
+  type StageHistoryEntry,
   type UserProfile,
 } from "@/lib/types";
 import type { DocData } from "./store";
@@ -25,8 +27,36 @@ const str = (value: unknown, fallback = ""): string =>
   typeof value === "string" ? value : fallback;
 const num = (value: unknown): number =>
   typeof value === "number" && Number.isFinite(value) ? value : 0;
-const isStage = (value: unknown): value is StageId =>
-  typeof value === "string" && (STAGES as readonly string[]).includes(value);
+const isStage = isStageId;
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function toHistoryEntry(value: unknown): StageHistoryEntry[] {
+  if (!isRecord(value) || !isStage(value.from) || !isStage(value.to)) return [];
+  return [
+    {
+      from: value.from,
+      to: value.to,
+      at: toMillis(value.at),
+      initiatedBy: value.initiatedBy === "agent" ? "agent" : "student",
+      messagesInStage: num(value.messagesInStage),
+    },
+  ];
+}
+
+function toArtifacts(value: unknown): Artifacts {
+  const artifacts: Artifacts = {};
+  const persona = isRecord(value) ? value.persona : undefined;
+  if (isRecord(persona) && typeof persona.content === "string") {
+    artifacts.persona = { content: persona.content, updatedAt: toMillis(persona.updatedAt) };
+  }
+  return artifacts;
+}
+
+function toPendingTransition(value: unknown): PendingTransition | null {
+  if (!isRecord(value) || !isStage(value.to)) return null;
+  return { to: value.to, reason: str(value.reason), suggestedAt: toMillis(value.suggestedAt) };
+}
 
 export function toMessage(id: string, data: DocData): Message {
   return {
@@ -38,16 +68,25 @@ export function toMessage(id: string, data: DocData): Message {
   };
 }
 
+/** Older docs (Phase 1) lack the stage fields; they get the defaults of a new conversation. */
 export function toConversation(id: string, data: DocData): Conversation {
   const completed = Array.isArray(data.completedStages) ? data.completedStages.filter(isStage) : [];
+  const createdAt = toMillis(data.createdAt);
   return {
     id,
     title: str(data.title),
-    createdAt: toMillis(data.createdAt),
+    createdAt,
     updatedAt: toMillis(data.updatedAt),
     messageCount: num(data.messageCount),
     stage: isStage(data.stage) ? data.stage : "empathy",
+    stageEnteredAt: data.stageEnteredAt === undefined ? createdAt : toMillis(data.stageEnteredAt),
+    stageHistory: Array.isArray(data.stageHistory) ? data.stageHistory.flatMap(toHistoryEntry) : [],
     completedStages: completed,
+    questionsAnsweredInStage: num(data.questionsAnsweredInStage),
+    messagesInStage: num(data.messagesInStage),
+    artifacts: toArtifacts(data.artifacts),
+    pendingTransition: toPendingTransition(data.pendingTransition),
+    shortcutRequests: num(data.shortcutRequests),
     xp: num(data.xp),
   };
 }

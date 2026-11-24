@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useChat, useConversation } from "@/lib/hooks";
+import { useChat, useConversation, useStageActions } from "@/lib/hooks";
 import { ChatView } from "@/components/chat/ChatView";
 
 // TODO(developer): swap for a Firestore auto-id if preferred (contract: id generated on the client).
@@ -12,6 +12,7 @@ const newConversationId = () => `c-${crypto.randomUUID()}`;
 export function NewChatScreen() {
   const [id] = useState(newConversationId);
   const chat = useChat(id);
+  const stageActions = useStageActions(id);
   const { conversation } = useConversation(id);
 
   useEffect(() => {
@@ -21,6 +22,11 @@ export function NewChatScreen() {
   }, [conversation, id]);
 
   return (
-    <ChatView chat={chat} conversation={conversation} onReload={() => window.location.reload()} />
+    <ChatView
+      chat={chat}
+      conversation={conversation}
+      onReload={() => window.location.reload()}
+      stageActions={stageActions}
+    />
   );
 }

@@ -32,6 +32,39 @@ export interface UserProfile {
   badges: Partial<Record<BadgeId, { unlockedAt: number }>>;
 }
 
+/** How hard the companion holds back, computed on the server (docs/phase-2-contract.md). */
+export type Intensity = "HIGH" | "MEDIUM" | "LOW";
+
+export type StageInitiator = "agent" | "student";
+
+export interface StageHistoryEntry {
+  from: StageId;
+  to: StageId;
+  at: number;
+  initiatedBy: StageInitiator;
+  /** Messages (student + companion) exchanged in `from` before leaving it. */
+  messagesInStage: number;
+}
+
+/** The persona as the student wrote it; the companion only summarises their words. */
+export interface PersonaArtifact {
+  content: string;
+  updatedAt: number;
+}
+
+/** Accumulated outputs of the stages. Only `persona` exists in Phase 2. */
+export interface Artifacts {
+  persona?: PersonaArtifact;
+}
+
+/** The companion suggested moving on; waits for the student to confirm or dismiss. */
+export interface PendingTransition {
+  to: StageId;
+  reason: string;
+  suggestedAt: number;
+}
+
+/** A conversation = one project for now. Stage fields are written by the server only. */
 export interface Conversation {
   id: string;
   title: string;
@@ -39,7 +72,17 @@ export interface Conversation {
   updatedAt: number;
   messageCount: number;
   stage: StageId;
+  stageEnteredAt: number;
+  stageHistory: StageHistoryEntry[];
   completedStages: StageId[];
+  /** Meaningful student replies to a companion question, in the current stage. */
+  questionsAnsweredInStage: number;
+  /** Messages (student + companion) in the current stage. */
+  messagesInStage: number;
+  artifacts: Artifacts;
+  pendingTransition: PendingTransition | null;
+  /** How many times the student asked the companion to do the work (flag_shortcut_request). */
+  shortcutRequests: number;
   xp: number;
 }
 
@@ -82,6 +125,18 @@ export type ChatStreamEvent =
     }
   | { type: "error"; code: ChatErrorCode };
 
+/** POST /api/stage request body (ID token in `Authorization: Bearer <token>`). */
+export type StageActionBody = { conversationId: string } & (
+  | { action: "confirm" } // accept the pending transition suggested by the companion
+  | { action: "dismiss" } // "not yet": clear the pending transition
+  | { action: "back"; to: StageId } // move to any EARLIER stage
+);
+
+export type StageErrorCode = ChatErrorCode | "not_found" | "not_allowed";
+
+/** POST /api/stage response (JSON). HTTP status: 200 ok, 400/401/403/404/500 otherwise. */
+export type StageActionResult = { ok: true; stage: StageId } | { ok: false; code: StageErrorCode };
+
 export type LoadStatus = "loading" | "ready" | "error";
 
 // ---- Hook signatures (single import point: "@/lib/hooks") ----
@@ -102,6 +157,17 @@ export interface UseConversationsResult {
 export interface UseConversationResult {
   status: LoadStatus;
   conversation: Conversation | null; // null while loading or for a not-yet-saved new chat
+}
+
+export interface UseStageActionsResult {
+  /** True while a stage request is in flight. */
+  pending: boolean;
+  error: StageErrorCode | null;
+  /** Each resolves true on success. Failures set `error` (never throw). */
+  confirmTransition: () => Promise<boolean>;
+  dismissTransition: () => Promise<boolean>;
+  goBack: (to: StageId) => Promise<boolean>;
+  clearError: () => void;
 }
 
 export interface UseChatResult {

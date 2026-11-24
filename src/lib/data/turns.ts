@@ -1,6 +1,9 @@
 // Finishing a chat turn atomically: save the companion reply, then update user stats, badges,
-// conversation xp / messageCount / updatedAt. Idempotent per student message (`counted` flag),
-// so a resend of an already answered message never double-counts.
+// conversation xp / messageCount / updatedAt, the stage counters and the effects of the turn's
+// tool calls. Idempotent per student message (`counted` flag), so a resend of an already
+// answered message never double-counts.
+import { applyToolCalls, type AppliedTools } from "@/lib/agent/apply";
+import type { ToolCallChunk } from "@/lib/gemini/types";
 import type { BadgeId, PersistedMessageStatus } from "@/lib/types";
 import { newlyUnlockedBadges, nextConversationXp } from "@/lib/gamification";
 import { companionMessageId } from "@/lib/ids";
@@ -20,6 +23,10 @@ export interface CompleteTurnInput {
   /** Used only if the user doc does not exist yet (server got the turn before the client). */
   userSeed: UserSeed;
   now: number;
+  /** The student message answered a companion question (src/lib/stage isQuestionAnswered). */
+  questionAnswered?: boolean;
+  /** Model tool calls of this turn; applied only when `status` is `complete`. */
+  toolCalls?: Pick<ToolCallChunk, "name" | "args">[];
 }
 
 export interface CompleteTurnResult {
@@ -28,6 +35,8 @@ export interface CompleteTurnResult {
   unlockedBadges: BadgeId[];
   /** False when this student message had already been counted. */
   counted: boolean;
+  /** What happened to the tool calls (for server logs); absent when none were applied. */
+  tools?: AppliedTools;
 }
 
 export async function completeTurn(
@@ -74,13 +83,33 @@ export async function completeTurn(
     }
     tx.set(userPath, userUpdate, { merge: true });
 
-    const convBase: DocData = convData ? {} : newConversationDoc(input.studentText, now);
-    tx.set(
-      convPath,
-      { ...convBase, xp, messageCount: conv.messageCount + 2, updatedAt: now },
-      { merge: true },
-    );
+    const questionsAnsweredInStage =
+      conv.questionsAnsweredInStage + (input.questionAnswered ? 1 : 0);
+    const messagesInStage = conv.messagesInStage + 2;
+    const calls = input.status === "complete" ? (input.toolCalls ?? []) : [];
+    const tools =
+      calls.length > 0
+        ? applyToolCalls({ ...conv, questionsAnsweredInStage, messagesInStage }, calls, now)
+        : undefined;
 
-    return { companionMessageId: replyId, xp, unlockedBadges, counted: true };
+    const convBase: DocData = convData ? {} : newConversationDoc(input.studentText, now);
+    const convUpdate: DocData = {
+      ...convBase,
+      xp,
+      messageCount: conv.messageCount + 2,
+      updatedAt: now,
+      questionsAnsweredInStage,
+      messagesInStage,
+    };
+    // Write only non-empty maps (a merge with {} would replace the saved artifacts).
+    const effects = tools?.effects ?? {};
+    if (effects.persona) convUpdate.artifacts = { persona: effects.persona };
+    if (effects.pendingTransition) convUpdate.pendingTransition = effects.pendingTransition;
+    if (effects.shortcutRequests !== undefined) {
+      convUpdate.shortcutRequests = effects.shortcutRequests;
+    }
+    tx.set(convPath, convUpdate, { merge: true });
+
+    return { companionMessageId: replyId, xp, unlockedBadges, counted: true, tools };
   });
 }

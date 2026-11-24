@@ -14,6 +14,7 @@ export interface ConversationRepository {
   ): Promise<{ conversation: Conversation; created: boolean }>;
 }
 
+/** A new conversation starts at Empathy with empty stage state. */
 export function newConversationDoc(firstMessageText: string, now: number) {
   return {
     title: makeTitle(firstMessageText),
@@ -21,7 +22,15 @@ export function newConversationDoc(firstMessageText: string, now: number) {
     updatedAt: now,
     messageCount: 0,
     stage: "empathy",
+    stageEnteredAt: now,
+    stageHistory: [],
     completedStages: [],
+    questionsAnsweredInStage: 0,
+    messagesInStage: 0,
+    // Safe here: this doc is only written with create() or as the base of a missing doc.
+    artifacts: {},
+    pendingTransition: null,
+    shortcutRequests: 0,
     xp: 0,
   };
 }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { MessageCircleQuestion } from "lucide-react";
 import { he } from "@/i18n/he";
-import type { Conversation, UseChatResult } from "@/lib/types";
+import type { Conversation, UseChatResult, UseStageActionsResult } from "@/lib/types";
 import { buttonClasses } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -15,6 +15,8 @@ import { StageJourneyBar } from "@/components/gamification/StageJourneyBar";
 import { stageTone } from "@/components/gamification/stages";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
+import { StageStrip } from "./StageStrip";
+import { StageTransitionCard } from "./StageTransitionCard";
 
 export interface ChatViewProps {
   chat: UseChatResult;
@@ -22,12 +24,17 @@ export interface ChatViewProps {
   /** True for /chat/[id] when the conversation is missing after loading. */
   notFound?: boolean;
   onReload?: () => void;
+  /** Stage requests (/api/stage). Without them the back control and transition card are hidden. */
+  stageActions?: UseStageActionsResult;
 }
 
 /** Composition of the chat screen. All data comes in through props (from the hooks). */
-export function ChatView({ chat, conversation, notFound, onReload }: ChatViewProps) {
+export function ChatView({ chat, conversation, notFound, onReload, stageActions }: ChatViewProps) {
   const waiting = chat.isStreaming && !chat.messages.some((m) => m.status === "streaming");
   const stage = conversation?.stage ?? "empathy";
+  const loading = chat.status === "loading";
+  // Stage controls need a saved conversation (the server owns every stage field).
+  const actions = conversation && !notFound ? stageActions : undefined;
 
   return (
     <section aria-label={he.chat.regionLabel} className="flex h-full min-h-0 flex-col">
@@ -40,12 +47,20 @@ export function ChatView({ chat, conversation, notFound, onReload }: ChatViewPro
             color={stageTone[stage].cssFill}
           />
         }
+        bottom={
+          <StageStrip
+            stage={stage}
+            loading={loading}
+            actions={actions}
+            persona={conversation?.artifacts.persona}
+          />
+        }
       >
         <div className="mx-auto w-full max-w-md px-1 sm:px-3">
           <StageJourneyBar
             stage={stage}
             completed={conversation?.completedStages ?? []}
-            loading={chat.status === "loading"}
+            loading={loading}
           />
         </div>
       </TopBar>
@@ -78,6 +93,12 @@ export function ChatView({ chat, conversation, notFound, onReload }: ChatViewPro
         />
       )}
 
+      {actions && (
+        <StageTransitionCard
+          transition={conversation?.pendingTransition ?? null}
+          actions={actions}
+        />
+      )}
       <Composer
         onSend={(t) => void chat.send(t)}
         onStop={chat.stop}

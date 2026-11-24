@@ -6,7 +6,8 @@ import { describe, startChatTurn } from "@/lib/chat/turn";
 import { bearerToken, parseChatRequestBody } from "@/lib/chat/validate";
 import { createAdminStore } from "@/lib/data/admin-store";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
-import { getModelProvider, loadSystemPrompt } from "@/lib/gemini";
+import { getModelProvider } from "@/lib/gemini";
+import { buildSystemPrompt } from "@/lib/prompt";
 import type { ChatErrorCode } from "@/lib/types";
 
 // No `runtime` export: it is rejected with cacheComponents, and Node.js is already the default.
@@ -62,7 +63,7 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const stream = await startChatTurn(
-      { store: createAdminStore(getAdminDb()), provider, systemPrompt: loadSystemPrompt, log },
+      { store: createAdminStore(getAdminDb()), provider, systemPrompt: buildSystemPrompt, log },
       {
         uid: decoded.uid,
         userSeed: {

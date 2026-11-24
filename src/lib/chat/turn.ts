@@ -1,23 +1,39 @@
-// One chat turn on the server: save the student message, stream the model, save the reply and
-// update stats. Framework-free (no Next / Firebase imports) so it runs against the in-memory
-// store and a scripted provider in tests. The route only adds auth and the real dependencies.
+// One chat turn on the server: save the student message, build the layered system prompt from
+// the stage state, stream the model (text + tool calls), save the reply, the stage counters and
+// the tool effects in one transaction. Framework-free (no Next / Firebase imports) so it runs
+// against the in-memory store and a scripted provider in tests. The route only adds auth and
+// the real dependencies.
+import { TOOL_DECLARATIONS } from "@/lib/agent/tools";
+import { isAbortError, streamModelReply, type ModelReply } from "@/lib/agent/reply";
 import { createConversationRepository } from "@/lib/data/conversations";
 import { createMessageRepository, HISTORY_LIMIT } from "@/lib/data/messages";
 import type { ConversationRef } from "@/lib/data/paths";
 import type { DocStore } from "@/lib/data/store";
 import { completeTurn } from "@/lib/data/turns";
 import type { UserSeed } from "@/lib/data/users";
-import { ModelError, type ModelProvider } from "@/lib/gemini/types";
+import { ModelError, type ModelProvider, type ToolCallChunk } from "@/lib/gemini/types";
 import { companionMessageId } from "@/lib/ids";
-import { withRetry, type RetryOptions } from "@/lib/retry";
+import { promptStateFor, type PromptState } from "@/lib/prompt/state";
+import type { RetryOptions } from "@/lib/retry";
+import { isQuestionAnswered, previousCompanionText } from "@/lib/stage/intensity";
 import type { ChatErrorCode, ChatRequestBody, ChatStreamEvent } from "@/lib/types";
 import { toModelHistory } from "./history";
 import { encodeEvent } from "./ndjson";
 
+export { isAbortError };
+
 export interface ChatTurnDeps {
   store: DocStore;
   provider: ModelProvider;
-  systemPrompt: () => Promise<string>;
+  /** Builds the system prompt for this turn's stage state (src/lib/prompt buildSystemPrompt). */
+  systemPrompt: (state: PromptState) => Promise<string>;
+  /**
+   * When the model calls tools but writes no text, make ONE follow-up call to get the text.
+   * Default true; the evals turn it off (the turn then fails with an empty reply).
+   */
+  toolFollowUp?: boolean;
+  /** Observer for the raw model reply (evals); called before the turn is saved. */
+  onModelReply?: (reply: ModelReply) => void;
   now?: () => number;
   sleep?: RetryOptions["sleep"];
   /** Server-side logging only; never sent to the client. */
@@ -30,12 +46,6 @@ export interface ChatTurnInput {
   body: ChatRequestBody;
   /** Aborts when the client disconnects or presses stop. */
   signal: AbortSignal;
-}
-
-export function isAbortError(error: unknown): boolean {
-  return (
-    error instanceof Error && (error.name === "AbortError" || error.name === "APIUserAbortError")
-  );
 }
 
 export function toErrorCode(error: unknown): ChatErrorCode {
@@ -58,7 +68,10 @@ export async function startChatTurn(
   const conversations = createConversationRepository(deps.store);
 
   const startedAt = now();
-  await conversations.ensure(ref, { firstMessageText: input.body.text, now: startedAt });
+  const { conversation } = await conversations.ensure(ref, {
+    firstMessageText: input.body.text,
+    now: startedAt,
+  });
   const { message: student } = await messages.upsertStudent(ref, {
     id: input.body.messageId,
     text: input.body.text,
@@ -99,53 +112,47 @@ export async function startChatTurn(
       const run = async () => {
         if (existingReply) {
           // Idempotent resend of an answered message: replay the saved reply, count nothing.
-          const conversation = await conversations.get(ref);
+          const saved = await conversations.get(ref);
           emit({ type: "delta", text: existingReply.text });
-          emit({ type: "done", messageId: replyId, xp: conversation?.xp ?? 0, unlockedBadges: [] });
+          emit({ type: "done", messageId: replyId, xp: saved?.xp ?? 0, unlockedBadges: [] });
           return;
         }
-        const history = toModelHistory(await messages.listRecent(ref, HISTORY_LIMIT), student);
-        const systemPrompt = await deps.systemPrompt();
-        const request = { systemPrompt, history, currentText: student.text, signal: abort.signal };
-
-        // Retry only until the first token: open the stream and wait for its first chunk.
-        const first = await withRetry(
-          async () => {
-            const iterator = deps.provider.stream(request)[Symbol.asyncIterator]();
-            return { iterator, result: await iterator.next() };
-          },
-          {
-            signal: abort.signal,
-            sleep: deps.sleep,
-            onRetry: (error, attempt, delayMs) =>
-              log("chat: transient model error, retrying", {
-                attempt,
-                delayMs,
-                error: describe(error),
-              }),
-          },
+        const recent = await messages.listRecent(ref, HISTORY_LIMIT);
+        const questionAnswered = isQuestionAnswered(
+          student.text,
+          previousCompanionText(recent, student),
+        );
+        const systemPrompt = await deps.systemPrompt(
+          promptStateFor(conversation, questionAnswered),
         );
 
-        let text = "";
-        let result = first.result;
-        try {
-          while (!result.done) {
-            text += result.value;
-            emit({ type: "delta", text: result.value });
-            if (abort.signal.aborted) break;
-            result = await first.iterator.next();
-          }
-        } catch (error) {
-          if (!isAbortError(error) && !abort.signal.aborted) throw error;
-        }
+        const reply = await streamModelReply({
+          provider: deps.provider,
+          request: {
+            systemPrompt,
+            history: toModelHistory(recent, student),
+            currentText: student.text,
+            signal: abort.signal,
+            tools: TOOL_DECLARATIONS,
+          },
+          followUp: deps.toolFollowUp ?? true,
+          onText: (text) => emit({ type: "delta", text }),
+          sleep: deps.sleep,
+          log,
+          describe,
+        });
+        deps.onModelReply?.(reply);
 
-        if (abort.signal.aborted) {
-          await first.iterator.return?.();
-          if (text) await saveTurn(text, "stopped");
+        if (reply.aborted) {
+          if (reply.text) await saveTurn(reply.text, "stopped", questionAnswered, []);
           return;
         }
-        if (!text.trim()) throw new ModelError("model_unavailable", false, "Empty model reply");
-        const turn = await saveTurn(text, "complete");
+        if (!reply.text.trim())
+          throw new ModelError("model_unavailable", false, "Empty model reply");
+        const turn = await saveTurn(reply.text, "complete", questionAnswered, reply.toolCalls);
+        for (const ignored of turn.tools?.ignored ?? []) {
+          log("chat: ignored invalid tool call", { name: ignored.name, reason: ignored.reason });
+        }
         emit({
           type: "done",
           messageId: replyId,
@@ -154,7 +161,12 @@ export async function startChatTurn(
         });
       };
 
-      const saveTurn = (text: string, status: "complete" | "stopped") =>
+      const saveTurn = (
+        text: string,
+        status: "complete" | "stopped",
+        questionAnswered: boolean,
+        toolCalls: ToolCallChunk[],
+      ) =>
         completeTurn(deps.store, {
           ref,
           studentMessageId: student.id,
@@ -163,6 +175,8 @@ export async function startChatTurn(
           status,
           userSeed: input.userSeed,
           now: Math.max(now(), startedAt + 1),
+          questionAnswered,
+          toolCalls,
         });
 
       run()

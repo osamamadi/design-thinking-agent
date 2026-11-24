@@ -10,4 +10,7 @@ metadata:
 - Dev server HMR can serve stale server modules -> fake hydration mismatches; restart before trusting them. Stopping the background shell does not kill node on Windows: find the PID on the port and stop it.
 - Visual QA: no Playwright in the project; a playwright-core exists under the global n8n install (`npm root -g`/n8n/node_modules/playwright-core) and works with system Chrome via executablePath. Keep scripts in the scratchpad, never add deps.
 
+- `Date.now()` (incl. relativeDay() default arg) evaluated during render of a prerendered client page logs "unstable value Date.now()" (cacheComponents). Use fixed mock times; put clock reads in a child that only mounts when shown.
+- Never run `prettier --write` on whole folders here: it rewrites CRLF working copies to LF and dirties every file. Format only the files you changed (if it happens, `git checkout -- <file>` per file; a piped while-loop failed silently once).
+
 **Why:** cost real time in Phase 1. **How to apply:** check these first when a page errors in dev or screenshots are needed. Related: [[design-tokens-workshop-wall]].

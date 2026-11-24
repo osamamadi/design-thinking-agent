@@ -15,5 +15,7 @@ Visual direction (Phase 1, 2026-11-24): "workshop wall" - whiteboard paper, mark
 - Patterns: student bubble = post-it tint at inline END, companion = white card at START with logo avatar; StartNewCard is the one tilted post-it; StageJourneyBar is the signature element.
 - Bidi: use textDir() from components/ui/bidi.ts instead of dir="auto" for titles/messages (a Hebrew sentence opening with an English term must stay RTL). Hebrew one-letter prefix before English uses U+2011 non-breaking hyphen.
 
+- Phase 2 (2026-11-24) stage UI: a quiet StageStrip row under the journey bar (TopBar `bottom` slot) = current stage label + back control (icon-only <sm) + persona chip at the inline end. StageTransitionCard = next stage's soft tint with a tilted, numbered sticky note in the stage fill (the one playful element); success is a small tinted note that self-dismisses. Popovers anchor to the strip (`anchor="container"`, width min(20rem,100%)) so they never overflow at 375px. Stage action errors use he.stage.errors (he.errors is developer-owned and says "your message was saved"). The failed button turns into "נסו שוב" instead of adding a third button.
+
 **Why:** brief asked warm/playful/not childish; avoided cream+terracotta and SaaS-card defaults.
 **How to apply:** reuse these tokens/patterns in later phases; don't introduce new accent colours without reason. See [[next16-app-gotchas]].

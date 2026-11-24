@@ -6,6 +6,28 @@ export interface ModelTurn {
   text: string;
 }
 
+/** Provider-neutral function declaration (a small JSON-schema subset: string parameters only). */
+export interface ToolDeclaration {
+  name: string;
+  description: string;
+  parameters: {
+    properties: Record<string, { type: "string"; description: string; enum?: string[] }>;
+    required: string[];
+  };
+}
+
+/** A function call predicted by the model. `id` / `signature` are opaque provider data. */
+export interface ToolCallChunk {
+  type: "tool_call";
+  name: string;
+  args: Record<string, unknown>;
+  id?: string;
+  /** Gemini thought signature; must be echoed back in a follow-up request. */
+  signature?: string;
+}
+
+export type ModelChunk = { type: "text"; text: string } | ToolCallChunk;
+
 export interface StreamRequest {
   systemPrompt: string;
   /** Oldest first; the last turn is the student's new message. */
@@ -13,12 +35,19 @@ export interface StreamRequest {
   /** The new student message alone (the last history turn may merge earlier unanswered ones). */
   currentText: string;
   signal: AbortSignal;
+  /** Functions the model may call. */
+  tools?: ToolDeclaration[];
+  /**
+   * Follow-up request: the model answered the history with these calls and no text. The provider
+   * appends them and a `{ ok: true }` response for each, and asks for text only (no new calls).
+   */
+  toolCalls?: ToolCallChunk[];
 }
 
 export interface ModelProvider {
   readonly name: string;
-  /** Yields text chunks. Must stop (throw an AbortError or return) once `signal` aborts. */
-  stream(request: StreamRequest): AsyncIterable<string>;
+  /** Yields text and tool-call chunks. Must stop (throw an AbortError or return) once `signal` aborts. */
+  stream(request: StreamRequest): AsyncIterable<ModelChunk>;
 }
 
 /** Provider error with a client-safe code. `transient` decides whether it is retried. */

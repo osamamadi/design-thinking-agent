@@ -1,8 +1,9 @@
 // Real Gemini provider (official @google/genai). Server only. Model ONLY from GEMINI_MODEL,
 // key ONLY from GEMINI_API_KEY; neither is ever logged or sent to the client.
 // Never import from client code (pulls Node-only SDKs).
-import { ApiError, GoogleGenAI } from "@google/genai";
+import { ApiError, GoogleGenAI, type GenerateContentResponse } from "@google/genai";
 import { isTransientError } from "@/lib/retry";
+import { toChunks, toConfig, toContents } from "./mapping";
 import { ModelError, type ModelProvider, type StreamRequest } from "./types";
 
 /** Maps SDK / network errors to a client-safe ModelError. */
@@ -34,13 +35,14 @@ export function createGeminiProvider(): ModelProvider {
   const ai = new GoogleGenAI({ apiKey });
   return {
     name: "gemini",
-    async *stream({ systemPrompt, history, signal }: StreamRequest) {
-      let response: AsyncGenerator<{ text?: string }>;
+    async *stream(request: StreamRequest) {
+      const { signal } = request;
+      let response: AsyncGenerator<GenerateContentResponse>;
       try {
         response = await ai.models.generateContentStream({
           model,
-          contents: history.map((turn) => ({ role: turn.role, parts: [{ text: turn.text }] })),
-          config: { systemInstruction: systemPrompt, abortSignal: signal },
+          contents: toContents(request),
+          config: toConfig(request),
         });
       } catch (error) {
         throw toModelError(error);
@@ -48,8 +50,7 @@ export function createGeminiProvider(): ModelProvider {
       try {
         for await (const chunk of response) {
           if (signal.aborted) return;
-          const text = chunk.text;
-          if (text) yield text;
+          yield* toChunks(chunk);
         }
       } catch (error) {
         if (signal.aborted) return;

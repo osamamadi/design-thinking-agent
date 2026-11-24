@@ -1,0 +1,40 @@
+// Validation of the /api/stage request body and response codes (pure, shared by route and hook).
+import { isValidId } from "@/lib/ids";
+import type { StageActionBody, StageErrorCode } from "@/lib/types";
+import { isStageId } from "./order";
+
+export function parseStageActionBody(value: unknown): StageActionBody | null {
+  if (typeof value !== "object" || value === null) return null;
+  const v = value as Record<string, unknown>;
+  if (!isValidId(v.conversationId)) return null;
+  const conversationId = v.conversationId;
+  if (v.action === "confirm" || v.action === "dismiss") return { conversationId, action: v.action };
+  if (v.action === "back" && isStageId(v.to)) return { conversationId, action: "back", to: v.to };
+  return null;
+}
+
+const STAGE_ERROR_CODES: readonly StageErrorCode[] = [
+  "unauthorized",
+  "rate_limited",
+  "model_unavailable",
+  "invalid_request",
+  "network",
+  "unknown",
+  "not_found",
+  "not_allowed",
+];
+
+export function isStageErrorCode(value: unknown): value is StageErrorCode {
+  return (STAGE_ERROR_CODES as readonly unknown[]).includes(value);
+}
+
+export const STAGE_ERROR_STATUS: Record<StageErrorCode, number> = {
+  invalid_request: 400,
+  unauthorized: 401,
+  not_allowed: 403,
+  not_found: 404,
+  rate_limited: 429,
+  model_unavailable: 503,
+  network: 502,
+  unknown: 500,
+};

@@ -1,36 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { createMemoryStore } from "@/lib/data/memory-store";
 import { paths } from "@/lib/data/paths";
 import { ModelError, type ModelProvider } from "@/lib/gemini/types";
-import type { ChatStreamEvent } from "@/lib/types";
-import { createNdjsonParser } from "./ndjson";
-import { startChatTurn, type ChatTurnDeps } from "./turn";
-
-const ref = { uid: "u1", conversationId: "c1" };
-const seed = { displayName: "Dana", email: "d@example.com", photoURL: null };
-const instantSleep = async () => {};
-
-async function collect(stream: ReadableStream<Uint8Array>): Promise<ChatStreamEvent[]> {
-  const parser = createNdjsonParser();
-  const decoder = new TextDecoder();
-  const out: ChatStreamEvent[] = [];
-  const reader = stream.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    out.push(...parser.push(decoder.decode(value, { stream: true })));
-  }
-  return [...out, ...parser.flush()];
-}
+import { collect, ref, setup as baseSetup, text } from "./turn-test-utils";
 
 const REPLY_CHUNKS = ["שמעתי ", "אתכם. ", "מי המשתמש?"];
 
-/** A scripted model for these tests: yields fixed chunks. */
+/** A scripted model for these tests: yields fixed text chunks. */
 function replyProvider(chunks: string[] = REPLY_CHUNKS): ModelProvider {
   return {
     name: "test",
     async *stream() {
-      for (const chunk of chunks) yield chunk;
+      for (const chunk of chunks) yield text(chunk);
     },
   };
 }
@@ -45,25 +25,7 @@ function failingProvider(error: ModelError): ModelProvider {
   };
 }
 
-function setup(provider: ModelProvider = replyProvider()) {
-  const store = createMemoryStore();
-  let clock = 1000;
-  const deps: ChatTurnDeps = {
-    store,
-    provider,
-    systemPrompt: async () => "system",
-    now: () => (clock += 10),
-    sleep: instantSleep,
-  };
-  const run = (messageId: string, text: string, signal = new AbortController().signal) =>
-    startChatTurn(deps, {
-      uid: "u1",
-      userSeed: seed,
-      body: { conversationId: "c1", messageId, text },
-      signal,
-    });
-  return { store, run };
-}
+const setup = (provider: ModelProvider = replyProvider()) => baseSetup(provider);
 
 describe("startChatTurn", () => {
   it("streams deltas then done, and persists both messages + stats", async () => {
@@ -146,7 +108,7 @@ describe("startChatTurn", () => {
       name: "test",
       async *stream() {
         calls++;
-        yield "partial";
+        yield text("partial");
         throw new ModelError("model_unavailable", true, "mid");
       },
     };
@@ -179,10 +141,10 @@ describe("startChatTurn", () => {
     const provider: ModelProvider = {
       name: "test",
       async *stream({ signal }) {
-        yield "first ";
+        yield text("first ");
         controller.abort();
         if (signal.aborted) return;
-        yield "never";
+        yield text("never");
       },
     };
     const { store, run } = setup(provider);
