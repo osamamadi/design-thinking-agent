@@ -49,9 +49,19 @@ export function GamificationLab() {
 
       <section className="flex flex-col gap-5 rounded-xl border border-line bg-surface p-6">
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" onClick={() => setI(Math.max(0, i - 1))}>{he.dev.prevStage}</Button>
+          <Button variant="secondary" onClick={() => setI(Math.max(0, i - 1))}>
+            {he.dev.prevStage}
+          </Button>
           <Button onClick={advance}>{he.dev.celebrate}</Button>
-          <Button variant="ghost" onClick={() => { setI(0); setBadges({}); }}>{he.dev.reset}</Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setI(0);
+              setBadges({});
+            }}
+          >
+            {he.dev.reset}
+          </Button>
           <span className={`ms-auto text-sm font-medium ${stageTone[stage].ink}`}>
             {he.dev.stage}: {he.stages[stage].label} (<bdi>{he.stages[stage].name}</bdi>)
           </span>
@@ -60,7 +70,11 @@ export function GamificationLab() {
         <StageJourneyBar stage={stage} completed={completed} />
         <div className="flex flex-wrap items-center gap-6">
           <ProgressRing size="lg" value={pct} label={he.gamification.overallProgress} />
-          <ProgressRing value={pct} label={he.gamification.conversationProgress} color={stageTone[stage].cssFill} />
+          <ProgressRing
+            value={pct}
+            label={he.gamification.conversationProgress}
+            color={stageTone[stage].cssFill}
+          />
           <ProgressRing size="sm" value={pct} label={he.gamification.conversationProgress} />
           <ProgressRing size="md" value={0} label={he.dev.emptyState} />
           <ProgressRing size="md" value={0} loading label={he.dev.loadingState} />
@@ -69,10 +83,20 @@ export function GamificationLab() {
 
       <section className="flex flex-col gap-5 rounded-xl border border-line bg-surface p-6">
         <div className="flex flex-wrap gap-2">
-          <Button variant="note" onClick={unlockNext}>{he.dev.unlock}</Button>
+          <Button variant="note" onClick={unlockNext}>
+            {he.dev.unlock}
+          </Button>
           {(["ready", "loading", "error"] as const).map((s) => (
-            <Button key={s} variant={listStatus === s ? "primary" : "ghost"} onClick={() => setListStatus(s)}>
-              {s === "ready" ? he.dev.readyState : s === "loading" ? he.dev.loadingState : he.dev.errorState}
+            <Button
+              key={s}
+              variant={listStatus === s ? "primary" : "ghost"}
+              onClick={() => setListStatus(s)}
+            >
+              {s === "ready"
+                ? he.dev.readyState
+                : s === "loading"
+                  ? he.dev.loadingState
+                  : he.dev.errorState}
             </Button>
           ))}
         </div>

@@ -12,13 +12,27 @@ export interface ErrorStateProps {
   className?: string;
 }
 
-export function ErrorState({ title, body, onRetry, retryLabel = he.common.retry, compact, className }: ErrorStateProps) {
+export function ErrorState({
+  title,
+  body,
+  onRetry,
+  retryLabel = he.common.retry,
+  compact,
+  className,
+}: ErrorStateProps) {
   return (
     <div
       role="alert"
-      className={cx("flex flex-col items-center text-center", compact ? "gap-2 py-5" : "gap-4 py-12", className)}
+      className={cx(
+        "flex flex-col items-center text-center",
+        compact ? "gap-2 py-5" : "gap-4 py-12",
+        className,
+      )}
     >
-      <span className="grid size-11 place-items-center rounded-full bg-danger-soft text-danger" aria-hidden>
+      <span
+        className="grid size-11 place-items-center rounded-full bg-danger-soft text-danger"
+        aria-hidden
+      >
         <CircleAlert className="size-5" />
       </span>
       <div className="flex max-w-sm flex-col gap-1">

@@ -14,7 +14,14 @@ export interface CelebrationProps {
 const PIECES = Array.from({ length: 14 }, (_, i) => {
   const angle = (i / 14) * Math.PI * 2 + (i % 2 ? 0.2 : -0.1);
   const dist = 90 + ((i * 37) % 60);
-  const colors = ["--c-empathy", "--c-define", "--c-diverge", "--c-converge", "--c-prototype", "--c-test"];
+  const colors = [
+    "--c-empathy",
+    "--c-define",
+    "--c-diverge",
+    "--c-converge",
+    "--c-prototype",
+    "--c-test",
+  ];
   return {
     x: Math.cos(angle) * dist,
     y: Math.sin(angle) * dist,
@@ -56,7 +63,9 @@ export function Celebration({ show, onDone }: CelebrationProps) {
             PIECES.map((p, i) => (
               <motion.span
                 key={i}
-                className={p.square ? "absolute size-3 rounded-[2px]" : "absolute h-1.5 w-4 rounded-full"}
+                className={
+                  p.square ? "absolute size-3 rounded-[2px]" : "absolute h-1.5 w-4 rounded-full"
+                }
                 style={{ background: p.color }}
                 initial={{ x: 0, y: 0, opacity: 1, rotate: 0, scale: 0.6 }}
                 animate={{ x: p.x, y: p.y + 30, opacity: 0, rotate: p.rotate * 3, scale: 1 }}

@@ -20,7 +20,7 @@ export const he = {
   },
   auth: {
     title: "ברוכים הבאים",
-    lede: "שותף לחשיבה שמלווה את הצוות שלכם משלב ה-Empathy ועד ה-Test.",
+    lede: "שותף לחשיבה שמלווה את הצוות שלכם משלב ה‑Empathy ועד ה‑Test.",
     signInWithGoogle: "המשך עם Google",
     signingIn: "מתחברים…",
     signInError: "ההתחברות לא הצליחה. נסו שוב.",
@@ -41,7 +41,7 @@ export const he = {
     slides: [
       {
         title: "הכירו את המלווה",
-        body: "שותף לחשיבה שעובד עם הצוות שלכם לאורך כל סדנת ה-Design Thinking.",
+        body: "שותף לחשיבה שעובד עם הצוות שלכם לאורך כל סדנת ה‑Design Thinking.",
       },
       {
         title: "הוא שואל יותר משהוא עונה",
@@ -53,7 +53,7 @@ export const he = {
       },
       {
         title: "מבינים לפני שפותרים",
-        body: "ב-Empathy מכירים את האנשים ואת ההקשר שלהם. ב-Define מנסחים את הבעיה במילים שלכם.",
+        body: "ב‑Empathy מכירים את האנשים ואת ההקשר שלהם. ב‑Define מנסחים את הבעיה במילים שלכם.",
       },
       {
         title: "פותחים, ואז בוחרים",
@@ -129,10 +129,10 @@ export const he = {
     loadError: "לא הצלחנו לטעון את השיחה.",
     notFoundTitle: "השיחה לא נמצאה",
     notFoundBody: "אולי היא נמחקה, או שהקישור לא מלא.",
-    sentAt: (time: string) => `נשלח ב-${time}`,
+    sentAt: (time: string) => `נשלח ב‑${time}`,
   },
   gamification: {
-    journeyLabel: "מסע ה-Design Thinking",
+    journeyLabel: "מסע ה‑Design Thinking",
     completed: "הושלם",
     current: "השלב הנוכחי",
     upcoming: "בהמשך",
@@ -146,9 +146,9 @@ export const he = {
     badgesError: "לא הצלחנו לטעון את התגים.",
     locked: "נעול",
     unlocked: "נפתח",
-    unlockedOn: (date: string) => `נפתח ב-${date}`,
+    unlockedOn: (date: string) => `נפתח ב‑${date}`,
     newBadge: "תג חדש",
-    stageDone: (stage: string) => `סיימתם את שלב ה-${stage}`,
+    stageDone: (stage: string) => `סיימתם את שלב ה‑${stage}`,
     keepGoing: "ממשיכים",
   },
   stages: {

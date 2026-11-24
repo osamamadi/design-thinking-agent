@@ -13,7 +13,8 @@ let seq = 0;
 const newId = () => `mock-${Date.now().toString(36)}-${(seq++).toString(36)}`;
 
 export function useChat(conversationId: string): UseChatResult {
-  const persisted = useSyncExternalStore(mockStore.subscribe, mockStore.get, mockStore.get).messages[conversationId];
+  const persisted = useSyncExternalStore(mockStore.subscribe, mockStore.get, mockStore.get)
+    .messages[conversationId];
   const [status, setStatus] = useState<UseChatResult["status"]>("loading");
   const [local, setLocal] = useState<ChatMessage[]>([]);
   const [isStreaming, setStreaming] = useState(false);
@@ -22,6 +23,10 @@ export function useChat(conversationId: string): UseChatResult {
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const failedOnce = useRef(new Set<string>());
   const lastFailed = useRef<{ id: string; text: string } | null>(null);
+  const localRef = useRef<ChatMessage[]>([]);
+  useEffect(() => {
+    localRef.current = local;
+  }, [local]);
 
   useEffect(() => {
     const t = setTimeout(() => setStatus(mockFlags().error ? "error" : "ready"), 300);
@@ -34,7 +39,13 @@ export function useChat(conversationId: string): UseChatResult {
     async (messageId: string, text: string) => {
       setError(null);
       setStreaming(true);
-      upsertLocal(setLocal, { id: messageId, role: "student", text, createdAt: Date.now(), status: "sending" });
+      upsertLocal(setLocal, {
+        id: messageId,
+        role: "student",
+        text,
+        createdAt: Date.now(),
+        status: "sending",
+      });
       await wait(900); // typing indicator shows here (isStreaming, no companion message yet)
 
       if (text.includes(FAIL_MARK) && !failedOnce.current.has(messageId)) {
@@ -53,7 +64,13 @@ export function useChat(conversationId: string): UseChatResult {
       const replyId = newId();
       const tokens = MOCK_REPLY.match(/\s*\S+/g) ?? [];
       let i = 0;
-      const reply: ChatMessage = { id: replyId, role: "companion", text: "", createdAt: Date.now(), status: "streaming" };
+      const reply: ChatMessage = {
+        id: replyId,
+        role: "companion",
+        text: "",
+        createdAt: Date.now(),
+        status: "streaming",
+      };
       setLocal((l) => [...l, reply]);
       timer.current = setInterval(() => {
         i += 1;
@@ -72,11 +89,14 @@ export function useChat(conversationId: string): UseChatResult {
     [conversationId],
   );
 
-  const send = useCallback(async (text: string) => {
-    const trimmed = text.trim();
-    if (!trimmed || isStreaming) return;
-    await run(newId(), trimmed);
-  }, [isStreaming, run]);
+  const send = useCallback(
+    async (text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed || isStreaming) return;
+      await run(newId(), trimmed);
+    },
+    [isStreaming, run],
+  );
 
   const retry = useCallback(async () => {
     const f = lastFailed.current;
@@ -86,11 +106,10 @@ export function useChat(conversationId: string): UseChatResult {
   const stop = useCallback(() => {
     if (!timer.current) return;
     clearTimer(timer);
-    setLocal((l) => {
-      const streaming = l.find((m) => m.status === "streaming");
-      if (streaming) finishReply(conversationId, { ...streaming, status: "stopped" });
-      return l.filter((m) => m.status !== "streaming");
-    });
+    // Side effects stay outside state updaters (StrictMode runs updaters twice).
+    const streaming = localRef.current.find((m) => m.status === "streaming");
+    if (streaming) finishReply(conversationId, { ...streaming, status: "stopped" });
+    setLocal((l) => l.filter((m) => m.status !== "streaming"));
     setStreaming(false);
   }, [conversationId]);
 
@@ -120,7 +139,9 @@ function upsertLocal(
 ) {
   set((l) => {
     if (typeof next === "function") return l.map(next);
-    return l.some((m) => m.id === next.id) ? l.map((m) => (m.id === next.id ? next : m)) : [...l, next];
+    return l.some((m) => m.id === next.id)
+      ? l.map((m) => (m.id === next.id ? next : m))
+      : [...l, next];
   });
 }
 
@@ -150,7 +171,10 @@ function persistStudent(conversationId: string, id: string, text: string, at: nu
       conversations: [updated, ...s.conversations.filter((c) => c.id !== conversationId)],
       messages: {
         ...s.messages,
-        [conversationId]: [...(s.messages[conversationId] ?? []), { id, role: "student", text, createdAt: at, status: "complete" }],
+        [conversationId]: [
+          ...(s.messages[conversationId] ?? []),
+          { id, role: "student", text, createdAt: at, status: "complete" },
+        ],
       },
     };
   });
@@ -161,9 +185,14 @@ function finishReply(conversationId: string, msg: ChatMessage) {
   mockStore.set((s) => ({
     ...s,
     conversations: s.conversations.map((c) =>
-      c.id === conversationId ? { ...c, messageCount: c.messageCount + 1, updatedAt: Date.now() } : c,
+      c.id === conversationId
+        ? { ...c, messageCount: c.messageCount + 1, updatedAt: Date.now() }
+        : c,
     ),
-    messages: { ...s.messages, [conversationId]: [...(s.messages[conversationId] ?? []), { ...msg, status }] },
+    messages: {
+      ...s.messages,
+      [conversationId]: [...(s.messages[conversationId] ?? []), { ...msg, status }],
+    },
   }));
 }
 
@@ -174,7 +203,13 @@ function awardBadges(): BadgeId[] {
     const at = Date.now();
     mockStore.set((s) => ({
       ...s,
-      user: { ...s.user, badges: { ...s.user.badges, ...Object.fromEntries(unlocked.map((b) => [b, { unlockedAt: at }])) } },
+      user: {
+        ...s.user,
+        badges: {
+          ...s.user.badges,
+          ...Object.fromEntries(unlocked.map((b) => [b, { unlockedAt: at }])),
+        },
+      },
     }));
   }
   return unlocked;

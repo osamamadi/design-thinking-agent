@@ -30,6 +30,7 @@ const PIN_THRESHOLD = 96; // px from the bottom that still counts as "following"
 export function MessageList({ messages, waiting, error, onRetry, empty }: MessageListProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
+  const lastTop = useRef(0);
   const [showJump, setShowJump] = useState(false);
 
   const toBottom = useCallback((smooth: boolean) => {
@@ -39,12 +40,28 @@ export function MessageList({ messages, waiting, error, onRetry, empty }: Messag
     el.scrollTo({ top: el.scrollHeight, behavior: smooth && !reduce ? "smooth" : "auto" });
   }, []);
 
+  // The reader moving up un-pins immediately, before the (async) scroll event lands,
+  // so a token arriving mid-gesture cannot pull them back down.
+  const release = () => {
+    pinned.current = false;
+    setShowJump(true);
+  };
+  const onWheel = (e: React.WheelEvent) => {
+    if (e.deltaY < 0) release();
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (["ArrowUp", "PageUp", "Home"].includes(e.key)) release();
+  };
+
   const onScroll = () => {
     const el = scroller.current;
     if (!el) return;
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < PIN_THRESHOLD;
-    pinned.current = atBottom;
-    setShowJump(!atBottom);
+    const movedUp = el.scrollTop < lastTop.current - 2; // our own scrolls only ever go down
+    lastTop.current = el.scrollTop;
+    if (atBottom) pinned.current = true;
+    else if (movedUp) pinned.current = false;
+    setShowJump(!pinned.current && !atBottom);
   };
 
   // Last message text changes on every streamed token; follow it only when pinned.
@@ -61,11 +78,21 @@ export function MessageList({ messages, waiting, error, onRetry, empty }: Messag
     }
   }, [last?.id, last?.role, last?.status, toBottom]);
 
-  const failedId = error ? [...messages].reverse().find((m) => m.status === "failed")?.id : undefined;
+  const failedId = error
+    ? [...messages].reverse().find((m) => m.status === "failed")?.id
+    : undefined;
 
   return (
     <div className="relative min-h-0 flex-1">
-      <div ref={scroller} onScroll={onScroll} className="scrollbar-thin h-full overflow-y-auto overscroll-contain">
+      <div
+        ref={scroller}
+        onScroll={onScroll}
+        onWheel={onWheel}
+        onTouchMove={release}
+        onKeyDown={onKeyDown}
+        tabIndex={-1}
+        className="scrollbar-thin h-full overflow-y-auto overscroll-contain"
+      >
         <div className="mx-auto w-full max-w-measure px-4 pb-6 pt-6 sm:px-6">
           {messages.length === 0 && !waiting ? (
             empty
@@ -75,7 +102,11 @@ export function MessageList({ messages, waiting, error, onRetry, empty }: Messag
                 <MessageBubble
                   key={m.id}
                   message={m}
-                  footer={m.id === failedId && error ? <ErrorRetry code={error} onRetry={onRetry} /> : undefined}
+                  footer={
+                    m.id === failedId && error ? (
+                      <ErrorRetry code={error} onRetry={onRetry} />
+                    ) : undefined
+                  }
                 />
               ))}
               {waiting && (

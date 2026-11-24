@@ -26,11 +26,21 @@ type NodeState = "done" | "current" | "upcoming";
  * Six stages as a track that fills from the inline start (right in RTL) toward the current stage.
  * The track is width-animated from `start-0`, so it travels in reading direction without sign math.
  */
-export function StageJourneyBar({ stage, completed = [], variant = "compact", loading, className }: StageJourneyBarProps) {
+export function StageJourneyBar({
+  stage,
+  completed = [],
+  variant = "compact",
+  loading,
+  className,
+}: StageJourneyBarProps) {
   const full = variant === "full";
   if (loading) {
     return (
-      <div role="status" aria-label={he.common.loading} className={cx("flex items-center gap-3", className)}>
+      <div
+        role="status"
+        aria-label={he.common.loading}
+        className={cx("flex items-center gap-3", className)}
+      >
         {STAGES.map((s) => (
           <Skeleton key={s} className={cx("rounded-full", full ? "size-9" : "size-6")} />
         ))}
@@ -69,11 +79,25 @@ export function StageJourneyBar({ stage, completed = [], variant = "compact", lo
   );
 }
 
-function StageNode({ id, index, state, full }: { id: StageId; index: number; state: NodeState; full: boolean }) {
+function StageNode({
+  id,
+  index,
+  state,
+  full,
+}: {
+  id: StageId;
+  index: number;
+  state: NodeState;
+  full: boolean;
+}) {
   const tone = stageTone[id];
   const t = he.stages[id];
   const statusText =
-    state === "done" ? he.gamification.completed : state === "current" ? he.gamification.current : he.gamification.upcoming;
+    state === "done"
+      ? he.gamification.completed
+      : state === "current"
+        ? he.gamification.current
+        : he.gamification.upcoming;
   return (
     <li className={cx("relative z-10 flex flex-col items-center gap-1.5", full && "w-0 flex-1")}>
       <Tooltip
@@ -106,7 +130,9 @@ function StageNode({ id, index, state, full }: { id: StageId; index: number; sta
               state === "upcoming" && "border-line bg-surface",
             )}
           >
-            {state === "done" && <Check aria-hidden strokeWidth={3} className={full ? "size-4" : "size-3"} />}
+            {state === "done" && (
+              <Check aria-hidden strokeWidth={3} className={full ? "size-4" : "size-3"} />
+            )}
             {state === "current" && (
               <motion.span
                 aria-hidden

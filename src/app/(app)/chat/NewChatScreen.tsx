@@ -20,5 +20,7 @@ export function NewChatScreen() {
     }
   }, [conversation, id]);
 
-  return <ChatView chat={chat} conversation={conversation} onReload={() => window.location.reload()} />;
+  return (
+    <ChatView chat={chat} conversation={conversation} onReload={() => window.location.reload()} />
+  );
 }

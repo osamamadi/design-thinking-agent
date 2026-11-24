@@ -23,7 +23,10 @@ export function ProgressSummary({ user, conversations, status, onRetry }: Progre
   const unlocked = BADGE_IDS.filter((b) => badges[b]).length;
 
   return (
-    <section aria-labelledby="progress-title" className="rounded-xl border border-line bg-surface p-6">
+    <section
+      aria-labelledby="progress-title"
+      className="rounded-xl border border-line bg-surface p-6"
+    >
       <div className="mb-6 flex flex-col gap-1">
         <h2 id="progress-title" className="text-xl font-semibold text-ink">
           {he.home.progressTitle}
@@ -57,7 +60,9 @@ export function ProgressSummary({ user, conversations, status, onRetry }: Progre
               <dl className="flex flex-col gap-2 text-sm">
                 <div>
                   <dt className="sr-only">{he.shell.conversations}</dt>
-                  <dd className="font-medium text-ink">{he.home.conversationsCount(conversations.length)}</dd>
+                  <dd className="font-medium text-ink">
+                    {he.home.conversationsCount(conversations.length)}
+                  </dd>
                 </div>
                 <div>
                   <dt className="sr-only">{he.gamification.badgesTitle}</dt>

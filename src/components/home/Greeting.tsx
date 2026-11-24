@@ -15,7 +15,11 @@ const noop = () => () => {};
 
 /** Time-of-day greeting with the first name. The hour is read on the client only. */
 export function Greeting({ name, loading }: { name: string | null; loading?: boolean }) {
-  const hour = useSyncExternalStore(noop, () => new Date().getHours(), () => -1);
+  const hour = useSyncExternalStore(
+    noop,
+    () => new Date().getHours(),
+    () => -1,
+  );
   if (loading || !name || hour < 0) {
     return (
       <div className="flex flex-col gap-3" aria-hidden>

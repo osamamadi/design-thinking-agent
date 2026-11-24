@@ -7,7 +7,11 @@ import "./globals.css";
 
 // Rubik: one variable family with Hebrew, Arabic and Latin, slightly rounded corners that feel
 // warm without being childish. JetBrains Mono for code blocks only.
-const rubik = Rubik({ subsets: ["hebrew", "latin", "arabic"], variable: "--font-rubik", display: "swap" });
+const rubik = Rubik({
+  subsets: ["hebrew", "latin", "arabic"],
+  variable: "--font-rubik",
+  display: "swap",
+});
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
 
 export const metadata: Metadata = {

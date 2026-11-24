@@ -26,13 +26,32 @@ export interface SidebarProps {
 }
 
 export function Sidebar(props: SidebarProps) {
-  const { user, conversations, conversationsStatus, activeId, collapsed, onToggle, mode, onNavigate, onSignOut } = props;
+  const {
+    user,
+    conversations,
+    conversationsStatus,
+    activeId,
+    collapsed,
+    onToggle,
+    mode,
+    onNavigate,
+    onSignOut,
+  } = props;
   const slim = mode === "desktop" && collapsed;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className={cx("flex h-topbar shrink-0 items-center gap-2 px-3", slim && "justify-center px-0")}>
+      <div
+        className={cx(
+          "flex h-topbar shrink-0 items-center gap-2 px-3",
+          slim && "justify-center px-0",
+        )}
+      >
         {!slim && (
-          <Link href="/" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md p-1">
+          <Link
+            href="/"
+            onClick={onNavigate}
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md p-1"
+          >
             <Logo />
             <span className="truncate text-sm font-semibold text-ink">
               <bdi>{he.app.name}</bdi>
@@ -40,8 +59,16 @@ export function Sidebar(props: SidebarProps) {
           </Link>
         )}
         {mode === "desktop" ? (
-          <IconButton aria-label={collapsed ? he.shell.expand : he.shell.collapse} aria-expanded={!collapsed} onClick={onToggle}>
-            {collapsed ? <PanelLeftOpen aria-hidden className="rtl:-scale-x-100" /> : <PanelLeftClose aria-hidden className="rtl:-scale-x-100" />}
+          <IconButton
+            aria-label={collapsed ? he.shell.expand : he.shell.collapse}
+            aria-expanded={!collapsed}
+            onClick={onToggle}
+          >
+            {collapsed ? (
+              <PanelLeftOpen aria-hidden className="rtl:-scale-x-100" />
+            ) : (
+              <PanelLeftClose aria-hidden className="rtl:-scale-x-100" />
+            )}
           </IconButton>
         ) : (
           <IconButton aria-label={he.shell.closeMenu} onClick={onToggle}>
@@ -52,21 +79,35 @@ export function Sidebar(props: SidebarProps) {
 
       <div className={cx("px-3 pb-3 pt-1", slim && "px-0 flex justify-center")}>
         {slim ? (
-          <Link href="/chat" aria-label={he.shell.newChat} title={he.shell.newChat} className={buttonClasses("primary", "md", "size-11 px-0")}>
+          <Link
+            href="/chat"
+            aria-label={he.shell.newChat}
+            title={he.shell.newChat}
+            className={buttonClasses("primary", "md", "size-11 px-0")}
+          >
             <Plus aria-hidden className="size-5" />
           </Link>
         ) : (
-          <Link href="/chat" onClick={onNavigate} className={buttonClasses("primary", "md", "w-full justify-start")}>
+          <Link
+            href="/chat"
+            onClick={onNavigate}
+            className={buttonClasses("primary", "md", "w-full justify-start")}
+          >
             <Plus aria-hidden className="size-5" />
             {he.shell.newChat}
           </Link>
         )}
       </div>
 
-      <nav aria-label={he.shell.conversations} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto pb-3">
+      <nav
+        aria-label={he.shell.conversations}
+        className="scrollbar-thin min-h-0 flex-1 overflow-y-auto pb-3"
+      >
         {!slim && (
           <>
-            <h2 className="px-5 pb-2 pt-3 text-xs font-medium text-faint">{he.shell.conversations}</h2>
+            <h2 className="px-5 pb-2 pt-3 text-xs font-medium text-faint">
+              {he.shell.conversations}
+            </h2>
             <ConversationList
               conversations={conversations}
               status={conversationsStatus}

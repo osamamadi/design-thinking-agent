@@ -29,12 +29,15 @@ export function BadgeGrid({ badges, status = "ready", onRetry, className }: Badg
       </LoadingRegion>
     );
   }
-  if (status === "error") return <ErrorState compact title={he.gamification.badgesError} onRetry={onRetry} />;
+  if (status === "error")
+    return <ErrorState compact title={he.gamification.badgesError} onRetry={onRetry} />;
 
   const unlockedCount = BADGE_IDS.filter((b) => badges[b]).length;
   return (
     <div className={className}>
-      {unlockedCount === 0 && <p className="mb-3 text-sm text-muted">{he.gamification.badgesEmpty}</p>}
+      {unlockedCount === 0 && (
+        <p className="mb-3 text-sm text-muted">{he.gamification.badgesEmpty}</p>
+      )}
       <ul className="grid grid-cols-2 gap-x-3 gap-y-5 min-[420px]:grid-cols-4">
         {BADGE_IDS.map((id) => (
           <BadgeItem key={id} id={id} unlockedAt={badges[id]?.unlockedAt} />
@@ -44,7 +47,15 @@ export function BadgeGrid({ badges, status = "ready", onRetry, className }: Badg
   );
 }
 
-export function BadgeSticker({ id, locked, size = "md" }: { id: BadgeId; locked: boolean; size?: "md" | "lg" }) {
+export function BadgeSticker({
+  id,
+  locked,
+  size = "md",
+}: {
+  id: BadgeId;
+  locked: boolean;
+  size?: "md" | "lg";
+}) {
   const meta = badgeMeta[id];
   const Icon = meta.icon;
   return (
@@ -53,7 +64,9 @@ export function BadgeSticker({ id, locked, size = "md" }: { id: BadgeId; locked:
       className={cx(
         "relative grid place-items-center rounded-full",
         size === "lg" ? "size-20 [&>svg]:size-9" : "size-14 [&>svg]:size-6",
-        locked ? "border-2 border-dashed border-line bg-surface-2 text-faint" : cx(meta.fill, meta.ink, "shadow-note"),
+        locked
+          ? "border-2 border-dashed border-line bg-surface-2 text-faint"
+          : cx(meta.fill, meta.ink, "shadow-note"),
       )}
     >
       <Icon strokeWidth={2.2} />
@@ -73,9 +86,13 @@ function BadgeItem({ id, unlockedAt }: { id: BadgeId; unlockedAt?: number }) {
     <li className="flex flex-col items-center gap-2 text-center">
       <BadgeSticker id={id} locked={locked} />
       <div className="flex flex-col gap-0.5">
-        <span className={cx("text-sm font-semibold", locked ? "text-muted" : "text-ink")}>{t.name}</span>
+        <span className={cx("text-sm font-semibold", locked ? "text-muted" : "text-ink")}>
+          {t.name}
+        </span>
         <span className="text-xs text-faint">
-          <span className="sr-only">{locked ? he.gamification.locked : he.gamification.unlocked}. </span>
+          <span className="sr-only">
+            {locked ? he.gamification.locked : he.gamification.unlocked}.{" "}
+          </span>
           {locked ? t.description : he.gamification.unlockedOn(dateFmt.format(unlockedAt))}
         </span>
       </div>

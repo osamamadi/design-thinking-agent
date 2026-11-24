@@ -30,7 +30,8 @@ export function OnboardingScreen() {
     }
   };
 
-  if (status !== "signed-in" || !user || (user.onboardingCompleted && !saving)) return <ShellSkeleton />;
+  if (status !== "signed-in" || !user || (user.onboardingCompleted && !saving))
+    return <ShellSkeleton />;
   return (
     <main>
       <OnboardingSlider onComplete={complete} completing={saving} error={error} />

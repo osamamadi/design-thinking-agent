@@ -9,7 +9,12 @@ export function TypingIndicator() {
       <div className="flex h-11 items-center gap-1.5 rounded-lg rounded-ss-xs border border-line bg-surface px-4 shadow-1">
         <span className="sr-only">{he.chat.typing}</span>
         {[0, 160, 320].map((d) => (
-          <span key={d} aria-hidden className="size-2 animate-blink rounded-full bg-muted" style={{ animationDelay: `${d}ms` }} />
+          <span
+            key={d}
+            aria-hidden
+            className="size-2 animate-blink rounded-full bg-muted"
+            style={{ animationDelay: `${d}ms` }}
+          />
         ))}
       </div>
     </div>

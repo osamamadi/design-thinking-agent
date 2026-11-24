@@ -107,7 +107,10 @@ function ChatEmpty() {
 
 function ChatSkeleton() {
   return (
-    <LoadingRegion label={he.common.loading} className="mx-auto flex w-full max-w-measure flex-1 flex-col gap-6 px-4 pt-6 sm:px-6">
+    <LoadingRegion
+      label={he.common.loading}
+      className="mx-auto flex w-full max-w-measure flex-1 flex-col gap-6 px-4 pt-6 sm:px-6"
+    >
       <div className="flex gap-3">
         <Skeleton className="size-9 rounded-full" />
         <Skeleton className="h-20 flex-1 rounded-lg" />

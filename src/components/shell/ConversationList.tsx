@@ -7,6 +7,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { cx } from "@/components/ui/cx";
 import { stageTone } from "@/components/gamification/stages";
+import { textDir } from "@/components/ui/bidi";
 import { relativeDay } from "./dates";
 
 export interface ConversationListProps {
@@ -18,7 +19,13 @@ export interface ConversationListProps {
 }
 
 /** Title + date rows. The dot at the inline start carries the conversation's current stage colour. */
-export function ConversationList({ conversations, status, activeId, onNavigate, onRetry }: ConversationListProps) {
+export function ConversationList({
+  conversations,
+  status,
+  activeId,
+  onNavigate,
+  onRetry,
+}: ConversationListProps) {
   if (status === "loading") {
     return (
       <LoadingRegion label={he.common.loading} className="flex flex-col gap-1 px-2">
@@ -31,8 +38,10 @@ export function ConversationList({ conversations, status, activeId, onNavigate, 
       </LoadingRegion>
     );
   }
-  if (status === "error") return <ErrorState compact title={he.shell.conversationsError} onRetry={onRetry} />;
-  if (!conversations.length) return <p className="px-5 py-4 text-sm text-muted">{he.shell.noConversations}</p>;
+  if (status === "error")
+    return <ErrorState compact title={he.shell.conversationsError} onRetry={onRetry} />;
+  if (!conversations.length)
+    return <p className="px-5 py-4 text-sm text-muted">{he.shell.noConversations}</p>;
 
   return (
     <ul className="flex flex-col gap-0.5 px-2">
@@ -49,11 +58,17 @@ export function ConversationList({ conversations, status, activeId, onNavigate, 
                 active ? "bg-primary-soft" : "hover:bg-surface-2",
               )}
             >
-              <span aria-hidden className={cx("mt-2 size-2 shrink-0 rounded-full", stageTone[c.stage].fill)} />
+              <span
+                aria-hidden
+                className={cx("mt-2 size-2 shrink-0 rounded-full", stageTone[c.stage].fill)}
+              />
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span
-                  dir="auto"
-                  className={cx("truncate text-start text-sm", active ? "font-semibold text-ink" : "text-ink")}
+                  dir={textDir(c.title)}
+                  className={cx(
+                    "truncate text-start text-sm",
+                    active ? "font-semibold text-ink" : "text-ink",
+                  )}
                 >
                   {c.title || he.shell.untitled}
                 </span>

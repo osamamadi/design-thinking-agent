@@ -5,6 +5,7 @@ import type { Conversation } from "@/lib/types";
 import { buttonClasses } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cx } from "@/components/ui/cx";
+import { textDir } from "@/components/ui/bidi";
 import { StageJourneyBar } from "@/components/gamification/StageJourneyBar";
 import { stageTone } from "@/components/gamification/stages";
 import { relativeDay } from "@/components/shell/dates";
@@ -41,17 +42,26 @@ export function ContinueCard({ conversation, loading }: ContinueCardProps) {
       <span aria-hidden className={cx("absolute inset-y-0 start-0 w-1.5", tone.fill)} />
       <div className="flex flex-col gap-2">
         <h2 className="text-sm font-medium text-muted">{he.home.continueTitle}</h2>
-        <p dir="auto" className="text-start text-2xl font-semibold leading-snug text-ink text-balance break-anywhere">
+        <p
+          dir={textDir(conversation.title)}
+          className="text-start text-2xl font-semibold leading-snug text-ink text-balance break-anywhere"
+        >
           {conversation.title}
         </p>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span className={cx("rounded-xs px-2 py-0.5 font-medium", tone.soft, tone.ink)}>
             {he.home.stageNow}: {stage.label}
           </span>
-          <span className="text-faint">{he.home.lastActive(relativeDay(conversation.updatedAt))}</span>
+          <span className="text-faint">
+            {he.home.lastActive(relativeDay(conversation.updatedAt))}
+          </span>
         </p>
       </div>
-      <StageJourneyBar stage={conversation.stage} completed={conversation.completedStages} variant="full" />
+      <StageJourneyBar
+        stage={conversation.stage}
+        completed={conversation.completedStages}
+        variant="full"
+      />
       <div>
         <Link href={`/chat/${conversation.id}`} className={buttonClasses("primary", "lg")}>
           {he.home.continueCta}

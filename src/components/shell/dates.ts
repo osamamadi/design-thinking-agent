@@ -11,7 +11,9 @@ export function relativeDay(ms: number, now = Date.now()): string {
   const diff = Math.round((dayStart(new Date(now)) - dayStart(new Date(ms))) / 86_400_000);
   if (diff <= 0) return `${he.shell.today} ${time.format(ms)}`;
   if (diff === 1) return he.shell.yesterday;
-  return new Date(ms).getFullYear() === new Date(now).getFullYear() ? short.format(ms) : long.format(ms);
+  return new Date(ms).getFullYear() === new Date(now).getFullYear()
+    ? short.format(ms)
+    : long.format(ms);
 }
 
 export const clock = (ms: number) => time.format(ms);

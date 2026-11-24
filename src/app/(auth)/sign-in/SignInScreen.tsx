@@ -16,7 +16,8 @@ export function SignInScreen() {
 
   // Signed-in users never stay here.
   useEffect(() => {
-    if (status === "signed-in" && user) router.replace(user.onboardingCompleted ? "/" : "/onboarding");
+    if (status === "signed-in" && user)
+      router.replace(user.onboardingCompleted ? "/" : "/onboarding");
   }, [status, user, router]);
 
   const onSignIn = async () => {
@@ -32,7 +33,14 @@ export function SignInScreen() {
     }
   };
 
-  const phase = status === "loading" ? "checking" : status === "signed-in" ? "redirecting" : busy ? "signing-in" : "idle";
+  const phase =
+    status === "loading"
+      ? "checking"
+      : status === "signed-in"
+        ? "redirecting"
+        : busy
+          ? "signing-in"
+          : "idle";
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-10">
       <AnimatedBackground />

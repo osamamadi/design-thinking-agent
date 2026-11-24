@@ -9,7 +9,10 @@ export function StartNewCard() {
       href="/chat"
       className="group relative flex min-h-48 flex-col justify-between gap-6 rounded-md bg-note p-6 text-on-note shadow-note transition-transform duration-200 motion-safe:rotate-[1.5deg] motion-safe:hover:rotate-0 focus-visible:rotate-0"
     >
-      <span aria-hidden className="absolute -top-2.5 start-1/2 h-5 w-16 -translate-x-1/2 rotate-[-3deg] rounded-[2px] bg-surface/70 rtl:translate-x-1/2" />
+      <span
+        aria-hidden
+        className="absolute -top-2.5 start-1/2 h-5 w-16 -translate-x-1/2 rotate-[-3deg] rounded-[2px] bg-surface/70 rtl:translate-x-1/2"
+      />
       <div className="flex flex-col gap-2">
         <h2 className="text-xl font-bold">{he.home.startNewTitle}</h2>
         <p className="text-on-note/85">{he.home.startNewBody}</p>

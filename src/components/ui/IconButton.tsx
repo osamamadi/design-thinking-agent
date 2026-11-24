@@ -1,7 +1,10 @@
 import { forwardRef } from "react";
 import { cx } from "./cx";
 
-export interface IconButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "aria-label"> {
+export interface IconButtonProps extends Omit<
+  React.ButtonHTMLAttributes<HTMLButtonElement>,
+  "aria-label"
+> {
   /** Required: icon-only buttons need an accessible name. */
   "aria-label": string;
   tone?: "default" | "primary" | "danger";

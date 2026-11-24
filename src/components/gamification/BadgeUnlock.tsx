@@ -19,7 +19,7 @@ export interface BadgeUnlockProps {
 }
 
 /**
- * Non-blocking toast at the bottom of the screen with a short celebration burst.
+ * Non-blocking toast under the top bar (never over the composer or an inline error) with a short celebration burst.
  * Announced politely; never steals focus from the composer.
  */
 export function BadgeUnlock({ badges, onDismiss, autoHideMs = 6000 }: BadgeUnlockProps) {
@@ -33,14 +33,18 @@ export function BadgeUnlock({ badges, onDismiss, autoHideMs = 6000 }: BadgeUnloc
   return (
     <>
       <Celebration key={id ?? "none"} show={Boolean(id)} />
-      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4">
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 top-[calc(var(--spacing-topbar)+0.75rem)] z-50 flex justify-center px-4"
+      >
         <AnimatePresence>
           {id && (
             <motion.div
               key={id}
-              initial={{ opacity: 0, y: 24 }}
+              initial={{ opacity: 0, y: -24 }}
               animate={{ opacity: 1, y: 0, transition: transition.spring }}
-              exit={{ opacity: 0, y: 12, transition: transition.fast }}
+              exit={{ opacity: 0, y: -12, transition: transition.fast }}
               className="pointer-events-auto flex w-full max-w-sm items-center gap-4 rounded-xl border border-line bg-surface p-3 pe-2 shadow-3"
             >
               <motion.span variants={pop} initial="hidden" animate="show">

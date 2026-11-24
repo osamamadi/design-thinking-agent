@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { AnimatePresence, motion, type PanInfo } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 import { he } from "@/i18n/he";
@@ -41,13 +41,22 @@ export function OnboardingSlider({ onComplete, completing, error }: OnboardingSl
     [total],
   );
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    e.preventDefault();
-    // In RTL, ArrowLeft moves forward.
-    const forward = (e.key === "ArrowRight") === (dir === "ltr");
-    go(index + (forward ? 1 : -1));
-  };
+  // Arrow keys anywhere on the page (the slider is the whole screen). In RTL, ArrowLeft moves forward.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, [contenteditable]"))
+        return;
+      e.preventDefault();
+      const forward = (e.key === "ArrowRight") === (dir === "ltr");
+      setPos(([from]) => {
+        const to = Math.min(total - 1, Math.max(0, from + (forward ? 1 : -1)));
+        return to === from ? [from, 0] : [to, to > from ? 1 : -1];
+      });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dir, total]);
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
     // Positive = dragged toward the inline end (left in RTL) = back, like swiping right in LTR.
@@ -64,7 +73,6 @@ export function OnboardingSlider({ onComplete, completing, error }: OnboardingSl
     <section
       aria-roledescription="carousel"
       aria-label={he.onboarding.regionLabel}
-      onKeyDown={onKeyDown}
       className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-4 pb-6 pt-4 sm:px-8"
     >
       <header className="flex items-center justify-between gap-3">
@@ -115,12 +123,17 @@ export function OnboardingSlider({ onComplete, completing, error }: OnboardingSl
         </p>
       )}
 
-      <footer className="flex items-center justify-between gap-4">
-        <IconButton aria-label={he.onboarding.prev} onClick={() => go(index - 1)} disabled={index === 0} className="max-sm:hidden">
+      <footer className="flex items-center justify-between gap-2 sm:gap-4">
+        <IconButton
+          aria-label={he.onboarding.prev}
+          onClick={() => go(index - 1)}
+          disabled={index === 0}
+          className="max-sm:hidden"
+        >
           <ChevronRight aria-hidden className="ltr:-scale-x-100" />
         </IconButton>
 
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 items-center">
           {slides.map((_, i) => (
             <button
               key={i}
@@ -128,7 +141,7 @@ export function OnboardingSlider({ onComplete, completing, error }: OnboardingSl
               aria-label={he.onboarding.goTo(i + 1)}
               aria-current={i === index ? "step" : undefined}
               onClick={() => go(i)}
-              className="grid size-11 place-items-center rounded-full"
+              className="grid h-11 w-7 place-items-center rounded-full sm:w-11"
             >
               <span
                 aria-hidden
@@ -142,7 +155,12 @@ export function OnboardingSlider({ onComplete, completing, error }: OnboardingSl
         </div>
 
         {last ? (
-          <Button size="lg" onClick={onComplete} loading={completing} loadingLabel={he.onboarding.saving}>
+          <Button
+            size="lg"
+            onClick={onComplete}
+            loading={completing}
+            loadingLabel={he.onboarding.saving}
+          >
             {he.onboarding.start}
           </Button>
         ) : (

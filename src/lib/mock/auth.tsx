@@ -1,9 +1,24 @@
 "use client";
 // Mock auth (UI track only). See readMockSwitches() in ./store for the ?mock= switches.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { UseAuthResult } from "@/lib/types";
-import { mockFlags, mockStore, readMockSwitches, saveMockMode, wait, type MockAuthMode } from "./store";
+import {
+  mockFlags,
+  mockStore,
+  readMockSwitches,
+  saveMockMode,
+  wait,
+  type MockAuthMode,
+} from "./store";
 
 type Status = UseAuthResult["status"];
 const AuthContext = createContext<UseAuthResult | null>(null);

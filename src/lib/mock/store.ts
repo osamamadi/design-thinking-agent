@@ -89,7 +89,8 @@ export function saveMockMode(mode: MockAuthMode) {
 let cachedFlags: MockFlags | null = null;
 export function mockFlags(): MockFlags {
   if (cachedFlags) return cachedFlags;
-  cachedFlags = typeof window === "undefined" ? { empty: false, error: false } : readMockSwitches().flags;
+  cachedFlags =
+    typeof window === "undefined" ? { empty: false, error: false } : readMockSwitches().flags;
   return cachedFlags;
 }
 

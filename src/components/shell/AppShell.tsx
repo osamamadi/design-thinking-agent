@@ -25,7 +25,14 @@ const COLLAPSE_KEY = "dta.sidebar.collapsed";
  * Sidebar on the inline start (right in RTL). Desktop (lg+): persistent, collapsible to an icon rail.
  * Below lg: a modal drawer opened from the TopBar menu button.
  */
-export function AppShell({ user, conversations, conversationsStatus, activeId, onSignOut, children }: AppShellProps) {
+export function AppShell({
+  user,
+  conversations,
+  conversationsStatus,
+  activeId,
+  onSignOut,
+  children,
+}: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -69,7 +76,11 @@ export function AppShell({ user, conversations, conversationsStatus, activeId, o
         >
           <Sidebar {...shared} mode="desktop" collapsed={collapsed} onToggle={toggle} />
         </motion.aside>
-        <main id="main" tabIndex={-1} className="relative flex min-w-0 flex-1 flex-col overflow-hidden outline-none">
+        <main
+          id="main"
+          tabIndex={-1}
+          className="relative flex min-w-0 flex-1 flex-col overflow-hidden outline-none"
+        >
           {children}
         </main>
       </div>
@@ -77,6 +88,19 @@ export function AppShell({ user, conversations, conversationsStatus, activeId, o
         <Sidebar {...shared} mode="drawer" onToggle={closeDrawer} onNavigate={closeDrawer} />
       </Drawer>
     </ShellContext.Provider>
+  );
+}
+
+/** Main-column placeholder while auth resolves (the sidebar renders its own skeletons). */
+export function PageSkeleton() {
+  return (
+    <div role="status" aria-label={he.common.loading} className="flex flex-1 flex-col">
+      <div className="h-topbar border-b border-line lg:hidden" />
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 pt-8 sm:px-8 lg:pt-14">
+        <Skeleton className="h-10 w-64 max-w-full" />
+        <Skeleton className="h-48 rounded-xl" />
+      </div>
+    </div>
   );
 }
 

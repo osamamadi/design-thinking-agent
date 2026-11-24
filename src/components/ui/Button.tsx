@@ -22,7 +22,11 @@ const sizes: Record<ButtonSize, string> = {
   lg: "min-h-12 px-6 text-base rounded-md",
 };
 
-export function buttonClasses(variant: ButtonVariant = "primary", size: ButtonSize = "md", extra?: string) {
+export function buttonClasses(
+  variant: ButtonVariant = "primary",
+  size: ButtonSize = "md",
+  extra?: string,
+) {
   return cx(base, variants[variant], sizes[size], extra);
 }
 
@@ -35,7 +39,17 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = "primary", size = "md", loading, loadingLabel, className, children, disabled, type = "button", ...rest },
+  {
+    variant = "primary",
+    size = "md",
+    loading,
+    loadingLabel,
+    className,
+    children,
+    disabled,
+    type = "button",
+    ...rest
+  },
   ref,
 ) {
   return (

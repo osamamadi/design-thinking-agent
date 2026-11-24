@@ -29,7 +29,9 @@ export function TopBar({ title, children, actions, className }: TopBarProps) {
       <IconButton aria-label={he.shell.openMenu} onClick={openMenu} className="lg:hidden">
         <Menu aria-hidden />
       </IconButton>
-      {title && <div className="min-w-0 shrink truncate text-sm font-semibold text-ink">{title}</div>}
+      {title && (
+        <div className="min-w-0 shrink truncate text-sm font-semibold text-ink">{title}</div>
+      )}
       <div className="min-w-0 flex-1">{children}</div>
       {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
     </header>
