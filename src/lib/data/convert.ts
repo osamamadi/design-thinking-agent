@@ -21,7 +21,8 @@ export function toMillis(value: unknown): number {
   return 0;
 }
 
-const str = (value: unknown, fallback = ""): string => (typeof value === "string" ? value : fallback);
+const str = (value: unknown, fallback = ""): string =>
+  typeof value === "string" ? value : fallback;
 const num = (value: unknown): number =>
   typeof value === "number" && Number.isFinite(value) ? value : 0;
 const isStage = (value: unknown): value is StageId =>

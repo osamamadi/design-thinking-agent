@@ -81,7 +81,11 @@ export function createFakeProvider(options: FakeProviderOptions = {}): ModelProv
       const perToken = last.includes(FAKE_SLOW_TRIGGER) ? slowDelay : delay;
       for (const [index, token] of tokens.entries()) {
         if (last.includes(FAKE_FAIL_MID_TRIGGER) && index === 5) {
-          throw new ModelError("model_unavailable", false, "Fake provider: forced mid-stream failure");
+          throw new ModelError(
+            "model_unavailable",
+            false,
+            "Fake provider: forced mid-stream failure",
+          );
         }
         await sleep(perToken, signal);
         yield token;

@@ -39,7 +39,10 @@ export function subscribeConversations(
   onData: (conversations: Conversation[]) => void,
   onError: OnError,
 ): Unsubscribe {
-  const q = query(collection(getClientDb(), paths.conversations(uid)), orderBy("updatedAt", "desc"));
+  const q = query(
+    collection(getClientDb(), paths.conversations(uid)),
+    orderBy("updatedAt", "desc"),
+  );
   return onSnapshot(
     q,
     (snap) => onData(snap.docs.map((d) => toConversation(d.id, d.data()))),
@@ -66,11 +69,7 @@ export function subscribeMessages(
   onError: OnError,
 ): Unsubscribe {
   const q = query(collection(getClientDb(), paths.messages(ref)), orderBy("createdAt", "asc"));
-  return onSnapshot(
-    q,
-    (snap) => onData(snap.docs.map((d) => toMessage(d.id, d.data()))),
-    onError,
-  );
+  return onSnapshot(q, (snap) => onData(snap.docs.map((d) => toMessage(d.id, d.data()))), onError);
 }
 
 /** Creates `users/{uid}` on first sign-in (onboardingCompleted=false). No-op if it exists. */

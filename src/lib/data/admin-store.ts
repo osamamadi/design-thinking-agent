@@ -1,5 +1,5 @@
 // DocStore backed by the Firebase Admin SDK (server only; bypasses security rules).
-import "server-only";
+// Never import from client code (pulls Node-only SDKs).
 import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import type { DocData, DocStore, SetOptions } from "./store";
 
@@ -59,7 +59,9 @@ export function createAdminStore(db: Firestore): DocStore {
       }
     },
     async list(collectionPath, options) {
-      let query = db.collection(collectionPath).orderBy(options.orderBy, options.direction ?? "asc");
+      let query = db
+        .collection(collectionPath)
+        .orderBy(options.orderBy, options.direction ?? "asc");
       if (options.limit !== undefined) query = query.limit(options.limit);
       const snap = await query.get();
       return snap.docs.map((doc) => ({ id: doc.id, data: fromFirestoreData(doc.data()) ?? {} }));

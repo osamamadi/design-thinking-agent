@@ -1,5 +1,12 @@
 // In-memory DocStore for tests (and a reference for the Firestore adapter's semantics).
-import type { DocData, DocSnapshot, DocStore, ListOptions, SetOptions, StoreTransaction } from "./store";
+import type {
+  DocData,
+  DocSnapshot,
+  DocStore,
+  ListOptions,
+  SetOptions,
+  StoreTransaction,
+} from "./store";
 
 function isPlainObject(value: unknown): value is DocData {
   return typeof value === "object" && value !== null && !Array.isArray(value);

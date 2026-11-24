@@ -33,7 +33,9 @@ export interface ChatTurnInput {
 }
 
 export function isAbortError(error: unknown): boolean {
-  return error instanceof Error && (error.name === "AbortError" || error.name === "APIUserAbortError");
+  return (
+    error instanceof Error && (error.name === "AbortError" || error.name === "APIUserAbortError")
+  );
 }
 
 export function toErrorCode(error: unknown): ChatErrorCode {
@@ -116,7 +118,11 @@ export async function startChatTurn(
             signal: abort.signal,
             sleep: deps.sleep,
             onRetry: (error, attempt, delayMs) =>
-              log("chat: transient model error, retrying", { attempt, delayMs, error: describe(error) }),
+              log("chat: transient model error, retrying", {
+                attempt,
+                delayMs,
+                error: describe(error),
+              }),
           },
         );
 
@@ -140,7 +146,12 @@ export async function startChatTurn(
         }
         if (!text.trim()) throw new ModelError("model_unavailable", false, "Empty model reply");
         const turn = await saveTurn(text, "complete");
-        emit({ type: "done", messageId: replyId, xp: turn.xp, unlockedBadges: turn.unlockedBadges });
+        emit({
+          type: "done",
+          messageId: replyId,
+          xp: turn.xp,
+          unlockedBadges: turn.unlockedBadges,
+        });
       };
 
       const saveTurn = (text: string, status: "complete" | "stopped") =>
