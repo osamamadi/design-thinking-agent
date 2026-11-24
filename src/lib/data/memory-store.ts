@@ -1,0 +1,86 @@
+// In-memory DocStore for tests (and a reference for the Firestore adapter's semantics).
+import type { DocData, DocSnapshot, DocStore, ListOptions, SetOptions, StoreTransaction } from "./store";
+
+function isPlainObject(value: unknown): value is DocData {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function clone<T>(value: T): T {
+  return structuredClone(value);
+}
+
+/** Firestore-like deep merge of maps; arrays and scalars are replaced. */
+export function deepMerge(target: DocData, source: DocData): DocData {
+  const out: DocData = { ...target };
+  for (const [key, value] of Object.entries(source)) {
+    const current = out[key];
+    out[key] = isPlainObject(value) && isPlainObject(current) ? deepMerge(current, value) : value;
+  }
+  return out;
+}
+
+function compare(a: unknown, b: unknown): number {
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  return String(a ?? "").localeCompare(String(b ?? ""));
+}
+
+export interface MemoryStore extends DocStore {
+  /** Snapshot of every stored document, keyed by path (for assertions). */
+  dump(): Record<string, DocData>;
+}
+
+export function createMemoryStore(initial: Record<string, DocData> = {}): MemoryStore {
+  const docs = new Map<string, DocData>(Object.entries(clone(initial)));
+
+  const write = (path: string, data: DocData, options?: SetOptions) => {
+    const existing = docs.get(path);
+    docs.set(path, clone(options?.merge && existing ? deepMerge(existing, data) : data));
+  };
+
+  return {
+    async get(path) {
+      const doc = docs.get(path);
+      return doc ? clone(doc) : null;
+    },
+    async set(path, data, options) {
+      write(path, data, options);
+    },
+    async create(path, data) {
+      if (docs.has(path)) return false;
+      write(path, data);
+      return true;
+    },
+    async list(collectionPath: string, options: ListOptions): Promise<DocSnapshot[]> {
+      const prefix = `${collectionPath}/`;
+      const rows: DocSnapshot[] = [];
+      for (const [path, data] of docs) {
+        const rest = path.slice(prefix.length);
+        if (path.startsWith(prefix) && rest.length > 0 && !rest.includes("/")) {
+          rows.push({ id: rest, data: clone(data) });
+        }
+      }
+      const sign = options.direction === "desc" ? -1 : 1;
+      rows.sort((a, b) => sign * compare(a.data[options.orderBy], b.data[options.orderBy]));
+      return options.limit === undefined ? rows : rows.slice(0, options.limit);
+    },
+    async transaction<T>(fn: (tx: StoreTransaction) => Promise<T>): Promise<T> {
+      const pending: [string, DocData, SetOptions | undefined][] = [];
+      const tx: StoreTransaction = {
+        async get(path) {
+          if (pending.length > 0) throw new Error("Transaction reads must come before writes");
+          const doc = docs.get(path);
+          return doc ? clone(doc) : null;
+        },
+        set(path, data, options) {
+          pending.push([path, data, options]);
+        },
+      };
+      const result = await fn(tx);
+      for (const [path, data, options] of pending) write(path, data, options);
+      return result;
+    },
+    dump() {
+      return Object.fromEntries([...docs].map(([path, data]) => [path, clone(data)]));
+    },
+  };
+}
