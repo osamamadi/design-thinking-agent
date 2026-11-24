@@ -153,7 +153,9 @@ export async function runScenario(
         promptState = state;
         return options.systemPrompt(state);
       },
-      toolFollowUp: false,
+      // Off by default so a run is exactly one Gemini call per scenario. EVALS_TOOL_FOLLOW_UP=1 turns on
+      // the production follow-up (an extra call only for turns where the model returns tools without text).
+      toolFollowUp: process.env.EVALS_TOOL_FOLLOW_UP === "1",
       onModelReply: (reply) => {
         modelReply = reply;
       },

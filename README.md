@@ -38,14 +38,15 @@ The Firebase emulators remain configured in `firebase.json` for automated tests 
 - A working local app on branch `phase-1`: sign in with Google -> onboarding (first time only) -> home -> chat with
   streamed replies, stop and retry -> conversations in the sidebar that survive refresh -> stage bar, progress ring and
   badges with a celebration.
-- The companion uses a **placeholder prompt** (`prompts/base.md`). Stage logic and Socratic prompts are Phase 2+.
+- Phase 2 (done on `master`): stage state on the conversation, Stage Manager rules, intensity levels, Gemini function
+  calling (`update_artifact`, `suggest_stage_transition`, `flag_shortcut_request`), `POST /api/stage`, the full Empathy
+  prompt and drafts for the other five stages (`prompts/`), and Empathy evals. See `docs/phase-2.md` and `docs/phase-2-contract.md`.
 - Real Gemini and real Firebase are being connected step by step (see the git history).
 
 ### Known bugs (found by QA, not fixed yet)
 
 | Bug                                                                                                            | Severity | Area   |
 | -------------------------------------------------------------------------------------------------------------- | -------- | ------ |
-| Badges are wiped every second message (an empty badge set overwrites the saved one in `src/lib/data/turns.ts`) | **High** | logic  |
 | First `/api/chat` call after server start took about 24s (probably a metadata-server probe)                    | Medium   | logic  |
 | Stage tooltip is clipped at the screen edges at 375px                                                          | Medium   | visual |
 | Composer has no 4000-character limit, so Retry on a too-long message never works                               | Low      | UI     |
@@ -139,6 +140,9 @@ The first sign-in shows the onboarding slider; later sign-ins skip it.
 ### Other commands
 
 `npm test` (Vitest) · `npm run lint` · `npm run typecheck` · `npm run format` · `npm run build`
+
+`npm run evals` runs the 8 Empathy scenarios in `evals/empathy/` against the REAL Gemini (exactly 8 calls, costs a little; needs `.env.local`).
+`npm run evals:dry` runs the same pipeline offline with a scripted model (no key, no cost). In PowerShell set `$env:EVALS_TOOL_FOLLOW_UP='1'` before `npm run evals` to also exercise the production follow-up call used when the model returns a tool call without text.
 
 The Firebase emulators (`firebase.json`, started with the local `firebase-tools`) exist only for automated tests, for
 example security-rules tests. The app itself never uses them.

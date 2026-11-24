@@ -95,7 +95,7 @@ export function StageBackControl({ stage, actions }: StageBackControlProps) {
             type="button"
             {...p}
             title={he.stage.back}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink aria-expanded:bg-surface-2 aria-expanded:text-ink"
+            className="inline-flex min-h-11 min-w-11 justify-center shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink aria-expanded:bg-surface-2 aria-expanded:text-ink"
           >
             {busy ? (
               <Loader2 aria-hidden className="size-4 animate-spin" />
