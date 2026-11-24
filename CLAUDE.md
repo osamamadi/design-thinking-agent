@@ -9,19 +9,18 @@ Read `AGENTS.md` too: this is Next.js 16 with breaking changes. Check `node_modu
 ## Project context
 
 - Stack: Next.js 16 (App Router, `cacheComponents` on) + React 19 + TypeScript strict + Tailwind CSS 4, Framer Motion,
-  Firebase JS SDK (client) + Firebase Admin SDK (server), Firebase Local Emulator Suite (Auth + Firestore, demo project
-  `demo-design-thinking-agent`), Gemini via `@google/genai` called ONLY from `src/app/api/chat`.
-- Run everything locally: `npm run dev:all` (emulators + Next, cross-platform). Next only: `npm run dev`.
+  Firebase JS SDK (client) + Firebase Admin SDK (server), the real Firebase project `design-thinking-agent` (Auth + Firestore; the emulators in `firebase.json` are only for automated tests), Gemini via `@google/genai` called ONLY from `src/app/api/chat`.
+- Run locally: `npm run dev` (against the real Firebase project and real Gemini).
 - Test: `npm test` (Vitest). Lint: `npm run lint`. Types: `npm run typecheck`. Format: `npm run format`. Build: `npm run build`.
-- Dev URLs: app http://localhost:3000, Emulator UI http://localhost:4000 (Auth 9099, Firestore 8080).
-- Needs Node 20+, Java 11+. Env vars: copy `.env.local.example` to `.env.local` (git-ignored).
-- Nothing is deployed. No Vercel, CI or production Firebase project yet.
+- Dev URL: app http://localhost:3000.
+- Needs Node 20+. Env var names are listed in the README; values go in `.env.local` (git-ignored, never committed).
+- Deployed on Vercel (https://design-thinking-agent.vercel.app, framework pinned in `vercel.json`). Env vars live in the Vercel project settings.
 
 ## Folder structure
 
 `src/app` (routes, `api/`), `src/components` (ui, auth, onboarding, shell, home, chat, gamification),
 `src/lib` (`firebase`, `gemini`, `data` repository layer, `hooks`, `gamification`, `retry.ts`, `title.ts`, `types.ts`),
-`src/i18n` (all UI strings), `prompts/` (system prompts), `scripts/`, `docs/`.
+`src/i18n` (all UI strings), `prompts/` (system prompts), `docs/`.
 
 ## Conventions
 
@@ -39,5 +38,5 @@ Read `AGENTS.md` too: this is Next.js 16 with breaking changes. Check `node_modu
 
 - **Ask before adding any dependency.** Versions are pinned on purpose; do not upgrade existing ones (Vitest stays on 4.x because `@types/node` is 20).
 - **Do not edit files in `prompts/` without asking.**
-- Never commit secrets or `.env*` files (except `.env.local.example`).
+- Never commit secrets or `.env*` files.
 - Out of scope until later phases: deployment, stage logic / Stage Manager, Socratic prompts, function calling, teams, uploads, Project Brief, wireframes, admin, research events. Leave extension points, do not implement.
