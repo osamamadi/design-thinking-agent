@@ -211,7 +211,7 @@ export const he = {
     unlock: "פתיחת תג",
     celebrate: "חגיגת סיום שלב",
     reset: "איפוס",
-    states: "מצבים",
+    readyState: "רגיל",
     loadingState: "טעינה",
     errorState: "שגיאה",
     emptyState: "ריק",

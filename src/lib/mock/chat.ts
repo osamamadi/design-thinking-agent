@@ -94,6 +94,7 @@ export function useChat(conversationId: string): UseChatResult {
     setStreaming(false);
   }, [conversationId]);
 
+  const dismissNewBadges = useCallback(() => setNewBadges([]), []);
   const messages: ChatMessage[] = [...(persisted ?? []), ...local];
   return {
     status,
@@ -104,7 +105,7 @@ export function useChat(conversationId: string): UseChatResult {
     stop,
     retry,
     newBadges,
-    dismissNewBadges: () => setNewBadges([]),
+    dismissNewBadges,
   };
 }
 
