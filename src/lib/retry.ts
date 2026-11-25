@@ -12,6 +12,11 @@ export interface RetryOptions {
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   /** Stops retrying (and waiting) once aborted. */
   signal?: AbortSignal;
+  /**
+   * Per-error override of the next delay: gets the error, the retry number (1 = first retry) and
+   * the default delay; returns the delay to use, or null to stop retrying (rethrow).
+   */
+  retryDelay?: (error: unknown, attempt: number, delayMs: number) => number | null;
   /** Called before each retry, e.g. for server-side logging. */
   onRetry?: (error: unknown, attempt: number, delayMs: number) => void;
 }
@@ -88,8 +93,10 @@ export async function withRetry<T>(
     try {
       return await fn(attempt);
     } catch (error) {
-      const delay = delays[attempt];
-      if (delay === undefined || options.signal?.aborted || !isTransient(error)) throw error;
+      const base = delays[attempt];
+      if (base === undefined || options.signal?.aborted || !isTransient(error)) throw error;
+      const delay = options.retryDelay ? options.retryDelay(error, attempt + 1, base) : base;
+      if (delay === null) throw error;
       options.onRetry?.(error, attempt + 1, delay);
       await sleep(delay, options.signal);
     }

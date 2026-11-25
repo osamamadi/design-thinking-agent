@@ -1,6 +1,7 @@
 // Client calls to the student-flow routes (pure apart from the injected fetch). Never throws:
 // a network / parse failure becomes { ok: false, code: "unknown" }.
-import type { FlowErrorCode, FlowResult } from "@/lib/types";
+import { requestHeaders } from "@/lib/auth/view-as-client";
+import type { FlowErrorCode, FlowResult, UserRole } from "@/lib/types";
 import { isFlowErrorCode } from "./body";
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
@@ -39,7 +40,7 @@ export async function postFlow<T extends object>(
   try {
     response = await fetchImpl(path, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      headers: { "Content-Type": "application/json", ...requestHeaders(token) },
       body: JSON.stringify(body),
       cache: "no-store",
     });
@@ -61,13 +62,17 @@ export async function postFlow<T extends object>(
   return { ok: false, code: response.ok ? "unknown" : fromStatus(response.status) };
 }
 
+const isRole = (value: unknown): value is UserRole =>
+  value === "student" || value === "staff" || value === "admin";
+
 const str = (value: unknown): value is string => typeof value === "string" && value.length > 0;
 
 /** Success payload checks for each route. */
 export const acceptFlow = {
   empty: (): object => ({}),
-  role: (d: Record<string, unknown>) =>
-    d.role === "student" || d.role === "staff" || d.role === "admin" ? { role: d.role } : null,
+  /** POST /api/session: the effective role and the real one (exact values only). */
+  session: (d: Record<string, unknown>) =>
+    isRole(d.role) && isRole(d.realRole) ? { role: d.role, realRole: d.realRole } : null,
   workshop: (d: Record<string, unknown>) => {
     const w = d.workshop as Record<string, unknown> | null | undefined;
     return w && str(w.id) && typeof w.name === "string"

@@ -10,6 +10,7 @@ import { cx } from "@/components/ui/cx";
 import { NavLinks } from "./NavLinks";
 import { ThemeToggle } from "./ThemeToggle";
 import { UserCard } from "./UserCard";
+import { ViewAsSwitcher } from "./ViewAs";
 
 export interface SidebarProps {
   user: UserProfile | null;
@@ -77,6 +78,12 @@ export function Sidebar(props: SidebarProps) {
       </nav>
 
       <div className="shrink-0 border-t border-line">
+        {/* Real admin only (renders nothing otherwise); hidden on the icon rail. */}
+        {!slim && user && (
+          <div className="pt-3">
+            <ViewAsSwitcher />
+          </div>
+        )}
         <div className={cx("flex px-3 pt-2", slim ? "justify-center px-0" : "justify-end")}>
           <ThemeToggle />
         </div>

@@ -1,5 +1,5 @@
 // Single import point for pages: real hooks backed by Firebase + the API routes.
-export { AuthProvider, useAuth } from "./auth";
+export { AuthProvider, useAuth, useViewAs } from "./auth";
 export { useMyTeam, useProject } from "./team";
 export { useChat } from "./chat";
 export { useStageActions } from "./stage";

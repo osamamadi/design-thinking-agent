@@ -97,6 +97,15 @@ export const he = {
     yesterday: "אתמול",
     userMenu: "החשבון שלכם",
   },
+  // "View as" (real admin only): look at the app as staff / a student with the same account.
+  viewAs: {
+    label: "צפייה כ…",
+    options: { admin: "מנהל", staff: "צוות", student: "סטודנט" },
+    hint: "רק מוריד הרשאות. מה שתעשו בתצוגת סטודנט נשמר באמת.",
+    banner: (role: string) => `צופה כ: ${role}`,
+    bannerLabel: "תצוגה מוגבלת",
+    backToAdmin: "חזרה לתצוגת מנהל",
+  },
   roles: {
     student: "חשבון סטודנט",
     staff: "חשבון צוות הוראה",
@@ -564,7 +573,8 @@ export const he = {
   },
   errors: {
     unauthorized: "פג תוקף ההתחברות. התחברו שוב ונסו שוב.",
-    rate_limited: "יש כרגע עומס. נסו שוב בעוד רגע.",
+    // The model provider's quota / rate limit (never our daily limit, see daily_limit below).
+    rate_limited: "המלווה עסוק כרגע. ההודעה שלכם נשמרה, נסו שוב בעוד דקה.",
     model_unavailable: "המלווה לא זמין כרגע. ההודעה שלכם נשמרה, אפשר לנסות שוב.",
     invalid_request: "לא הצלחנו לשלוח את ההודעה. בדקו אותה ונסו שוב.",
     network: "אין חיבור לשרת. ההודעה שלכם נשמרה, אפשר לנסות שוב.",

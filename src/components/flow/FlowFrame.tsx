@@ -9,6 +9,7 @@ import { Logo } from "@/components/ui/Logo";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { cx } from "@/components/ui/cx";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
+import { ViewAsBanner } from "@/components/shell/ViewAs";
 import { FLOW_ORDER, type FlowScreen } from "./routes";
 import type { GateState } from "./useFlowGate";
 
@@ -27,6 +28,7 @@ const widths = { narrow: "max-w-md", medium: "max-w-xl", wide: "max-w-3xl" };
 export function FlowFrame({ screen, gate, width = "narrow", onRetry, children }: FlowFrameProps) {
   return (
     <main className="min-h-dvh bg-paper">
+      <ViewAsBanner />
       <header className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <span className="flex min-w-0 items-center gap-2.5">
           <Logo />

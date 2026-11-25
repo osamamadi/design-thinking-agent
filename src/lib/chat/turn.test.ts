@@ -97,7 +97,7 @@ describe("startChatTurn", () => {
       name: "test",
       async *stream(request) {
         calls++;
-        if (calls <= 2) throw new ModelError("rate_limited", true, "429");
+        if (calls <= 2) throw new ModelError("model_unavailable", true, "503");
         yield* replyProvider().stream(request);
       },
     };
@@ -133,11 +133,13 @@ describe("startChatTurn", () => {
       name: "test",
       async *stream() {
         calls++;
-        throw new ModelError("rate_limited", true, "429");
+        throw new ModelError("model_unavailable", true, "503");
       },
     };
     const { run } = setup(provider);
-    expect(await collect(await run("m1", "hi"))).toEqual([{ type: "error", code: "rate_limited" }]);
+    expect(await collect(await run("m1", "hi"))).toEqual([
+      { type: "error", code: "model_unavailable" },
+    ]);
     expect(calls).toBe(4);
   });
 

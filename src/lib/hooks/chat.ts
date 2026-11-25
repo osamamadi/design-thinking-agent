@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { requestHeaders } from "@/lib/auth/view-as-client";
 import { mergeMessages } from "@/lib/chat/merge";
 import { EMPTY_SESSION, getChatSession, type ChatTransport } from "@/lib/chat/session";
 import { subscribeMessages } from "@/lib/data/client";
@@ -81,7 +82,7 @@ export function useChat(projectId: string): UseChatResult {
       const token = await user.getIdToken();
       return fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", ...requestHeaders(token) },
         body: JSON.stringify(body),
         signal,
         cache: "no-store",

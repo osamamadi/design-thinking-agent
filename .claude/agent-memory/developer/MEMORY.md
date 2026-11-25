@@ -4,3 +4,4 @@
 - [Data layer gotchas](data-layer-gotchas.md) — where/orderBy w/o indexes, tx.list, newUserDoc keys vs rules test, CRLF git noise
 - [Admin/export gotchas](admin-export-gotchas.md) — messageCount misses unanswered msgs; pseudonym order; CSV test row split; slow build
 - [Local ports](local-ports.md) — other projects hold 3000/4000; how to run the emulators + next on free ports for e2e
+- [View-as + quota](view-as-and-quota-gotchas.md) — checks use caller.role; requestHeaders() on every fetch; quota=rate_limited; testing routes w/ mocked admin

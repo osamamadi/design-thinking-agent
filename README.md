@@ -171,6 +171,21 @@ The exports are UTF-8 CSV files with a BOM (Excel shows Hebrew correctly). They 
 research, with stable codes (`P001`, `T01`) instead of names, emails and ids. Message text is exported as written: a
 name a student typed inside a message is not removed.
 
+### View as (admin testing)
+
+A real admin (from `ADMIN_EMAILS`) can look at the app as staff or as a student with his own Google account: the
+"צפייה כ…" control at the bottom of the sidebar (also in the mobile menu) switches between Admin / Staff / Student, and an
+amber "צופה כ: …" strip stays on every screen while the view is not Admin (one click goes back). The choice is kept per
+browser (`localStorage` key `dt-view-as`) and is cleared on sign-out.
+
+- It only LOWERS privileges. Every API call sends the header `x-view-as`; the server honours it only when the caller's
+  real role is admin and uses the lower of the two roles for every check. Staff and students sending it get nothing.
+  `users/{uid}.role` always stores the real role. `POST /api/session` answers `{ role, realRole }` (effective + real).
+- Staff view: the admin pages are read-only; creating/closing workshops and exports answer 404.
+  Student view: every admin route answers 404, and the student flow (consent, join, team, chat) works as for a student.
+- Data created in student view is REAL: the consent choice, the workshop and team membership, and the chat messages are
+  saved on the admin's own account and show up in the workshop (and in the exports, if he agreed to the research).
+
 The Firebase emulators (`firebase.json`, started with the local `firebase-tools`) exist only for automated tests, for
 example security-rules tests. The app itself never uses them.
 

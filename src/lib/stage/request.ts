@@ -1,4 +1,5 @@
 // Client call to POST /api/stage (pure apart from the injected fetch). Never throws.
+import { requestHeaders } from "@/lib/auth/view-as-client";
 import type { StageActionBody, StageActionResult } from "@/lib/types";
 import { isStageErrorCode } from "./body";
 import { isStageId } from "./order";
@@ -30,7 +31,7 @@ export async function requestStageAction(
   try {
     response = await fetchImpl("/api/stage", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      headers: { "Content-Type": "application/json", ...requestHeaders(token) },
       body: JSON.stringify(body),
       cache: "no-store",
     });

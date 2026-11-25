@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { he } from "@/i18n/he";
-import { useAuth, useStudentFlow } from "@/lib/hooks";
+import { useAuth, useStudentFlow, useViewAs } from "@/lib/hooks";
 import { pathForStep } from "@/components/flow/routes";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { AppShell, PageSkeleton } from "@/components/shell/AppShell";
@@ -17,6 +17,7 @@ import { AppShell, PageSkeleton } from "@/components/shell/AppShell";
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const { status, user, signOut } = useAuth();
   const flow = useStudentFlow();
+  const { viewAs } = useViewAs();
   const router = useRouter();
   const pathname = usePathname();
   const onboarded = status === "signed-in" && !!user && user.onboardingCompleted;
@@ -43,7 +44,11 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
       ) : (
         !ready && <PageSkeleton />
       )}
-      <div className={ready ? "contents" : "hidden"}>{children}</div>
+      {/* Keyed by the "view as" choice: a switch remounts the page, so no hook keeps data (or
+          polls) from the previous view. */}
+      <div key={viewAs} className={ready ? "contents" : "hidden"}>
+        {children}
+      </div>
     </AppShell>
   );
 }

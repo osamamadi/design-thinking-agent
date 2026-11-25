@@ -19,11 +19,12 @@ import { flowStep } from "./step";
 const student = (n: number): Caller => ({
   uid: `u${n}`,
   role: "student",
+  realRole: "student",
   name: `Student ${n}`,
   email: `s${n}@example.com`,
   photoURL: null,
 });
-const admin: Caller = { ...student(9), role: "admin" };
+const admin: Caller = { ...student(9), role: "admin", realRole: "admin" };
 
 async function world() {
   const store = createMemoryStore();
@@ -218,7 +219,7 @@ describe("postFlow (client)", () => {
         throw new TypeError("offline");
       }),
     ).toEqual({ ok: false, code: "unknown" });
-    expect(await postFlow("/api/session", {}, async () => null, acceptFlow.role)).toEqual({
+    expect(await postFlow("/api/session", {}, async () => null, acceptFlow.session)).toEqual({
       ok: false,
       code: "unauthorized",
     });

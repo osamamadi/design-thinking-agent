@@ -8,6 +8,7 @@ import type { DocStore } from "@/lib/data/store";
 import { createUserRepository, type UserSeed } from "@/lib/data/users";
 import type { UserRole } from "@/lib/types";
 import { roleForToken, type RoleEnv } from "./roles";
+import { effectiveRole } from "./view-as";
 
 /** The subset of firebase-admin's DecodedIdToken used here. */
 export interface CallerToken {
@@ -20,7 +21,13 @@ export interface CallerToken {
 
 export interface Caller {
   uid: string;
+  /**
+   * The EFFECTIVE role: every permission check uses this. Equals `realRole` unless a real admin
+   * asked to view the app as staff/student (`x-view-as`, src/lib/auth/view-as.ts).
+   */
   role: UserRole;
+  /** What ADMIN_EMAILS / STAFF_EMAILS grant (and users/{uid}.role stores). Never for checks. */
+  realRole: UserRole;
   /** displayName, fallback the email prefix, fallback "" (never the full email). */
   name: string;
   email: string;
@@ -30,6 +37,8 @@ export interface Caller {
 export interface ResolveCallerOptions {
   env?: RoleEnv;
   now?: () => number;
+  /** The raw `x-view-as` header value. Honoured only for a real admin; it can only lower. */
+  viewAs?: string | null;
 }
 
 export function seedFromToken(token: CallerToken): UserSeed {
@@ -65,13 +74,16 @@ export async function resolveCaller(
     await users.createWithRole(token.uid, seed, role, now());
     data = await store.get(path);
   }
+  // The stored role is ALWAYS the real one; the view never reaches the database.
   if (data && data.role !== role) await users.setRole(token.uid, role);
 
   const profile = toUserProfile(token.uid, data ?? {});
   const email = profile.email || token.email || "";
   return {
     uid: token.uid,
-    role,
+    // Students and staff cannot use a view at all (not even to lower themselves).
+    role: role === "admin" ? effectiveRole(role, options.viewAs) : role,
+    realRole: role,
     name: displayNameOf(profile.displayName || (seed.displayName ?? ""), email),
     email,
     photoURL: profile.photoURL ?? seed.photoURL ?? null,

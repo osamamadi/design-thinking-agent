@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Drawer } from "./Drawer";
 import { ShellContext } from "./ShellContext";
 import { Sidebar } from "./Sidebar";
+import { ViewAsBanner } from "./ViewAs";
 
 export interface AppShellProps {
   /** null until the route gate opens (the sidebar shows skeletons). */
@@ -74,6 +75,7 @@ export function AppShell({ user, pathname, onSignOut, children }: AppShellProps)
           tabIndex={-1}
           className="relative flex min-w-0 flex-1 flex-col overflow-hidden outline-none"
         >
+          <ViewAsBanner />
           {children}
         </main>
       </div>

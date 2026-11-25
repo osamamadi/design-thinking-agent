@@ -1,5 +1,6 @@
 // Client calls to /api/admin/* (pure apart from the injected fetch). Never throws: no token ->
 // unauthorized, network / parse failure -> unknown, HTTP 404 -> not_found (= render the 404 screen).
+import { requestHeaders } from "@/lib/auth/view-as-client";
 import type { AdminErrorCode, AdminResult, ExportFile } from "@/lib/types";
 import { adminErrorFromStatus, isAdminErrorCode } from "./access";
 
@@ -29,7 +30,8 @@ async function send(
     return { ok: false, code: "unauthorized" };
   }
   if (!token) return { ok: false, code: "unauthorized" };
-  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+  // The export download goes through here too (fetch + Blob), so it carries the view header.
+  const headers: Record<string, string> = requestHeaders(token);
   if (init.body) headers["Content-Type"] = "application/json";
   try {
     const response = await fetchImpl(path, {

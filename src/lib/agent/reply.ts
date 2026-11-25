@@ -1,6 +1,7 @@
 // Streams one model reply with tools: text is forwarded as it arrives, tool calls are collected
 // silently. If the model called tools but wrote no text, ONE follow-up call (function responses
 // `{ ok: true }`) gets the text, unless `followUp` is off. Framework-free.
+import { modelRetryDelay } from "@/lib/gemini/errors";
 import type { ModelProvider, StreamRequest, ToolCallChunk } from "@/lib/gemini/types";
 import { withRetry, type RetryOptions } from "@/lib/retry";
 
@@ -39,6 +40,8 @@ async function streamOnce(options: ReplyOptions, request: StreamRequest) {
     {
       signal,
       sleep: options.sleep,
+      // Quota / rate limit: at most one retry, and only after a tiny wait (never hammer Gemini).
+      retryDelay: modelRetryDelay,
       onRetry: (error, attempt, delayMs) =>
         options.log("chat: transient model error, retrying", {
           attempt,

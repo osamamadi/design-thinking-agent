@@ -51,9 +51,17 @@ projects/{projectId}/events/{eventId}       { type, at, authorUid|null, data{} }
 
 `src/lib/auth/roles.ts` (pure): `roleForEmail(email, env)` reads `ADMIN_EMAILS` / `STAFF_EMAILS` (comma separated,
 case-insensitive, trimmed). admin wins over staff. Only if the Firebase token has `email_verified === true`; otherwise
-`student`. `src/lib/auth/session.ts` (server): `resolveCaller(decodedToken, store)` -> `{ uid, role, name, email }`; it writes
-`users/{uid}.role` (merge, only when changed; creates the user doc from `newUserDoc` when missing) and is called by EVERY
-API route. `POST /api/session` returns `{ ok: true, role }` and is called by `AuthProvider` once after sign-in.
+`student`. `src/lib/auth/session.ts` (server): `resolveCaller(decodedToken, store, { viewAs })` -> `{ uid, role, realRole,
+name, email }`; it writes the REAL role to `users/{uid}.role` (merge, only when changed; creates the user doc from
+`newUserDoc` when missing) and is called by EVERY API route. `POST /api/session` returns `{ ok: true, role, realRole }` and
+is called by `AuthProvider` after sign-in and again on every "view as" switch.
+
+**View as** (`src/lib/auth/view-as.ts`): header `x-view-as: admin|staff|student` (case-insensitive; invalid = none),
+honoured ONLY when the real role is admin; `caller.role` = the LOWER of real role and view (student < staff < admin), so
+every check (`canAccessAdmin`, the flow's `role === "student"`) uses the effective role and a view can never raise.
+`caller.realRole` is informational only. Client: `useAuth().user.role` is the effective role from `/api/session`,
+`user.realRole` the real one; `useViewAs()` gives the view + setter (localStorage `dt-view-as`); every client call builds
+its headers with `requestHeaders(token)` (`src/lib/auth/view-as-client.ts`).
 `firestore.rules` keeps `users/{uid}` update limited to `onboardingCompleted` (so `role`, `researchConsent`,
 `activeWorkshop` can never be client-written) and create limited to the existing keys.
 
@@ -105,12 +113,16 @@ Staff and admin do not use the student flow (`forbidden`).
 6. The model history labels student messages with the author's FIRST NAME: `[Dana]: text` (first word of `authorName`;
    fallback `Student`). Applies to `toModelHistory` (history and current message). Companion text is unchanged. Prompts are
    not edited. Single-student scenarios in the evals use the name `Dana`.
-7. `ChatErrorCode` -> status: unauthorized 401, invalid_request 400, forbidden 403, not_found 404, reply_in_progress 409,
+7. Gemini quota / rate limit (429, `RESOURCE_EXHAUSTED`, "quota", "rate limit", any SDK shape; `src/lib/gemini/errors.ts`)
+   -> `rate_limited` ("the companion is busy", never `daily_limit`). Retried at most once, and only when the suggested
+   `retryDelay` is <= 2 s. The student message stays saved, the lock is released, nothing is counted; the client offers
+   retry with the same messageId.
+8. `ChatErrorCode` -> status: unauthorized 401, invalid_request 400, forbidden 403, not_found 404, reply_in_progress 409,
    rate_limited 429, daily_limit 429, model_unavailable 503, network 502, unknown 500. `ChatSession` maps a non-OK response
    to its code (409 -> `reply_in_progress`, 429 with code `daily_limit` -> `daily_limit`).
-8. Stage actions (`stage-actions.ts`): any member; the transaction decides (first confirm wins; a second confirm reports the
+9. Stage actions (`stage-actions.ts`): any member; the transaction decides (first confirm wins; a second confirm reports the
    current stage, idempotent). Writes events (below) in the same transaction.
-9. Reply streaming stays on the sender's browser only. Other members see the student message live (it is saved first), the
+10. Reply streaming stays on the sender's browser only. Other members see the student message live (it is saved first), the
    typing note while `project.replyInProgress` is set, and the companion message when it is saved.
 
 ## Research events (Step 6) - `projects/{id}/events/{eventId}`, written by the server in the same transaction as the change

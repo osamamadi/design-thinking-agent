@@ -7,6 +7,7 @@ import type { DocStore } from "@/lib/data/store";
 import type { UserSeed } from "@/lib/data/users";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import { resolveCaller, seedFromToken, type Caller } from "./session";
+import { VIEW_AS_HEADER } from "./view-as";
 
 export type AuthenticatedRequest =
   | { ok: true; caller: Caller; seed: UserSeed; store: DocStore }
@@ -39,7 +40,10 @@ export async function authenticateRequest(
 
   try {
     const store = createAdminStore(getAdminDb());
-    const caller = await resolveCaller(decoded, store);
+    // "View as": resolveCaller lowers the role for a real admin only (never raises it).
+    const caller = await resolveCaller(decoded, store, {
+      viewAs: request.headers.get(VIEW_AS_HEADER),
+    });
     return { ok: true, caller, seed: seedFromToken(decoded), store };
   } catch (error) {
     log("could not resolve the caller", summary(error));

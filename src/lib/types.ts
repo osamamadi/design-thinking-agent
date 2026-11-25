@@ -275,9 +275,15 @@ export type LoadStatus = "loading" | "ready" | "error";
 
 // ---- Hook signatures (single import point: "@/lib/hooks") ----
 
+/** useAuth().user: the profile with the EFFECTIVE role (see SessionResult) + the real one. */
+export interface AuthUser extends UserProfile {
+  /** The real (stored) role; differs from `role` only while an admin views as staff/student. */
+  realRole: UserRole;
+}
+
 export interface UseAuthResult {
   status: "loading" | "signed-out" | "signed-in";
-  user: UserProfile | null;
+  user: AuthUser | null;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   completeOnboarding: () => Promise<void>;
@@ -343,19 +349,21 @@ export type FlowErrorCode =
   | "unknown";
 
 export type FlowResult<T extends object = object> =
-  | ({ ok: true } & T)
-  | { ok: false; code: FlowErrorCode };
+  ({ ok: true } & T) | { ok: false; code: FlowErrorCode };
 
-/** POST /api/session -> the server's view of the caller (and it sets users/{uid}.role). */
-export type SessionResult = FlowResult<{ role: UserRole }>;
+/**
+ * POST /api/session -> the server's view of the caller (and it sets users/{uid}.role).
+ * `role` is the EFFECTIVE role (lowered by a real admin's `x-view-as` header); `realRole` is the
+ * stored one (the client shows the "view as" switcher only when it is admin).
+ */
+export type SessionResult = FlowResult<{ role: UserRole; realRole: UserRole }>;
 /** POST /api/consent { agreed } */
 export type ConsentResult = FlowResult;
 /** POST /api/workshop/join { joinCode } */
 export type JoinWorkshopResult = FlowResult<{ workshop: ActiveWorkshop }>;
 /** POST /api/team { action: "create", name } or { action: "join", teamCode } */
 export type TeamActionBody =
-  | { action: "create"; name: string }
-  | { action: "join"; teamCode: string };
+  { action: "create"; name: string } | { action: "join"; teamCode: string };
 export type TeamActionResult = FlowResult<{ teamId: string; projectId: string }>;
 
 export interface UseStudentFlowResult {
@@ -420,8 +428,7 @@ export interface AdminTeamDetail {
 
 export type AdminErrorCode = "unauthorized" | "not_found" | "invalid_request" | "unknown";
 export type AdminResult<T extends object = object> =
-  | ({ ok: true } & T)
-  | { ok: false; code: AdminErrorCode };
+  ({ ok: true } & T) | { ok: false; code: AdminErrorCode };
 
 export type ExportFile = "messages" | "events" | "participants";
 

@@ -49,6 +49,7 @@ describe("resolveCaller", () => {
     expect(caller).toEqual({
       uid: "u1",
       role: "staff",
+      realRole: "staff",
       name: "Tal Cohen",
       email: "ta@example.com",
       photoURL: "https://img/p.png",

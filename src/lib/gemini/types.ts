@@ -50,15 +50,21 @@ export interface ModelProvider {
   stream(request: StreamRequest): AsyncIterable<ModelChunk>;
 }
 
-/** Provider error with a client-safe code. `transient` decides whether it is retried. */
+/**
+ * Provider error with a client-safe code. `transient` decides whether it is retried;
+ * `retryAfterMs` is the provider's suggested wait (quota errors), null when it gave none.
+ */
 export class ModelError extends Error {
+  readonly retryAfterMs: number | null;
+
   constructor(
     readonly code: ChatErrorCode,
     readonly transient: boolean,
     message: string,
-    options?: { cause?: unknown },
+    options?: { cause?: unknown; retryAfterMs?: number | null },
   ) {
-    super(message, options);
+    super(message, options?.cause === undefined ? undefined : { cause: options.cause });
     this.name = "ModelError";
+    this.retryAfterMs = options?.retryAfterMs ?? null;
   }
 }
