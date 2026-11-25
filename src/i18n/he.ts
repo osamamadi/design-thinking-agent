@@ -327,11 +327,6 @@ export const he = {
     notYet: "עוד לא",
     dismissing: "רגע…",
     movedTo: (label: string) => `עברתם לשלב ${label}`,
-    personaChip: "הפרסונה נשמרה",
-    personaTitle: "הפרסונה שלכם",
-    personaUpdated: (when: string) => `עודכנה: ${when}`,
-    personaEmpty: "הפרסונה נשמרה בלי טקסט. ספרו למלווה עליה שוב.",
-    personaTextLabel: "טקסט הפרסונה",
     errors: {
       unauthorized: "פג תוקף ההתחברות. התחברו שוב ונסו שוב.",
       rate_limited: "יש כרגע עומס. נסו שוב בעוד רגע.",
@@ -345,6 +340,71 @@ export const he = {
       reply_in_progress: "המלווה עונה עכשיו. נסו שוב בעוד רגע.",
       daily_limit: "הצוות הגיע למכסת התשובות להיום. נמשיך מחר.",
     },
+  },
+  artifacts: {
+    title: "העבודה שלנו",
+    readOnlyHint: "כאן רק קוראים. כדי לשנות משהו, ספרו למלווה בצ׳אט.",
+    staffHint: "מה שהצוות שמר עד עכשיו, לקריאה בלבד.",
+    open: "העבודה שלנו",
+    openUnread: "העבודה שלנו, יש עדכון חדש",
+    collapse: "הסתרת העבודה שלנו",
+    close: "סגירה",
+    emptyTitle: "הקיר עוד ריק",
+    emptyBody:
+      "כשתכתבו למלווה על הפרסונה, הבעיה והרעיונות שלכם, הם ייתלו כאן. הכול נשמר במילים שלכם.",
+    staffEmpty: "הצוות עוד לא שמר תוצרים.",
+    loadError: "לא הצלחנו לטעון את העבודה שלכם.",
+    updated: "עודכן",
+    announce: (what: string) => `העבודה שלנו עודכנה: ${what}`,
+    sections: {
+      persona: "הפרסונה",
+      problem: "הבעיה",
+      values: "מה חשוב, לפי סדר",
+      ideas: "לוח הרעיונות",
+      ratings: "הדירוג של הצוות",
+      chosenIdea: "הרעיון שבחרתם",
+    },
+    staffSections: { chosenIdea: "הרעיון שהצוות בחר" },
+    showMore: "הצגת הכול",
+    showLess: "הצגה מקוצרת",
+    personaBlank: "הפרסונה נשמרה בלי טקסט.",
+    hmwLabel: "שאלת ה״איך נוכל״",
+    mainValue: "הערך המרכזי",
+    stakeholder: "בעל העניין",
+    priority: (n: number) => `עדיפות ${n}`,
+    ideasCount: (total: number, team: number) =>
+      total === 1
+        ? team === 1
+          ? "רעיון אחד, שלכם"
+          : "רעיון אחד, של המלווה"
+        : team === total
+          ? `${total} רעיונות, כולם שלכם`
+          : team === 0
+            ? `${total} רעיונות של המלווה`
+            : `${total} רעיונות, ${team} מהם שלכם`,
+    ideasCountStaff: (total: number, team: number) =>
+      total === 1 ? "רעיון אחד" : `${total} רעיונות, ${team} של הצוות`,
+    ideaNumber: (n: number) => `רעיון ${n}`,
+    teamIdea: "רעיון של הצוות",
+    companionIdea: "הצעה של המלווה",
+    companionName: "המלווה",
+    teamFallbackName: "הצוות",
+    chosen: "נבחר",
+    chosenMark: "הרעיון שנבחר",
+    matrixLabel: "מפת חדשנות מול מורכבות",
+    innovation: "חדשנות",
+    complexity: "מורכבות",
+    axisLow: "נמוכה",
+    axisHigh: "גבוהה",
+    matrixPoint: (idea: string, innovation: string, complexity: string) =>
+      `${idea}: חדשנות ${innovation}, מורכבות ${complexity}`,
+    ideaGone: "רעיון שכבר לא על הלוח",
+    dfvCaption: "רצויות, ישימות וכדאיות לכל רעיון שדורג",
+    dfv: { idea: "רעיון", desirability: "רצויות", feasibility: "ישימות", viability: "כדאיות" },
+    levels: { low: "נמוך", medium: "בינוני", high: "גבוה" },
+    levelsFem: { low: "נמוכה", medium: "בינונית", high: "גבוהה" },
+    whyLabel: "למה דווקא הוא",
+    chosenMissing: "הרעיון שנבחר כבר לא מופיע על הלוח.",
   },
   stages: {
     empathy: {
@@ -397,7 +457,7 @@ export const he = {
     },
     "idea-storm": {
       name: "סערת רעיונות",
-      description: "שמונה רעיונות לפחות, לפחות חצי מהם שלכם.",
+      description: "פתחתם שמונה כיוונים שונים על הלוח, ולפחות חצי מהם שלכם.",
     },
     "reasoned-decision": {
       name: "החלטה מנומקת",
@@ -487,7 +547,7 @@ export const he = {
     membersLabel: "חברי הצוות",
     stageNow: "השלב הנוכחי",
     tabsLabel: "פרטי הצוות",
-    tabs: { conversation: "שיחה", stages: "שלבים", persona: "פרסונה", events: "אירועים" },
+    tabs: { conversation: "שיחה", stages: "שלבים", work: "תוצרים", events: "אירועים" },
     readOnlyTranscript: "קריאה בלבד",
     messagesCount: (n: number) => (n === 1 ? "הודעה אחת" : `${n} הודעות`),
     transcriptEmpty: "הצוות עוד לא כתב למלווה.",
@@ -497,11 +557,6 @@ export const he = {
     initiatedBy: { agent: "בהצעת המלווה", student: "ביוזמת הצוות" },
     messagesInStage: (n: number) => (n === 1 ? "הודעה אחת בשלב" : `${n} הודעות בשלב`),
     transitionLabel: (from: string, to: string) => `מ${from} אל ${to}`,
-    personaEmpty: "הצוות עוד לא שמר פרסונה.",
-    personaBlank: "הפרסונה נשמרה בלי טקסט.",
-    personaVersion: (n: number) => `גרסה ${n}`,
-    personaTitle: "הפרסונה של הצוות",
-    personaUpdated: "עודכנה",
     eventsEmpty: "עוד אין אירועים.",
     eventsLabel: "אירועי המחקר, מהישן לחדש",
     companionActor: "המלווה",
@@ -529,7 +584,14 @@ export const he = {
       report: "דוח מוכן",
       other: "משהו אחר",
     } as Record<string, string>,
-    artifactTypes: { persona: "פרסונה" } as Record<string, string>,
+    artifactTypes: {
+      persona: "פרסונה",
+      problem: "הגדרת הבעיה",
+      values: "ערכים",
+      ideas: "רעיונות",
+      ratings: "דירוג רעיונות",
+      chosenIdea: "רעיון נבחר",
+    } as Record<string, string>,
     errors: {
       unauthorized: "פג תוקף ההתחברות. רעננו את הדף והתחברו שוב.",
       not_found: "אין לכם הרשאה לפעולה הזאת.",
@@ -578,6 +640,20 @@ export const he = {
     longNames: "שמות ארוכים",
     answering: "המלווה עונה לחבר",
     sendError: "שגיאת שליחה",
+    artifactsTitle: "תצוגת העבודה שלנו",
+    artifactsViews: { panel: "פאנל", chat: "צ׳אט", admin: "ניהול" },
+    scenario: "מה נשמר",
+    scenarios: {
+      empty: "כלום",
+      persona: "רק פרסונה",
+      define: "אחרי הגדרה",
+      ideas: "לוח רעיונות",
+      ratings: "דירוג",
+      chosen: "רעיון נבחר",
+    },
+    narrow: "רוחב 375",
+    longText: "טקסט ארוך",
+    bump: "הדמיית עדכון",
   },
   errors: {
     unauthorized: "פג תוקף ההתחברות. התחברו שוב ונסו שוב.",

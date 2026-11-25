@@ -16,13 +16,15 @@ export interface ChatHeaderProps {
   myUid: string | null;
   loading: boolean;
   actions?: BackActions;
+  /** Inline end of the stage strip (the "our work" toggle). */
+  stripEnd?: React.ReactNode;
 }
 
 /**
  * Phones: [menu][team][ring] / journey bar / stage strip.
  * md+: [team][journey bar][ring] / stage strip. Same data, the bar just moves rows.
  */
-export function ChatHeader({ team, project, myUid, loading, actions }: ChatHeaderProps) {
+export function ChatHeader({ team, project, myUid, loading, actions, stripEnd }: ChatHeaderProps) {
   const stage = project?.stage ?? "empathy";
   const journey = (
     <StageJourneyBar stage={stage} completed={project?.completedStages ?? []} loading={loading} />
@@ -40,12 +42,7 @@ export function ChatHeader({ team, project, myUid, loading, actions }: ChatHeade
       bottom={
         <>
           <div className="mx-auto w-full max-w-md px-2 pb-1 pt-2 md:hidden">{journey}</div>
-          <StageStrip
-            stage={stage}
-            loading={loading}
-            actions={actions}
-            persona={project?.artifacts.persona}
-          />
+          <StageStrip stage={stage} loading={loading} actions={actions} end={stripEnd} />
         </>
       }
     >

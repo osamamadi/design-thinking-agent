@@ -10,12 +10,12 @@ import { textDir } from "@/components/ui/bidi";
 import { AdminPage, RefreshControl, StaleBanner, type RefreshControlProps } from "./AdminPage";
 import { CodeWithCopy, StageTag } from "./bits";
 import { EventsTimeline } from "./EventsTimeline";
-import { PersonaNote } from "./PersonaNote";
 import { StageHistory } from "./StageHistory";
 import { Tabs } from "./Tabs";
+import { TeamWork } from "./TeamWork";
 import { Transcript } from "./Transcript";
 
-export type TeamTab = "conversation" | "stages" | "persona" | "events";
+export type TeamTab = "conversation" | "stages" | "work" | "events";
 
 export interface TeamViewProps {
   status: LoadStatus;
@@ -101,7 +101,7 @@ export function TeamView({ status, error, data, refreshing, onRetry, initialTab 
                 label: he.admin.tabs.stages,
                 count: data.project.stageHistory.length,
               },
-              { key: "persona", label: he.admin.tabs.persona },
+              { key: "work", label: he.admin.tabs.work },
               { key: "events", label: he.admin.tabs.events, count: data.events.length },
             ]}
           >
@@ -116,7 +116,7 @@ export function TeamView({ status, error, data, refreshing, onRetry, initialTab 
             {tab === "stages" && (
               <StageHistory history={data.project.stageHistory} current={data.project.stage} />
             )}
-            {tab === "persona" && <PersonaNote persona={data.project.artifacts.persona} />}
+            {tab === "work" && <TeamWork artifacts={data.project.artifacts} />}
             {tab === "events" && <EventsTimeline events={data.events} members={team.members} />}
           </Tabs>
         </>

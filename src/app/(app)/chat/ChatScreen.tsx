@@ -57,6 +57,7 @@ export function ChatScreen() {
       myUid={user?.uid ?? null}
       headerLoading={teamStatus === "loading" || projectStatus === "loading"}
       notFound={projectStatus === "ready" && !project}
+      projectError={projectStatus === "error"}
       onReload={reload}
       stageActions={stageActions}
     />

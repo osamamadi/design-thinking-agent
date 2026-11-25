@@ -17,7 +17,7 @@ type View = (typeof VIEWS)[number];
 const STATES = ["ready", "loading", "error", "empty"] as const;
 type State = (typeof STATES)[number];
 const ROLES = ["admin", "staff"] as const;
-const TABS = ["conversation", "stages", "persona", "events"] as const;
+const TABS = ["conversation", "stages", "work", "events"] as const;
 
 // Fixed "updated at" (no clock read during render).
 const UPDATED_AT = Date.UTC(2026, 10, 25, 7, 0);

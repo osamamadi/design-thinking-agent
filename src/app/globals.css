@@ -199,6 +199,17 @@
 
   --animate-drift: drift 22s ease-in-out infinite alternate;
   --animate-blink: blink 1.2s ease-in-out infinite;
+  /* "Updated" on a work-panel section: a soft indigo halo that breathes out twice. */
+  --animate-flash: flash 1.4s var(--ease-out-soft) 2;
+
+  @keyframes flash {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-primary) 45%, transparent);
+    }
+    100% {
+      box-shadow: 0 0 0 10px color-mix(in srgb, var(--c-primary) 0%, transparent);
+    }
+  }
 
   @keyframes drift {
     from {

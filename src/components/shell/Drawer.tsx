@@ -71,7 +71,8 @@ export function Drawer({ open, onClose, label, children }: DrawerProps) {
   );
 }
 
-function trapTab(e: KeyboardEvent, root: HTMLElement) {
+/** Keeps Tab / Shift+Tab inside `root` (modal dialogs). */
+export function trapTab(e: KeyboardEvent, root: HTMLElement) {
   const items = root.querySelectorAll<HTMLElement>(
     'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])',
   );

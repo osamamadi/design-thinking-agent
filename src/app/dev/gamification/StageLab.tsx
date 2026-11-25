@@ -5,7 +5,6 @@ import { he } from "@/i18n/he";
 import {
   STAGES,
   type PendingTransition,
-  type PersonaArtifact,
   type StageErrorCode,
   type StageId,
   type UseStageActionsResult,
@@ -21,21 +20,7 @@ import { StageJourneyBar } from "@/components/gamification/StageJourneyBar";
 const SHORT_REASON = "שמעתם שלושה סיפורים שונים וכתבתם פרסונה במילים שלכם.";
 const LONG_REASON =
   "Persona של מאיה, סטודנטית שנה ראשונה שמגיעה לקמפוס באוטובוס של 07:10, כבר מבוססת על שני ראיונות ותצפית אחת, ואתם חוזרים שוב ושוב לאותו כאב: היא לא יודעת למי לפנות כשהמערכת קורסת לפני הגשה. נראה שזה הזמן לנסח את הבעיה ב‑Define.";
-const PERSONAS: Record<"short" | "long" | "blank", string> = {
-  short: "מאיה, 19, סטודנטית שנה ראשונה. גרה רחוק מהקמפוס ומרגישה לבד מול המערכת.",
-  long: Array.from(
-    { length: 6 },
-    (_, i) =>
-      `פסקה ${i + 1}: מאיה (Maya) עובדת במשמרות ב‑Starbucks בערבים, ולכן הזמן היחיד שלה ללמוד הוא באוטובוס. היא אמרה בראיון: "אני לא רוצה עוד אפליקציה, אני רוצה שמישהו יענה לי". היא סומכת על חברים מהקבוצה ב‑WhatsApp יותר מאשר על אתר האוניברסיטה.`,
-  ).join("\n\n"),
-  blank: "   ",
-};
-
-// Fixed time: Date.now() during render breaks prerendering (cacheComponents).
-const MOCK_SAVED_AT = Date.UTC(2026, 10, 20, 9, 30);
-
 type Outcome = "ok" | StageErrorCode;
-type PersonaMode = "none" | keyof typeof PERSONAS;
 
 const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
@@ -43,16 +28,10 @@ export function StageLab() {
   const [stage, setStage] = useState<StageId>("empathy");
   const [completed, setCompleted] = useState<StageId[]>([]);
   const [pendingT, setPendingT] = useState<PendingTransition | null>(null);
-  const [personaMode, setPersonaMode] = useState<PersonaMode>("short");
   const [outcome, setOutcome] = useState<Outcome>("ok");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<StageErrorCode | null>(null);
   const [loading, setLoading] = useState(false);
-
-  const persona: PersonaArtifact | undefined =
-    personaMode === "none"
-      ? undefined
-      : { content: PERSONAS[personaMode], updatedAt: MOCK_SAVED_AT, version: 1 };
 
   const run = useCallback(
     async (apply: () => void) => {
@@ -147,13 +126,6 @@ export function StageLab() {
         {pick<Outcome>("network", outcome, setOutcome, he.dev.outcomeError)}
         {pick<Outcome>("not_allowed", outcome, setOutcome, he.dev.outcomeStale)}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-muted">{he.dev.persona}:</span>
-        {pick<PersonaMode>("none", personaMode, setPersonaMode, he.dev.personaNone)}
-        {pick<PersonaMode>("short", personaMode, setPersonaMode, he.dev.personaShort)}
-        {pick<PersonaMode>("long", personaMode, setPersonaMode, he.dev.personaLong)}
-        {pick<PersonaMode>("blank", personaMode, setPersonaMode, he.dev.personaBlank)}
-      </div>
 
       {/* Mock chat column: bar + strip, empty space, card + composer. */}
       <div className="flex min-h-[28rem] flex-col overflow-hidden rounded-lg border border-line bg-paper">
@@ -162,7 +134,7 @@ export function StageLab() {
             <StageJourneyBar stage={stage} completed={completed} loading={loading} />
           </div>
           <div className="pb-1 pt-1.5">
-            <StageStrip stage={stage} loading={loading} actions={actions} persona={persona} />
+            <StageStrip stage={stage} loading={loading} actions={actions} />
           </div>
         </div>
         <div className="flex-1" />

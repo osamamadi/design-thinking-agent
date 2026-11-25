@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import Link from "next/link";
 import { MessageCircleQuestion } from "lucide-react";
 import { he } from "@/i18n/he";
@@ -10,6 +11,10 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { BadgeUnlock } from "@/components/gamification/BadgeUnlock";
 import { firstName } from "@/components/team/MemberStack";
+import { UpdateAnnouncer } from "@/components/artifacts/UpdateAnnouncer";
+import { WorkSheet, WorkSidePanel } from "@/components/artifacts/WorkPanel";
+import { WorkToggle } from "@/components/artifacts/WorkToggle";
+import { useWorkPanel } from "@/components/artifacts/useWorkPanel";
 import { ChatHeader } from "./ChatHeader";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
@@ -28,9 +33,15 @@ export interface ChatViewProps {
   onReload?: () => void;
   /** Stage requests (/api/stage). Without them the back control and transition card are hidden. */
   stageActions?: UseStageActionsResult;
+  /** The project listener failed (the work panel shows its error state). */
+  projectError?: boolean;
 }
 
-/** Composition of the team's project chat. All data comes in through props (from the hooks). */
+/**
+ * Composition of the team's project chat. All data comes in through props (from the hooks).
+ * The chat stays list-free: everything the team saved lives in the "our work" panel beside it
+ * (md+) or in a bottom sheet (phones).
+ */
 export function ChatView(props: ChatViewProps) {
   const { chat, project, team, myUid, headerLoading, notFound, onReload, stageActions } = props;
   const ownWaiting = chat.isStreaming && !chat.messages.some((m) => m.status === "streaming");
@@ -38,59 +49,103 @@ export function ChatView(props: ChatViewProps) {
   // Stage controls need a saved project (the server owns every stage field). Any member may use them.
   const actions = project && !notFound ? stageActions : undefined;
 
+  const ids = { side: useId(), sheet: useId(), toggle: useId() };
+  const work = useWorkPanel(project?.artifacts);
+  const showWork = !notFound;
+  const board = {
+    status: props.projectError
+      ? ("error" as const)
+      : headerLoading || !project
+        ? ("loading" as const)
+        : ("ready" as const),
+    artifacts: project?.artifacts,
+    updated: work.updated,
+    onRetry: onReload,
+  };
+  const collapse = () => {
+    work.collapse();
+    window.requestAnimationFrame(() => document.getElementById(ids.toggle)?.focus());
+  };
+
   return (
-    <section aria-label={he.chat.regionLabel} className="flex h-full min-h-0 flex-col">
-      <ChatHeader
-        team={team}
-        project={project}
-        myUid={myUid}
-        loading={loading || !!headerLoading}
-        actions={actions}
-      />
-
-      {loading ? (
-        <ChatSkeleton />
-      ) : chat.status === "error" ? (
-        <div className="flex-1 px-4">
-          <ErrorState title={he.chat.loadError} body={he.common.loadErrorHint} onRetry={onReload} />
-        </div>
-      ) : notFound ? (
-        <div className="flex-1 px-4">
-          <EmptyState
-            title={he.chat.notFoundTitle}
-            body={he.chat.notFoundBody}
-            action={
-              <Link href="/" className={buttonClasses("secondary")}>
-                {he.common.backHome}
-              </Link>
-            }
-          />
-        </div>
-      ) : (
-        <MessageList
-          messages={chat.messages}
-          waiting={ownWaiting || chat.answeringForOther}
-          error={chat.error}
-          onRetry={() => void chat.retry()}
-          empty={<ChatEmpty />}
+    <div className="flex h-full min-h-0">
+      <section
+        aria-label={he.chat.regionLabel}
+        className="flex h-full min-h-0 min-w-0 flex-1 flex-col"
+      >
+        <ChatHeader
+          team={team}
+          project={project}
           myUid={myUid}
-          members={team?.members}
+          loading={loading || !!headerLoading}
+          actions={actions}
+          stripEnd={
+            showWork && (
+              <WorkToggle id={ids.toggle} panel={work} sideId={ids.side} sheetId={ids.sheet} />
+            )
+          }
         />
-      )}
 
-      {actions && (
-        <StageTransitionCard transition={project?.pendingTransition ?? null} actions={actions} />
+        {loading ? (
+          <ChatSkeleton />
+        ) : chat.status === "error" ? (
+          <div className="flex-1 px-4">
+            <ErrorState
+              title={he.chat.loadError}
+              body={he.common.loadErrorHint}
+              onRetry={onReload}
+            />
+          </div>
+        ) : notFound ? (
+          <div className="flex-1 px-4">
+            <EmptyState
+              title={he.chat.notFoundTitle}
+              body={he.chat.notFoundBody}
+              action={
+                <Link href="/" className={buttonClasses("secondary")}>
+                  {he.common.backHome}
+                </Link>
+              }
+            />
+          </div>
+        ) : (
+          <MessageList
+            messages={chat.messages}
+            waiting={ownWaiting || chat.answeringForOther}
+            error={chat.error}
+            onRetry={() => void chat.retry()}
+            empty={<ChatEmpty />}
+            myUid={myUid}
+            members={team?.members}
+          />
+        )}
+
+        {actions && (
+          <StageTransitionCard transition={project?.pendingTransition ?? null} actions={actions} />
+        )}
+        <Composer
+          onSend={(t, meta) => void chat.send(t, meta)}
+          onStop={chat.stop}
+          isStreaming={chat.isStreaming}
+          disabled={chat.status !== "ready" || notFound || chat.busy}
+          note={chat.answeringForOther ? answeringNote(project, team) : null}
+          autoFocus
+        />
+        <BadgeUnlock badges={chat.newBadges} onDismiss={chat.dismissNewBadges} />
+      </section>
+      {showWork && (
+        <>
+          <WorkSidePanel
+            id={ids.side}
+            open={work.wide && work.sideOpen}
+            onCollapse={collapse}
+            board={board}
+          />
+          <WorkSheet id={ids.sheet} open={work.sheetOpen} onClose={work.closeSheet} board={board} />
+          <UpdateAnnouncer updated={work.updated} />
+        </>
       )}
-      <Composer
-        onSend={(t, meta) => void chat.send(t, meta)}
-        onStop={chat.stop}
-        isStreaming={chat.isStreaming}
-        disabled={chat.status !== "ready" || notFound || chat.busy}
-        note={chat.answeringForOther ? answeringNote(project, team) : null}
-        autoFocus
-      />
-      <BadgeUnlock badges={chat.newBadges} onDismiss={chat.dismissNewBadges} />
-    </section>
+    </div>
   );
 }
 
