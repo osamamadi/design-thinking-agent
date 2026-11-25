@@ -1,12 +1,14 @@
 // Test helpers for the chat turn (scripted providers, NDJSON collection). Not a test file.
 import { createMemoryStore, type MemoryStore } from "@/lib/data/memory-store";
+import { paths } from "@/lib/data/paths";
+import { newProjectDoc } from "@/lib/data/projects";
 import type { ModelChunk, ModelProvider, StreamRequest } from "@/lib/gemini/types";
 import type { PromptState } from "@/lib/prompt/state";
 import type { ChatStreamEvent } from "@/lib/types";
 import { createNdjsonParser } from "./ndjson";
 import { startChatTurn, type ChatTurnDeps } from "./turn";
 
-export const ref = { uid: "u1", conversationId: "c1" };
+export const ref = { projectId: "p1" };
 export const seed = { displayName: "Dana", email: "d@example.com", photoURL: null };
 
 export async function collect(stream: ReadableStream<Uint8Array>): Promise<ChatStreamEvent[]> {
@@ -48,11 +50,21 @@ export function scriptedProvider(...scripts: ModelChunk[][]): ModelProvider & {
   };
 }
 
+/** The project a team "T" (members u1 + extra) works on, as created with its team. */
+export function projectSeed(fields: Record<string, unknown> = {}, memberIds = ["u1"]) {
+  return {
+    [paths.project(ref)]: {
+      ...newProjectDoc({ teamId: "t1", workshopId: "w1", memberIds, title: "T", now: 1 }),
+      ...fields,
+    },
+  };
+}
+
 export function setup(
   provider: ModelProvider,
   options: Partial<ChatTurnDeps> & { store?: MemoryStore } = {},
 ) {
-  const store = options.store ?? createMemoryStore();
+  const store = options.store ?? createMemoryStore(projectSeed());
   let clock = 1000;
   const prompts: PromptState[] = [];
   const deps: ChatTurnDeps = {
@@ -69,8 +81,9 @@ export function setup(
   const run = (messageId: string, body: string, signal = new AbortController().signal) =>
     startChatTurn(deps, {
       uid: "u1",
+      authorName: "Dana",
       userSeed: seed,
-      body: { conversationId: "c1", messageId, text: body },
+      body: { projectId: "p1", messageId, text: body },
       signal,
     });
   return { store, run, prompts };

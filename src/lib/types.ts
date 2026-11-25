@@ -20,6 +20,21 @@ export const BADGE_IDS = [
 ] as const;
 export type BadgeId = (typeof BADGE_IDS)[number];
 
+/** Set by the server from ADMIN_EMAILS / STAFF_EMAILS; the client can never write it. */
+export type UserRole = "student" | "staff" | "admin";
+
+/** The student's research choice (docs/phase-3-contract.md). Written by POST /api/consent only. */
+export interface ResearchConsent {
+  agreed: boolean;
+  at: number;
+}
+
+/** The workshop the student joined with a join code. Written by POST /api/workshop/join only. */
+export interface ActiveWorkshop {
+  id: string;
+  name: string;
+}
+
 export interface UserProfile {
   uid: string;
   displayName: string;
@@ -30,6 +45,12 @@ export interface UserProfile {
   stats: { studentMessages: number };
   /** Unlocked badges only; a missing id means locked. */
   badges: Partial<Record<BadgeId, { unlockedAt: number }>>;
+  /** `student` until the server has set it (first sign-in / first API call). */
+  role: UserRole;
+  /** null = the student has not seen the consent screen yet. */
+  researchConsent: ResearchConsent | null;
+  /** null = the student has not joined a workshop yet. */
+  activeWorkshop: ActiveWorkshop | null;
 }
 
 /** How hard the companion holds back, computed on the server (docs/phase-2-contract.md). */
@@ -50,6 +71,8 @@ export interface StageHistoryEntry {
 export interface PersonaArtifact {
   content: string;
   updatedAt: number;
+  /** 1 for the first save, +1 for every later save (research event `artifact_saved`). */
+  version: number;
 }
 
 /** Accumulated outputs of the stages. Only `persona` exists in Phase 2. */
@@ -74,9 +97,63 @@ export interface PendingTransition {
   suggestedAt: number;
 }
 
-/** A conversation = one project for now. Stage fields are written by the server only. */
-export interface Conversation {
+// ---- Workshops, teams, projects (Phase 3) ----
+
+export type WorkshopStatus = "open" | "closed";
+
+export interface Workshop {
   id: string;
+  name: string;
+  /** 6 characters, unambiguous letters/digits (no 0/O/1/I/L). Unique across workshops. */
+  joinCode: string;
+  status: WorkshopStatus;
+  createdBy: string;
+  createdAt: number;
+}
+
+/** What the UI needs to show a member (denormalised on the team, because users are private). */
+export interface TeamMember {
+  uid: string;
+  name: string;
+  photoURL: string | null;
+}
+
+export interface Team {
+  id: string;
+  workshopId: string;
+  name: string;
+  /** 5 characters, same alphabet as join codes. Unique across teams. */
+  teamCode: string;
+  /** 1-4 (the server refuses a 5th). The target is 2-4; a team of one is allowed. */
+  memberIds: string[];
+  members: TeamMember[];
+  /** The team's current project (one team = one project for now). */
+  projectId: string;
+  /** Companion replies counted today (Asia/Jerusalem day, "YYYY-MM-DD"); server-written. */
+  dailyReplies: { day: string; count: number };
+  createdBy: string;
+  createdAt: number;
+}
+
+/** The companion is answering this student message; every member's composer is disabled. */
+export interface ReplyInProgress {
+  messageId: string;
+  authorUid: string;
+  startedAt: number;
+}
+
+/** A lock older than this is ignored (a crashed server never clears it). */
+export const REPLY_LOCK_TTL_MS = 120_000;
+/** Companion replies per team per day (Asia/Jerusalem calendar day). */
+export const DAILY_REPLY_LIMIT = 50;
+
+/** One shared project per team. Stage fields are written by the server only. */
+export interface Project {
+  id: string;
+  teamId: string;
+  workshopId: string;
+  /** Denormalised copy of team.memberIds, kept in sync in the same transaction (rules read it). */
+  memberIds: string[];
   title: string;
   createdAt: number;
   updatedAt: number;
@@ -93,9 +170,38 @@ export interface Conversation {
   /** Set by the server (record_evidence) once the team named a source; null = never did. */
   evidence: EvidenceRecord | null;
   pendingTransition: PendingTransition | null;
-  /** How many times the student asked the companion to do the work (flag_shortcut_request). */
+  /** How many times the team asked the companion to do the work (flag_shortcut_request). */
   shortcutRequests: number;
   xp: number;
+  /** Lock while the companion answers; null when idle. */
+  replyInProgress: ReplyInProgress | null;
+  /** uid -> epoch ms of that member's latest student message (for `session_start` events). */
+  memberActivity: Record<string, number>;
+}
+
+// ---- Research events (Step 6) ----
+
+export const EVENT_TYPES = [
+  "message_sent",
+  "stage_transition",
+  "transition_suggested",
+  "transition_declined",
+  "shortcut_request",
+  "artifact_saved",
+  "session_start",
+] as const;
+export type EventType = (typeof EVENT_TYPES)[number];
+
+export type EventValue = string | number | boolean;
+
+/** `projects/{id}/events/{eventId}`. `data` holds the per-type fields of docs/phase-3-contract.md. */
+export interface ProjectEvent {
+  id: string;
+  type: EventType;
+  at: number;
+  /** The student who caused it; null for events the companion/server caused on its own. */
+  authorUid: string | null;
+  data: Record<string, EventValue>;
 }
 
 export type MessageRole = "student" | "companion";
@@ -108,6 +214,9 @@ export interface Message {
   text: string;
   createdAt: number;
   status: PersistedMessageStatus;
+  /** Student messages only. */
+  authorUid?: string;
+  authorName?: string;
 }
 
 /** What the chat UI renders: persisted messages plus local, not-yet-saved state. */
@@ -117,13 +226,26 @@ export interface ChatMessage extends Omit<Message, "status"> {
 }
 
 export type ChatErrorCode =
-  "unauthorized" | "rate_limited" | "model_unavailable" | "invalid_request" | "network" | "unknown";
+  | "unauthorized"
+  | "rate_limited" // the model provider is rate limiting
+  | "model_unavailable"
+  | "invalid_request"
+  | "network"
+  | "unknown"
+  | "forbidden" // 403: not a member of this project's team
+  | "not_found" // 404: unknown project
+  | "reply_in_progress" // 409: the companion is still answering another message
+  | "daily_limit"; // 429: the team used its DAILY_REPLY_LIMIT companion replies today
 
 /** POST /api/chat request body. The ID token goes in `Authorization: Bearer <token>`. */
 export interface ChatRequestBody {
-  conversationId: string; // generated on the client (Firestore auto-id), created on first message
+  projectId: string; // the team's project; the caller must be a member of its team
   messageId: string; // generated on the client; resending the same id is idempotent
   text: string;
+  /** Text was pasted into the composer while writing this message (research signal). */
+  pasted?: boolean;
+  /** Characters pasted (capped at the text length); 0 when `pasted` is false. */
+  pastedLength?: number;
 }
 
 /** POST /api/chat response: newline-delimited JSON, one event per line. */
@@ -132,19 +254,19 @@ export type ChatStreamEvent =
   | {
       type: "done";
       messageId: string; // id of the saved companion message
-      xp: number; // conversation xp after this turn
+      xp: number; // project xp after this turn
       unlockedBadges: BadgeId[]; // newly unlocked by this turn (usually empty)
     }
   | { type: "error"; code: ChatErrorCode };
 
 /** POST /api/stage request body (ID token in `Authorization: Bearer <token>`). */
-export type StageActionBody = { conversationId: string } & (
+export type StageActionBody = { projectId: string } & (
   | { action: "confirm" } // accept the pending transition suggested by the companion
   | { action: "dismiss" } // "not yet": clear the pending transition
   | { action: "back"; to: StageId } // move to any EARLIER stage
 );
 
-export type StageErrorCode = ChatErrorCode | "not_found" | "not_allowed";
+export type StageErrorCode = ChatErrorCode | "not_allowed";
 
 /** POST /api/stage response (JSON). HTTP status: 200 ok, 400/401/403/404/500 otherwise. */
 export type StageActionResult = { ok: true; stage: StageId } | { ok: false; code: StageErrorCode };
@@ -161,14 +283,15 @@ export interface UseAuthResult {
   completeOnboarding: () => Promise<void>;
 }
 
-export interface UseConversationsResult {
+export interface UseTeamResult {
   status: LoadStatus;
-  conversations: Conversation[]; // newest first
+  /** null = the student has no team in the active workshop (yet). */
+  team: Team | null;
 }
 
-export interface UseConversationResult {
+export interface UseProjectResult {
   status: LoadStatus;
-  conversation: Conversation | null; // null while loading or for a not-yet-saved new chat
+  project: Project | null;
 }
 
 export interface UseStageActionsResult {
@@ -182,15 +305,139 @@ export interface UseStageActionsResult {
   clearError: () => void;
 }
 
+export interface SendMeta {
+  pasted: boolean;
+  pastedLength: number;
+}
+
 export interface UseChatResult {
   status: LoadStatus;
-  messages: ChatMessage[]; // persisted + optimistic + the streaming reply
-  isStreaming: boolean;
+  messages: ChatMessage[]; // persisted (live, from every member) + optimistic + the streaming reply
+  isStreaming: boolean; // THIS browser is receiving a reply
+  /** Someone in the team (maybe this browser) is waiting for the companion: disable the composer. */
+  busy: boolean;
+  /** Another member's message is being answered (show the "companion is answering" note). */
+  answeringForOther: boolean;
   error: ChatErrorCode | null; // set after a failed send; the student message stays in `messages`
-  send: (text: string) => Promise<void>;
+  send: (text: string, meta?: SendMeta) => Promise<void>;
   stop: () => void;
   retry: () => Promise<void>; // resends the failed message with the same messageId
   /** Badges unlocked by the latest turn; the UI plays the celebration, then calls dismiss. */
   newBadges: BadgeId[];
   dismissNewBadges: () => void;
+}
+
+// ---- Student flow (Step 4): consent -> workshop -> team -> project ----
+
+export type FlowStep = "consent" | "workshop" | "team" | "ready";
+
+export type FlowErrorCode =
+  | "unauthorized"
+  | "invalid_request"
+  | "forbidden" // role not allowed
+  | "not_found" // wrong join / team code
+  | "workshop_closed"
+  | "no_workshop" // creating/joining a team before joining a workshop
+  | "team_full" // 4 members already
+  | "already_in_team" // one team per workshop
+  | "unknown";
+
+export type FlowResult<T extends object = object> =
+  | ({ ok: true } & T)
+  | { ok: false; code: FlowErrorCode };
+
+/** POST /api/session -> the server's view of the caller (and it sets users/{uid}.role). */
+export type SessionResult = FlowResult<{ role: UserRole }>;
+/** POST /api/consent { agreed } */
+export type ConsentResult = FlowResult;
+/** POST /api/workshop/join { joinCode } */
+export type JoinWorkshopResult = FlowResult<{ workshop: ActiveWorkshop }>;
+/** POST /api/team { action: "create", name } or { action: "join", teamCode } */
+export type TeamActionBody =
+  | { action: "create"; name: string }
+  | { action: "join"; teamCode: string };
+export type TeamActionResult = FlowResult<{ teamId: string; projectId: string }>;
+
+export interface UseStudentFlowResult {
+  status: LoadStatus;
+  /** The next screen the student must complete; "ready" = the app is open. Staff and admin are always "ready". */
+  step: FlowStep;
+}
+
+export interface UseFlowActionsResult {
+  /** Each resolves with the server result; never throws (network errors -> { ok: false, code: "unknown" }). */
+  saveConsent: (agreed: boolean) => Promise<ConsentResult>;
+  joinWorkshop: (joinCode: string) => Promise<JoinWorkshopResult>;
+  createTeam: (name: string) => Promise<TeamActionResult>;
+  joinTeam: (teamCode: string) => Promise<TeamActionResult>;
+}
+
+// ---- Admin (Step 7): every /api/admin/* route checks the role on the server; others get 404 ----
+
+export interface AdminWorkshopSummary {
+  id: string;
+  name: string;
+  joinCode: string;
+  status: WorkshopStatus;
+  createdAt: number;
+  teamCount: number;
+}
+
+export interface AdminTeamRow {
+  teamId: string;
+  projectId: string;
+  name: string;
+  teamCode: string;
+  memberNames: string[];
+  stage: StageId;
+  messageCount: number;
+  shortcutRequests: number;
+  /** Epoch ms of the latest message, or the team's createdAt when it has none. */
+  lastActivityAt: number;
+  hasPersona: boolean;
+}
+
+export interface AdminWorkshopDetail {
+  workshop: AdminWorkshopSummary;
+  teams: AdminTeamRow[]; // latest activity first
+}
+
+export interface AdminTeamDetail {
+  team: Pick<Team, "id" | "workshopId" | "name" | "teamCode" | "members">;
+  project: Pick<
+    Project,
+    | "id"
+    | "stage"
+    | "stageHistory"
+    | "completedStages"
+    | "artifacts"
+    | "shortcutRequests"
+    | "messageCount"
+  >;
+  messages: Message[]; // oldest first, with authors
+  events: ProjectEvent[]; // oldest first
+}
+
+export type AdminErrorCode = "unauthorized" | "not_found" | "invalid_request" | "unknown";
+export type AdminResult<T extends object = object> =
+  | ({ ok: true } & T)
+  | { ok: false; code: AdminErrorCode };
+
+export type ExportFile = "messages" | "events" | "participants";
+
+/** Admin hooks (import from "@/lib/hooks"). Reads poll every 30 s; `refresh()` reloads now. */
+export interface UseAdminResult<T> {
+  status: LoadStatus;
+  /** "not_found" = the caller is not allowed: render the 404 screen. */
+  error: AdminErrorCode | null;
+  data: T | null;
+  refresh: () => void;
+}
+
+export interface UseAdminActionsResult {
+  /** admin only; staff get { ok: false, code: "not_found" } */
+  createWorkshop: (name: string) => Promise<AdminResult<{ workshop: AdminWorkshopSummary }>>;
+  setWorkshopStatus: (id: string, status: WorkshopStatus) => Promise<AdminResult>;
+  /** Fetches the CSV with the ID token and saves it through the browser (admin only). */
+  downloadExport: (workshopId: string, file: ExportFile) => Promise<AdminResult>;
 }

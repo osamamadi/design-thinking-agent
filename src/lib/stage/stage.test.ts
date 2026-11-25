@@ -21,7 +21,7 @@ const empathy = (over: Partial<StageState> = {}): StageState => ({
   completedStages: [],
   questionsAnsweredInStage: 2,
   messagesInStage: 8,
-  artifacts: { persona: { content: "Noa, 2nd year student", updatedAt: 1 } },
+  artifacts: { persona: { content: "Noa, 2nd year student", updatedAt: 1, version: 1 } },
   evidence: { source: "interviews", recordedAt: 1 },
   ...over,
 });
@@ -112,7 +112,7 @@ describe("validateTransition", () => {
     expect(validateTransition(empathy({ artifacts: {} }), "define").ok).toBe(false);
     expect(
       validateTransition(
-        empathy({ artifacts: { persona: { content: "  ", updatedAt: 1 } } }),
+        empathy({ artifacts: { persona: { content: "  ", updatedAt: 1, version: 1 } } }),
         "define",
       ).ok,
     ).toBe(false);

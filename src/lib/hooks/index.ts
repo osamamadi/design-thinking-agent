@@ -1,6 +1,6 @@
-// Single import point for pages: real hooks backed by Firebase + /api/chat.
+// Single import point for pages: real hooks backed by Firebase + the API routes.
 export { AuthProvider, useAuth } from "./auth";
-export { useConversation, useConversations } from "./conversations";
+export { useMyTeam, useProject } from "./team";
 export { useChat } from "./chat";
 export { useStageActions } from "./stage";
-export { newId as newConversationId } from "@/lib/ids";
+export { useFlowActions, useStudentFlow } from "./flow";

@@ -1,21 +1,27 @@
 // Finishing a chat turn atomically: save the companion reply, then update user stats, badges,
-// conversation xp / messageCount / updatedAt, the stage counters and the effects of the turn's
-// tool calls (checked against the students' own words). Idempotent per student message (`counted` flag), so a resend of an already
-// answered message never double-counts.
+// project xp / messageCount / updatedAt, the stage counters and the effects of the turn's
+// tool calls (checked against the students' own words), the team's daily reply count, the
+// research events of the turn, and clearing the reply lock. Idempotent per student message
+// (`counted` flag), so a resend of an already answered message never double-counts.
 import { applyToolCalls, type AppliedTools } from "@/lib/agent/apply";
+import { nextDailyReplies } from "@/lib/chat/daily-limit";
+import { ownsLock } from "@/lib/chat/reply-lock";
 import type { ToolCallChunk } from "@/lib/gemini/types";
-import type { BadgeId, PersistedMessageStatus } from "@/lib/types";
+import type { BadgeId, PersistedMessageStatus, StageId } from "@/lib/types";
 import { newlyUnlockedBadges, nextConversationXp } from "@/lib/gamification";
 import { companionMessageId } from "@/lib/ids";
-import { toConversation, toUserProfile } from "./convert";
+import { toProject, toUserProfile } from "./convert";
+import { toTeam } from "./convert-team";
+import { eventIds, writeEvent } from "./events";
 import { companionMessageDoc } from "./messages";
-import { newConversationDoc } from "./conversations";
-import { paths, type ConversationRef } from "./paths";
-import type { DocData, DocStore } from "./store";
+import { paths, type ProjectRef } from "./paths";
+import type { DocData, DocStore, StoreTransaction } from "./store";
 import { newUserDoc, type UserSeed } from "./users";
 
 export interface CompleteTurnInput {
-  ref: ConversationRef;
+  ref: ProjectRef;
+  /** The student whose message this turn answers (their stats and badges are updated). */
+  uid: string;
   studentMessageId: string;
   studentText: string;
   companionText: string;
@@ -47,26 +53,34 @@ export async function completeTurn(
 ): Promise<CompleteTurnResult> {
   const { ref, now } = input;
   const replyId = companionMessageId(input.studentMessageId);
-  const userPath = paths.user(ref.uid);
-  const convPath = paths.conversation(ref);
+  const userPath = paths.user(input.uid);
+  const projectPath = paths.project(ref);
   const studentPath = paths.message(ref, input.studentMessageId);
 
   return store.transaction(async (tx) => {
-    const [userData, convData, studentData] = await Promise.all([
+    const [userData, projectData, studentData] = await Promise.all([
       tx.get(userPath),
-      tx.get(convPath),
+      tx.get(projectPath),
       tx.get(studentPath),
     ]);
-    const conv = toConversation(ref.conversationId, convData ?? {});
+    // The project is created with its team; a turn never creates one.
+    if (!projectData) throw new Error("completeTurn: the project does not exist");
+    const project = toProject(ref.projectId, projectData);
+    const teamPath = project.teamId ? paths.team(project.teamId) : null;
+    const teamData = teamPath ? await tx.get(teamPath) : null;
+    const releaseLock: DocData = ownsLock(project.replyInProgress, input.studentMessageId)
+      ? { replyInProgress: null }
+      : {};
 
     if (studentData?.counted === true) {
-      return { companionMessageId: replyId, xp: conv.xp, unlockedBadges: [], counted: false };
+      if (Object.keys(releaseLock).length > 0) tx.set(projectPath, releaseLock, { merge: true });
+      return { companionMessageId: replyId, xp: project.xp, unlockedBadges: [], counted: false };
     }
 
-    const user = toUserProfile(ref.uid, userData ?? {});
+    const user = toUserProfile(input.uid, userData ?? {});
     const studentMessages = user.stats.studentMessages + 1;
     const unlockedBadges = newlyUnlockedBadges(studentMessages, user.badges);
-    const xp = nextConversationXp(conv.xp, input.studentText);
+    const xp = nextConversationXp(project.xp, input.studentText);
 
     tx.set(
       paths.message(ref, replyId),
@@ -89,34 +103,77 @@ export async function completeTurn(
     // A turn the model flagged as a shortcut request ("write me a persona") answers nothing.
     const shortcut = calls.some((call) => call.name === "flag_shortcut_request");
     const questionsAnsweredInStage =
-      conv.questionsAnsweredInStage + (input.questionAnswered && !shortcut ? 1 : 0);
-    const messagesInStage = conv.messagesInStage + 2;
+      project.questionsAnsweredInStage + (input.questionAnswered && !shortcut ? 1 : 0);
+    const messagesInStage = project.messagesInStage + 2;
     const tools =
       calls.length > 0
-        ? applyToolCalls({ ...conv, questionsAnsweredInStage, messagesInStage }, calls, now, {
+        ? applyToolCalls({ ...project, questionsAnsweredInStage, messagesInStage }, calls, now, {
             recentStudentTexts: input.recentStudentTexts ?? [input.studentText],
           })
         : undefined;
 
-    const convBase: DocData = convData ? {} : newConversationDoc(input.studentText, now);
-    const convUpdate: DocData = {
-      ...convBase,
+    const projectUpdate: DocData = {
+      ...releaseLock,
       xp,
-      messageCount: conv.messageCount + 2,
+      messageCount: project.messageCount + 2,
       updatedAt: now,
       questionsAnsweredInStage,
       messagesInStage,
     };
     // Write only non-empty maps (a merge with {} would replace the saved artifacts).
     const effects = tools?.effects ?? {};
-    if (effects.persona) convUpdate.artifacts = { persona: effects.persona };
-    if (effects.evidence) convUpdate.evidence = effects.evidence;
-    if (effects.pendingTransition) convUpdate.pendingTransition = effects.pendingTransition;
+    if (effects.persona) projectUpdate.artifacts = { persona: effects.persona };
+    if (effects.evidence) projectUpdate.evidence = effects.evidence;
+    if (effects.pendingTransition) projectUpdate.pendingTransition = effects.pendingTransition;
     if (effects.shortcutRequests !== undefined) {
-      convUpdate.shortcutRequests = effects.shortcutRequests;
+      projectUpdate.shortcutRequests = effects.shortcutRequests;
     }
-    tx.set(convPath, convUpdate, { merge: true });
+    tx.set(projectPath, projectUpdate, { merge: true });
+
+    // Only a complete reply uses the team's daily allowance (once per student message).
+    if (teamPath && teamData && input.status === "complete") {
+      const daily = toTeam(project.teamId, teamData).dailyReplies;
+      tx.set(teamPath, { dailyReplies: nextDailyReplies(daily, now) }, { merge: true });
+    }
+    if (tools) writeToolEvents(tx, input, project.stage, tools);
 
     return { companionMessageId: replyId, xp, unlockedBadges, counted: true, tools };
   });
+}
+
+/** Research events caused by the turn's applied tool calls (deterministic ids: no duplicates). */
+function writeToolEvents(
+  tx: StoreTransaction,
+  input: CompleteTurnInput,
+  stage: StageId,
+  tools: AppliedTools,
+): void {
+  const { ref, now, uid } = input;
+  const replyId = companionMessageId(input.studentMessageId);
+  const { effects } = tools;
+  if (effects.pendingTransition) {
+    writeEvent(tx, ref, eventIds.transitionSuggested(replyId), {
+      type: "transition_suggested",
+      at: now,
+      authorUid: null,
+      data: { to: effects.pendingTransition.to },
+    });
+  }
+  const shortcut = tools.applied.find((call) => call.name === "flag_shortcut_request");
+  if (effects.shortcutRequests !== undefined) {
+    writeEvent(tx, ref, eventIds.shortcutRequest(input.studentMessageId), {
+      type: "shortcut_request",
+      at: now,
+      authorUid: uid,
+      data: { kind: shortcut?.name === "flag_shortcut_request" ? shortcut.kind : "unknown", stage },
+    });
+  }
+  if (effects.persona) {
+    writeEvent(tx, ref, eventIds.artifactSaved(replyId), {
+      type: "artifact_saved",
+      at: now,
+      authorUid: uid,
+      data: { type: "persona", version: effects.persona.version },
+    });
+  }
 }

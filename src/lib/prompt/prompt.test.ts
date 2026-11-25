@@ -79,7 +79,7 @@ describe("promptStateFor", () => {
     completedStages: [],
     questionsAnsweredInStage: 1,
     messagesInStage: 4,
-    artifacts: { persona: { content: "Noa", updatedAt: 1 } },
+    artifacts: { persona: { content: "Noa", updatedAt: 1, version: 1 } },
     evidence: { source: "interviews" as const, recordedAt: 1 },
   };
 

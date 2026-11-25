@@ -2,7 +2,7 @@
 import {
   STAGES,
   type Artifacts,
-  type Conversation,
+  type Project,
   type PendingTransition,
   type StageHistoryEntry,
   type StageId,
@@ -29,9 +29,9 @@ export const STAGES_REQUIRING_EVIDENCE: readonly StageId[] = ["empathy"];
 
 export type TransitionCheck = { ok: true } | { ok: false; reason: string };
 
-/** The parts of a conversation the transition rules look at. */
+/** The parts of a project the transition rules look at. */
 export type StageState = Pick<
-  Conversation,
+  Project,
   | "stage"
   | "stageHistory"
   | "completedStages"
@@ -105,7 +105,7 @@ export function applyTransition(
 }
 
 /** Going back is allowed to any strictly earlier stage, with no other conditions. */
-export function canGoBack(state: Pick<Conversation, "stage">, to: StageId): boolean {
+export function canGoBack(state: Pick<Project, "stage">, to: StageId): boolean {
   return isEarlier(to, state.stage);
 }
 

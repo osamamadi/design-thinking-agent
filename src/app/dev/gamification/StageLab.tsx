@@ -52,7 +52,7 @@ export function StageLab() {
   const persona: PersonaArtifact | undefined =
     personaMode === "none"
       ? undefined
-      : { content: PERSONAS[personaMode], updatedAt: MOCK_SAVED_AT };
+      : { content: PERSONAS[personaMode], updatedAt: MOCK_SAVED_AT, version: 1 };
 
   const run = useCallback(
     async (apply: () => void) => {

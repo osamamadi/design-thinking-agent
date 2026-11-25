@@ -1,13 +1,14 @@
-// One chat turn on the server: save the student message, build the layered system prompt from
-// the stage state, stream the model (text + tool calls), save the reply, the stage counters and
-// the tool effects in one transaction. Framework-free (no Next / Firebase imports) so it runs
+// One chat turn on the server: take the reply lock + check the daily limit and save the student
+// message (one transaction, before the stream), build the layered system prompt from the stage
+// state, stream the model (text + tool calls), save the reply, the stage counters and the tool
+// effects in one transaction, and always release the lock. Framework-free (no Next / Firebase imports) so it runs
 // against the in-memory store and a scripted provider in tests. The route only adds auth and
 // the real dependencies.
 import { TOOL_DECLARATIONS } from "@/lib/agent/tools";
 import { isAbortError, streamModelReply, type ModelReply } from "@/lib/agent/reply";
-import { createConversationRepository } from "@/lib/data/conversations";
+import { beginTurn, releaseReplyLock } from "@/lib/data/begin-turn";
 import { createMessageRepository, HISTORY_LIMIT } from "@/lib/data/messages";
-import type { ConversationRef } from "@/lib/data/paths";
+import type { ProjectRef } from "@/lib/data/paths";
 import type { DocStore } from "@/lib/data/store";
 import { completeTurn } from "@/lib/data/turns";
 import type { UserSeed } from "@/lib/data/users";
@@ -42,19 +43,30 @@ export interface ChatTurnDeps {
 
 export interface ChatTurnInput {
   uid: string;
+  /** Shown to the team on the student message (the user's displayName, fallback email prefix). */
+  authorName: string;
   userSeed: UserSeed;
   body: ChatRequestBody;
   /** Aborts when the client disconnects or presses stop. */
   signal: AbortSignal;
 }
 
+/** A turn refused before the stream starts; the route answers with this code as JSON. */
+export class ChatTurnError extends Error {
+  constructor(readonly code: ChatErrorCode) {
+    super(code);
+    this.name = "ChatTurnError";
+  }
+}
+
 export function toErrorCode(error: unknown): ChatErrorCode {
-  return error instanceof ModelError ? error.code : "unknown";
+  return error instanceof ModelError || error instanceof ChatTurnError ? error.code : "unknown";
 }
 
 /**
- * Pre-stream work (create conversation, upsert the student message) happens before this
- * resolves, so a failure there rejects and the route answers with a JSON error.
+ * Pre-stream work (membership, replay check, reply lock, daily limit, saving the student message)
+ * happens before this resolves, so a refusal rejects with a ChatTurnError and the route answers
+ * with a JSON error status; a refused request leaves no student message.
  * The returned stream emits NDJSON ChatStreamEvents.
  */
 export async function startChatTurn(
@@ -63,22 +75,24 @@ export async function startChatTurn(
 ): Promise<ReadableStream<Uint8Array>> {
   const now = deps.now ?? Date.now;
   const log = deps.log ?? (() => {});
-  const ref: ConversationRef = { uid: input.uid, conversationId: input.body.conversationId };
+  const ref: ProjectRef = { projectId: input.body.projectId };
   const messages = createMessageRepository(deps.store);
-  const conversations = createConversationRepository(deps.store);
 
   const startedAt = now();
-  const { conversation } = await conversations.ensure(ref, {
-    firstMessageText: input.body.text,
-    now: startedAt,
-  });
-  const { message: student } = await messages.upsertStudent(ref, {
-    id: input.body.messageId,
+  const begin = await beginTurn(deps.store, {
+    ref,
+    uid: input.uid,
+    authorName: input.authorName,
+    messageId: input.body.messageId,
     text: input.body.text,
+    pasted: input.body.pasted ?? false,
+    pastedLength: input.body.pastedLength ?? 0,
     now: startedAt,
   });
+  if (begin.kind === "refused") throw new ChatTurnError(begin.code);
+  const { student, project } = begin;
   const replyId = companionMessageId(student.id);
-  const existingReply = await messages.get(ref, replyId);
+  const existingReply = begin.kind === "replay" ? begin.reply : null;
 
   const abort = new AbortController();
   const onClientAbort = () => abort.abort();
@@ -112,9 +126,8 @@ export async function startChatTurn(
       const run = async () => {
         if (existingReply) {
           // Idempotent resend of an answered message: replay the saved reply, count nothing.
-          const saved = await conversations.get(ref);
           emit({ type: "delta", text: existingReply.text });
-          emit({ type: "done", messageId: replyId, xp: saved?.xp ?? 0, unlockedBadges: [] });
+          emit({ type: "done", messageId: replyId, xp: project.xp, unlockedBadges: [] });
           return;
         }
         const recent = await messages.listRecent(ref, HISTORY_LIMIT);
@@ -124,7 +137,7 @@ export async function startChatTurn(
         );
         const recentStudentTexts = recentStudentTextsOf(recent, student);
         const systemPrompt = await deps.systemPrompt(
-          promptStateFor(conversation, questionAnswered, recentStudentTexts),
+          promptStateFor(project, questionAnswered, recentStudentTexts),
         );
 
         const reply = await streamModelReply({
@@ -178,6 +191,7 @@ export async function startChatTurn(
       ) =>
         completeTurn(deps.store, {
           ref,
+          uid: input.uid,
           studentMessageId: student.id,
           studentText: student.text,
           companionText: text,
@@ -189,13 +203,24 @@ export async function startChatTurn(
           recentStudentTexts,
         });
 
+      // Every exit (saved reply, error, abort, model failure) releases the lock if it is still
+      // ours; completeTurn already cleared it on success, so this is then a no-op.
+      const release = async () => {
+        if (begin.kind !== "start") return;
+        try {
+          await releaseReplyLock(deps.store, ref, student.id);
+        } catch (error) {
+          log("chat: could not release the reply lock", { error: describe(error) });
+        }
+      };
+
       run()
         .catch((error: unknown) => {
           if (abort.signal.aborted && isAbortError(error)) return;
           log("chat: turn failed", { error: describe(error) });
           emit({ type: "error", code: toErrorCode(error) });
         })
-        .finally(finish);
+        .finally(() => release().finally(finish));
     },
     cancel() {
       closed = true;

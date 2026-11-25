@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { he } from "@/i18n/he";
-import type { Conversation, LoadStatus } from "@/lib/types";
+import type { Project, LoadStatus } from "@/lib/types";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { cx } from "@/components/ui/cx";
@@ -11,7 +11,7 @@ import { textDir } from "@/components/ui/bidi";
 import { relativeDay } from "./dates";
 
 export interface ConversationListProps {
-  conversations: Conversation[];
+  conversations: Project[];
   status: LoadStatus;
   activeId?: string | null;
   onNavigate?: () => void;

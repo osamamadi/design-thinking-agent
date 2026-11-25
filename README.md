@@ -45,16 +45,16 @@ The Firebase emulators remain configured in `firebase.json` for automated tests 
 
 ### Known bugs (found by QA, not fixed yet)
 
-| Bug                                                                                                            | Severity | Area   |
-| -------------------------------------------------------------------------------------------------------------- | -------- | ------ |
-| First `/api/chat` call after server start took about 24s (probably a metadata-server probe)                    | Medium   | logic  |
-| Stage tooltip is clipped at the screen edges at 375px                                                          | Medium   | visual |
-| Composer has no 4000-character limit, so Retry on a too-long message never works                               | Low      | UI     |
-| Composer placeholder is left-aligned in RTL, and a stray scrollbar shows in the empty composer                 | Low      | visual |
-| Unknown routes show Next's English 404 page                                                                    | Low      | visual |
-| After a reload, a message whose reply failed has no retry button                                               | Low      | logic  |
-| Loading screens never time out when Firestore is unreachable                                                   | Low      | logic  |
-| `javascript:` links in markdown render as a dead link; the "not sent" label is inaccurate                      | Low      | UI     |
+| Bug                                                                                            | Severity | Area   |
+| ---------------------------------------------------------------------------------------------- | -------- | ------ |
+| First `/api/chat` call after server start took about 24s (probably a metadata-server probe)    | Medium   | logic  |
+| Stage tooltip is clipped at the screen edges at 375px                                          | Medium   | visual |
+| Composer has no 4000-character limit, so Retry on a too-long message never works               | Low      | UI     |
+| Composer placeholder is left-aligned in RTL, and a stray scrollbar shows in the empty composer | Low      | visual |
+| Unknown routes show Next's English 404 page                                                    | Low      | visual |
+| After a reload, a message whose reply failed has no retry button                               | Low      | logic  |
+| Loading screens never time out when Firestore is unreachable                                   | Low      | logic  |
+| `javascript:` links in markdown render as a dead link; the "not sent" label is inaccurate      | Low      | UI     |
 
 ### What is still to do (next session)
 
@@ -114,13 +114,15 @@ are listed below. Get the values from the project owner; do not paste them in ch
 
 **Server only, SECRET** (Firebase Admin service account and Gemini; never give these a `NEXT_PUBLIC_` prefix):
 
-| Variable                | What it is                                                                      |
-| ----------------------- | ------------------------------------------------------------------------------- |
-| `FIREBASE_PROJECT_ID`   | Project id from the service-account JSON                                        |
-| `FIREBASE_CLIENT_EMAIL` | `client_email` from the service-account JSON                                    |
-| `FIREBASE_PRIVATE_KEY`  | `private_key` from the JSON, in double quotes, with line breaks written as `\n` |
-| `GEMINI_API_KEY`        | Google AI Studio key (https://aistudio.google.com/apikey)                       |
-| `GEMINI_MODEL`          | Model id, read from here and never hardcoded; use any model your key can access |
+| Variable                | What it is                                                                                      |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
+| `FIREBASE_PROJECT_ID`   | Project id from the service-account JSON                                                        |
+| `FIREBASE_CLIENT_EMAIL` | `client_email` from the service-account JSON                                                    |
+| `FIREBASE_PRIVATE_KEY`  | `private_key` from the JSON, in double quotes, with line breaks written as `\n`                 |
+| `GEMINI_API_KEY`        | Google AI Studio key (https://aistudio.google.com/apikey)                                       |
+| `GEMINI_MODEL`          | Model id, read from here and never hardcoded; use any model your key can access                 |
+| `ADMIN_EMAILS`          | Comma-separated emails that get the `admin` role (case-insensitive, verified Google email only) |
+| `STAFF_EMAILS`          | Comma-separated emails that get the read-only `staff` role (admin wins if listed in both)       |
 
 The same names must be set in the Vercel project (Production) for the deployed site. Two Vercel-only settings are also
 needed, otherwise `/api/chat` answers 500 (`firebase-admin` loads the ES-only `jose` package through `require()`):

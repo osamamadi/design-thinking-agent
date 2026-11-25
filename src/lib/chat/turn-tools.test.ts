@@ -1,15 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { newConversationDoc } from "@/lib/data/conversations";
-import { toConversation } from "@/lib/data/convert";
+import { toProject } from "@/lib/data/convert";
 import { createMemoryStore } from "@/lib/data/memory-store";
 import { paths } from "@/lib/data/paths";
-import { call, collect, deltaText, ref, scriptedProvider, setup, text } from "./turn-test-utils";
+import {
+  call,
+  collect,
+  deltaText,
+  projectSeed,
+  ref,
+  scriptedProvider,
+  setup,
+  text,
+} from "./turn-test-utils";
 
 const PERSONA = "נועה, סטודנטית שעובדת בערב";
 const OWN_TEXT =
   "נועה היא סטודנטית שעובדת בערב בחנות ומגיעה לספרייה רק אחרי העבודה, כי בבית אין לה שקט ללמוד. מהראיונות שערכנו שמענו שהיא מתוסכלת מכך שחדרי הלימוד הקבוצתיים נסגרים מוקדם מדי ולכן היא לומדת הרבה בבית קפה";
 const conv = (store: ReturnType<typeof createMemoryStore>) =>
-  toConversation("c1", store.dump()[paths.conversation(ref)]);
+  toProject("p1", store.dump()[paths.project(ref)]);
 
 describe("chat turn with tools", () => {
   it("streams text deltas as they arrive and applies tool calls silently", async () => {
@@ -74,13 +82,12 @@ describe("chat turn with tools", () => {
 
   it("counts an answered question and suggests the transition once persona and source are saved", async () => {
     const store = createMemoryStore({
-      [paths.conversation(ref)]: {
-        ...newConversationDoc("hi", 1),
+      ...projectSeed({
         questionsAnsweredInStage: 1,
         messagesInStage: 2,
-        artifacts: { persona: { content: PERSONA, updatedAt: 3 } },
+        artifacts: { persona: { content: PERSONA, updatedAt: 3, version: 1 } },
         evidence: { source: "interviews", recordedAt: 4 },
-      },
+      }),
       [paths.message(ref, "m0")]: { role: "student", text: "hi", createdAt: 5, status: "complete" },
       [paths.message(ref, "m0_r")]: {
         role: "companion",

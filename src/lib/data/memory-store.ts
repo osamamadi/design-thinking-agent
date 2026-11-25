@@ -37,6 +37,15 @@ function compare(a: unknown, b: unknown): number {
   return String(a ?? "").localeCompare(String(b ?? ""));
 }
 
+function matches(data: DocData, options: ListOptions): boolean {
+  return (options.where ?? []).every((clause) => {
+    const value = data[clause.field];
+    return clause.op === "=="
+      ? value === clause.value
+      : Array.isArray(value) && value.includes(clause.value);
+  });
+}
+
 export interface MemoryStore extends DocStore {
   /** Snapshot of every stored document, keyed by path (for assertions). */
   dump(): Record<string, DocData>;
@@ -48,6 +57,28 @@ export function createMemoryStore(initial: Record<string, DocData> = {}): Memory
   const write = (path: string, data: DocData, options?: SetOptions) => {
     const existing = docs.get(path);
     docs.set(path, clone(options?.merge && existing ? deepMerge(existing, data) : data));
+  };
+
+  const list = (collectionPath: string, options: ListOptions = {}): DocSnapshot[] => {
+    const prefix = `${collectionPath}/`;
+    const rows: DocSnapshot[] = [];
+    for (const [path, data] of docs) {
+      const rest = path.slice(prefix.length);
+      if (
+        path.startsWith(prefix) &&
+        rest.length > 0 &&
+        !rest.includes("/") &&
+        matches(data, options)
+      ) {
+        rows.push({ id: rest, data: clone(data) });
+      }
+    }
+    const { orderBy } = options;
+    if (orderBy) {
+      const sign = options.direction === "desc" ? -1 : 1;
+      rows.sort((a, b) => sign * compare(a.data[orderBy], b.data[orderBy]));
+    }
+    return options.limit === undefined ? rows : rows.slice(0, options.limit);
   };
 
   return {
@@ -63,18 +94,8 @@ export function createMemoryStore(initial: Record<string, DocData> = {}): Memory
       write(path, data);
       return true;
     },
-    async list(collectionPath: string, options: ListOptions): Promise<DocSnapshot[]> {
-      const prefix = `${collectionPath}/`;
-      const rows: DocSnapshot[] = [];
-      for (const [path, data] of docs) {
-        const rest = path.slice(prefix.length);
-        if (path.startsWith(prefix) && rest.length > 0 && !rest.includes("/")) {
-          rows.push({ id: rest, data: clone(data) });
-        }
-      }
-      const sign = options.direction === "desc" ? -1 : 1;
-      rows.sort((a, b) => sign * compare(a.data[options.orderBy], b.data[options.orderBy]));
-      return options.limit === undefined ? rows : rows.slice(0, options.limit);
+    async list(collectionPath, options) {
+      return list(collectionPath, options);
     },
     async transaction<T>(fn: (tx: StoreTransaction) => Promise<T>): Promise<T> {
       const pending: [string, DocData, SetOptions | undefined][] = [];
@@ -83,6 +104,10 @@ export function createMemoryStore(initial: Record<string, DocData> = {}): Memory
           if (pending.length > 0) throw new Error("Transaction reads must come before writes");
           const doc = docs.get(path);
           return doc ? clone(doc) : null;
+        },
+        async list(collectionPath, options) {
+          if (pending.length > 0) throw new Error("Transaction reads must come before writes");
+          return list(collectionPath, options);
         },
         set(path, data, options) {
           pending.push([path, data, options]);

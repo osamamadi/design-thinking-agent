@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useAuth, useConversations } from "@/lib/hooks";
+import { useAuth } from "@/lib/hooks";
+import { useTeamProjectList } from "./useTeamProjectList";
 import { AppShell, PageSkeleton } from "@/components/shell/AppShell";
 
 /**
@@ -12,7 +13,7 @@ import { AppShell, PageSkeleton } from "@/components/shell/AppShell";
  */
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const { status, user, signOut } = useAuth();
-  const { status: listStatus, conversations } = useConversations();
+  const { status: listStatus, projects: conversations } = useTeamProjectList();
   const router = useRouter();
   const pathname = usePathname();
   const activeId = pathname.startsWith("/chat/") ? decodeURIComponent(pathname.slice(6)) : null;

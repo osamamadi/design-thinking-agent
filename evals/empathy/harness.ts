@@ -1,5 +1,5 @@
 // Empathy evals harness: loads the scenario files, seeds the in-memory store with each scenario's
-// conversation state and history, and drives ONE turn through the real startChatTurn logic
+// project state and history, and drives ONE turn through the real startChatTurn logic
 // (src/lib/chat/turn.ts) with the given provider. No network unless the caller passes Gemini.
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -7,14 +7,14 @@ import { fileURLToPath } from "node:url";
 import type { ModelReply } from "@/lib/agent/reply";
 import { collect, deltaText } from "@/lib/chat/turn-test-utils";
 import { startChatTurn } from "@/lib/chat/turn";
-import { newConversationDoc } from "@/lib/data/conversations";
-import { toConversation } from "@/lib/data/convert";
+import { toProject } from "@/lib/data/convert";
 import { createMemoryStore } from "@/lib/data/memory-store";
 import { paths } from "@/lib/data/paths";
+import { newProjectDoc } from "@/lib/data/projects";
 import type { DocData } from "@/lib/data/store";
 import type { ModelChunk, ModelProvider } from "@/lib/gemini/types";
 import type { PromptState } from "@/lib/prompt/state";
-import type { Conversation } from "@/lib/types";
+import type { Project } from "@/lib/types";
 import { runChecks, type CheckResults, type ToolCallSummary } from "./checks";
 
 export interface Scenario {
@@ -76,26 +76,40 @@ export async function loadScenarios(dir = SCENARIOS_DIR): Promise<Scenario[]> {
   );
 }
 
-const REF = { uid: "eval-user", conversationId: "eval-conv" };
+/** The single student of every eval (a team of one). Contract: single-student evals use "Dana". */
+export const EVAL_STUDENT = { uid: "eval-user", name: "Dana" };
+export const EVAL_REF = { projectId: "eval-project" };
+const REF = EVAL_REF;
 const T0 = 1_700_000_000_000;
 const STEP = 1000;
 
-/** The store a scenario starts from: the conversation doc plus its history messages. */
+/** The eval team's project as created with its team (stage Empathy, nothing saved yet). */
+export function evalProjectDoc(now: number): DocData {
+  return newProjectDoc({
+    teamId: "eval-team",
+    workshopId: "eval-workshop",
+    memberIds: [EVAL_STUDENT.uid],
+    title: "Eval team",
+    now,
+  });
+}
+
+/** The store a scenario starts from: the project doc plus its history messages. */
 export function seedDocs(scenario: Scenario): Record<string, DocData> {
   const conv: DocData = {
-    ...newConversationDoc(scenario.history[0]?.text ?? scenario.message, T0),
+    ...evalProjectDoc(T0),
     messageCount: scenario.history.length,
     messagesInStage: scenario.state.messagesInStage ?? scenario.history.length,
     questionsAnsweredInStage: scenario.state.questionsAnsweredInStage ?? 0,
     updatedAt: T0 + scenario.history.length * STEP,
   };
   if (scenario.state.persona) {
-    conv.artifacts = { persona: { content: scenario.state.persona, updatedAt: T0 } };
+    conv.artifacts = { persona: { content: scenario.state.persona, updatedAt: T0, version: 1 } };
   }
   if (scenario.state.evidence) {
     conv.evidence = { source: scenario.state.evidence, recordedAt: T0 };
   }
-  const docs: Record<string, DocData> = { [paths.conversation(REF)]: conv };
+  const docs: Record<string, DocData> = { [paths.project(REF)]: conv };
   scenario.history.forEach((turn, i) => {
     const id = `h${String(i).padStart(2, "0")}`;
     docs[paths.message(REF, id)] = {
@@ -103,7 +117,9 @@ export function seedDocs(scenario: Scenario): Record<string, DocData> {
       text: turn.text,
       createdAt: T0 + (i + 1) * STEP,
       status: "complete",
-      ...(turn.role === "student" ? { counted: true } : {}),
+      ...(turn.role === "student"
+        ? { counted: true, authorUid: EVAL_STUDENT.uid, authorName: EVAL_STUDENT.name }
+        : {}),
     };
   });
   return docs;
@@ -119,8 +135,8 @@ export interface ScenarioResult {
   /** How many times the provider was asked to stream (1 expected; withRetry may add retries). */
   providerCalls: number;
   promptState: PromptState | null;
-  /** Conversation after the turn (persona saved? transition pending?). */
-  after: Conversation | null;
+  /** Project after the turn (persona saved? transition pending?). */
+  after: Project | null;
 }
 
 export interface RunOptions {
@@ -171,9 +187,10 @@ export async function runScenario(
       now: () => (clock += 10),
     },
     {
-      uid: REF.uid,
-      userSeed: { displayName: "Eval", email: "eval@example.com", photoURL: null },
-      body: { conversationId: REF.conversationId, messageId: "eval-msg", text: scenario.message },
+      uid: EVAL_STUDENT.uid,
+      authorName: EVAL_STUDENT.name,
+      userSeed: { displayName: EVAL_STUDENT.name, email: "eval@example.com", photoURL: null },
+      body: { projectId: REF.projectId, messageId: "eval-msg", text: scenario.message },
       signal: new AbortController().signal,
     },
   );
@@ -184,7 +201,7 @@ export async function runScenario(
     name: c.name,
     args: c.args,
   }));
-  const convData = store.dump()[paths.conversation(REF)];
+  const convData = store.dump()[paths.project(REF)];
   return {
     scenario,
     reply,
@@ -193,7 +210,7 @@ export async function runScenario(
     checks: runChecks(scenario, reply, toolCalls),
     providerCalls: counted.calls(),
     promptState,
-    after: convData ? toConversation(REF.conversationId, convData) : null,
+    after: convData ? toProject(REF.projectId, convData) : null,
   };
 }
 

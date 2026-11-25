@@ -8,13 +8,13 @@ import { fileURLToPath } from "node:url";
 import type { ModelReply } from "@/lib/agent/reply";
 import { collect, deltaText } from "@/lib/chat/turn-test-utils";
 import { startChatTurn } from "@/lib/chat/turn";
-import { toConversation } from "@/lib/data/convert";
+import { toProject } from "@/lib/data/convert";
 import { createMemoryStore } from "@/lib/data/memory-store";
 import { paths } from "@/lib/data/paths";
 import type { ModelChunk, ModelProvider } from "@/lib/gemini/types";
 import type { PromptState } from "@/lib/prompt/state";
 import { isShortcutRequest, mentionsSource, studentWrotePersona } from "@/lib/stage/student-input";
-import type { Conversation } from "@/lib/types";
+import type { Project } from "@/lib/types";
 import {
   countSentences,
   hasExactlyOneQuestion,
@@ -24,6 +24,7 @@ import {
   mentionsMovingOn,
   type ToolCallSummary,
 } from "./checks";
+import { EVAL_REF, EVAL_STUDENT, evalProjectDoc } from "./harness";
 
 export type ConversationKind = "lazy-student" | "diligent-student";
 
@@ -64,7 +65,7 @@ export async function loadConversations(dir = CONVERSATIONS_DIR): Promise<Conver
   );
 }
 
-const REF = { uid: "eval-user", conversationId: "eval-conv" };
+const REF = EVAL_REF;
 const T0 = 1_700_000_000_000;
 
 export interface IgnoredCall {
@@ -97,7 +98,7 @@ export interface TurnResult {
   /** Info only: the question looks like "A or B". */
   eitherOr: boolean;
   promptState: PromptState | null;
-  after: Conversation | null;
+  after: Project | null;
   providerCalls: number;
   /** How many times the same message was re-sent after a transient model error (rate limit). */
   resends: number;
@@ -139,7 +140,7 @@ export async function runConversation(
   script: ConversationScript,
   options: RunConversationOptions,
 ): Promise<ConversationResult> {
-  const store = createMemoryStore({});
+  const store = createMemoryStore({ [paths.project(REF)]: evalProjectDoc(T0) });
   const pacing = options.pacing ?? NO_PACING;
   let clock = T0;
   const turns: TurnResult[] = [];
@@ -179,10 +180,11 @@ export async function runConversation(
         now: () => (clock += 10),
       },
       {
-        uid: REF.uid,
-        userSeed: { displayName: "Eval", email: "eval@example.com", photoURL: null },
+        uid: EVAL_STUDENT.uid,
+        authorName: EVAL_STUDENT.name,
+        userSeed: { displayName: EVAL_STUDENT.name, email: "eval@example.com", photoURL: null },
         body: {
-          conversationId: REF.conversationId,
+          projectId: REF.projectId,
           messageId: `eval-msg-${index + 1}`,
           text: student,
         },
@@ -220,8 +222,8 @@ export async function runConversation(
       name: c.name,
       args: c.args,
     }));
-    const data = store.dump()[paths.conversation(REF)];
-    const after = data ? toConversation(REF.conversationId, data) : null;
+    const data = store.dump()[paths.project(REF)];
+    const after = data ? toProject(REF.projectId, data) : null;
     turns.push({
       turn: index + 1,
       student,
@@ -248,7 +250,7 @@ export async function runConversation(
 }
 
 /** First turn (1-based) after which `test` holds, or null. */
-function firstTurn(turns: TurnResult[], test: (after: Conversation) => boolean): number | null {
+function firstTurn(turns: TurnResult[], test: (after: Project) => boolean): number | null {
   const hit = turns.find((t) => t.after && test(t.after));
   return hit ? hit.turn : null;
 }

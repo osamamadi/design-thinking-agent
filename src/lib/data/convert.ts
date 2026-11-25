@@ -3,15 +3,23 @@
 import { isStageId } from "@/lib/stage/order";
 import {
   BADGE_IDS,
+  EVENT_TYPES,
   EVIDENCE_SOURCES,
+  type ActiveWorkshop,
   type Artifacts,
-  type Conversation,
+  type EventType,
+  type EventValue,
   type EvidenceRecord,
   type EvidenceSource,
   type Message,
   type PendingTransition,
+  type Project,
+  type ProjectEvent,
+  type ReplyInProgress,
+  type ResearchConsent,
   type StageHistoryEntry,
   type UserProfile,
+  type UserRole,
 } from "@/lib/types";
 import type { DocData } from "./store";
 
@@ -26,13 +34,15 @@ export function toMillis(value: unknown): number {
   return 0;
 }
 
-const str = (value: unknown, fallback = ""): string =>
+export const str = (value: unknown, fallback = ""): string =>
   typeof value === "string" ? value : fallback;
-const num = (value: unknown): number =>
+export const num = (value: unknown): number =>
   typeof value === "number" && Number.isFinite(value) ? value : 0;
-const isStage = isStageId;
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+export const strings = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+const isStage = isStageId;
 
 function toHistoryEntry(value: unknown): StageHistoryEntry[] {
   if (!isRecord(value) || !isStage(value.from) || !isStage(value.to)) return [];
@@ -51,7 +61,12 @@ function toArtifacts(value: unknown): Artifacts {
   const artifacts: Artifacts = {};
   const persona = isRecord(value) ? value.persona : undefined;
   if (isRecord(persona) && typeof persona.content === "string") {
-    artifacts.persona = { content: persona.content, updatedAt: toMillis(persona.updatedAt) };
+    artifacts.persona = {
+      content: persona.content,
+      updatedAt: toMillis(persona.updatedAt),
+      // Phase 2 personas have no version: they count as the first save.
+      version: Math.max(1, num(persona.version)),
+    };
   }
   return artifacts;
 }
@@ -68,22 +83,46 @@ function toPendingTransition(value: unknown): PendingTransition | null {
   return { to: value.to, reason: str(value.reason), suggestedAt: toMillis(value.suggestedAt) };
 }
 
-export function toMessage(id: string, data: DocData): Message {
+function toReplyInProgress(value: unknown): ReplyInProgress | null {
+  if (!isRecord(value) || typeof value.messageId !== "string") return null;
   return {
+    messageId: value.messageId,
+    authorUid: str(value.authorUid),
+    startedAt: toMillis(value.startedAt),
+  };
+}
+
+function toMemberActivity(value: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!isRecord(value)) return out;
+  // toMillis: a uid that happens to end in "At" is stored as a Timestamp by the admin store.
+  for (const [uid, at] of Object.entries(value)) out[uid] = toMillis(at);
+  return out;
+}
+
+export function toMessage(id: string, data: DocData): Message {
+  const message: Message = {
     id,
     role: data.role === "companion" ? "companion" : "student",
     text: str(data.text),
     createdAt: toMillis(data.createdAt),
     status: data.status === "stopped" ? "stopped" : "complete",
   };
+  if (message.role === "student") {
+    if (typeof data.authorUid === "string") message.authorUid = data.authorUid;
+    if (typeof data.authorName === "string") message.authorName = data.authorName;
+  }
+  return message;
 }
 
-/** Older docs (Phase 1) lack the stage fields; they get the defaults of a new conversation. */
-export function toConversation(id: string, data: DocData): Conversation {
+export function toProject(id: string, data: DocData): Project {
   const completed = Array.isArray(data.completedStages) ? data.completedStages.filter(isStage) : [];
   const createdAt = toMillis(data.createdAt);
   return {
     id,
+    teamId: str(data.teamId),
+    workshopId: str(data.workshopId),
+    memberIds: strings(data.memberIds),
     title: str(data.title),
     createdAt,
     updatedAt: toMillis(data.updatedAt),
@@ -99,18 +138,55 @@ export function toConversation(id: string, data: DocData): Conversation {
     pendingTransition: toPendingTransition(data.pendingTransition),
     shortcutRequests: num(data.shortcutRequests),
     xp: num(data.xp),
+    replyInProgress: toReplyInProgress(data.replyInProgress),
+    memberActivity: toMemberActivity(data.memberActivity),
   };
 }
 
+function isEventType(value: unknown): value is EventType {
+  return (EVENT_TYPES as readonly unknown[]).includes(value);
+}
+
+/** Null for a document that is not a known event (never shown or exported). */
+export function toProjectEvent(id: string, data: DocData): ProjectEvent | null {
+  if (!isEventType(data.type)) return null;
+  const eventData: Record<string, EventValue> = {};
+  if (isRecord(data.data)) {
+    for (const [key, value] of Object.entries(data.data)) {
+      if (typeof value === "string" || typeof value === "boolean") eventData[key] = value;
+      else if (typeof value === "number" && Number.isFinite(value)) eventData[key] = value;
+    }
+  }
+  return {
+    id,
+    type: data.type,
+    at: toMillis(data.at),
+    authorUid: typeof data.authorUid === "string" ? data.authorUid : null,
+    data: eventData,
+  };
+}
+
+function toRole(value: unknown): UserRole {
+  return value === "admin" || value === "staff" ? value : "student";
+}
+
+function toConsent(value: unknown): ResearchConsent | null {
+  if (!isRecord(value) || typeof value.agreed !== "boolean") return null;
+  return { agreed: value.agreed, at: toMillis(value.at) };
+}
+
+function toActiveWorkshop(value: unknown): ActiveWorkshop | null {
+  if (!isRecord(value) || typeof value.id !== "string" || !value.id) return null;
+  return { id: value.id, name: str(value.name) };
+}
+
 export function toUserProfile(uid: string, data: DocData): UserProfile {
-  const stats = (data.stats ?? {}) as Record<string, unknown>;
-  const rawBadges = (data.badges ?? {}) as Record<string, unknown>;
+  const stats = isRecord(data.stats) ? data.stats : {};
+  const rawBadges = isRecord(data.badges) ? data.badges : {};
   const badges: UserProfile["badges"] = {};
   for (const id of BADGE_IDS) {
     const badge = rawBadges[id];
-    if (typeof badge === "object" && badge !== null) {
-      badges[id] = { unlockedAt: toMillis((badge as Record<string, unknown>).unlockedAt) };
-    }
+    if (isRecord(badge)) badges[id] = { unlockedAt: toMillis(badge.unlockedAt) };
   }
   return {
     uid,
@@ -121,5 +197,8 @@ export function toUserProfile(uid: string, data: DocData): UserProfile {
     createdAt: toMillis(data.createdAt),
     stats: { studentMessages: num(stats.studentMessages) },
     badges,
+    role: toRole(data.role),
+    researchConsent: toConsent(data.researchConsent),
+    activeWorkshop: toActiveWorkshop(data.activeWorkshop),
   };
 }

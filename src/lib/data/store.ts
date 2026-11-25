@@ -10,8 +10,24 @@ export interface DocSnapshot {
   data: DocData;
 }
 
+/** Only equality and array membership: both work without composite indexes. */
+export type WhereOp = "==" | "array-contains";
+
+export interface WhereClause {
+  field: string;
+  op: WhereOp;
+  /** A string, number or boolean (never an "*At" timestamp: those are not converted here). */
+  value: string | number | boolean;
+}
+
 export interface ListOptions {
-  orderBy: string;
+  /** All clauses must match (AND). */
+  where?: WhereClause[];
+  /**
+   * Do NOT combine with `where` on another field (that needs a composite index we do not have):
+   * filter with `where`, then sort in memory (classroom scale).
+   */
+  orderBy?: string;
   direction?: "asc" | "desc";
   limit?: number;
 }
@@ -24,6 +40,8 @@ export interface SetOptions {
 /** All reads must happen before the first write (Firestore transaction rule). */
 export interface StoreTransaction {
   get(path: string): Promise<DocData | null>;
+  /** A query read inside the transaction (e.g. "is this user already in a team?"). */
+  list(collectionPath: string, options?: ListOptions): Promise<DocSnapshot[]>;
   set(path: string, data: DocData, options?: SetOptions): void;
 }
 
@@ -32,6 +50,6 @@ export interface DocStore {
   set(path: string, data: DocData, options?: SetOptions): Promise<void>;
   /** Creates the document only if it does not exist. Resolves false when it already existed. */
   create(path: string, data: DocData): Promise<boolean>;
-  list(collectionPath: string, options: ListOptions): Promise<DocSnapshot[]>;
+  list(collectionPath: string, options?: ListOptions): Promise<DocSnapshot[]>;
   transaction<T>(fn: (tx: StoreTransaction) => Promise<T>): Promise<T>;
 }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { MessageCircleQuestion } from "lucide-react";
 import { he } from "@/i18n/he";
-import type { Conversation, UseChatResult, UseStageActionsResult } from "@/lib/types";
+import type { Project, UseChatResult, UseStageActionsResult } from "@/lib/types";
 import { buttonClasses } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -20,7 +20,7 @@ import { StageTransitionCard } from "./StageTransitionCard";
 
 export interface ChatViewProps {
   chat: UseChatResult;
-  conversation: Conversation | null;
+  conversation: Project | null;
   /** True for /chat/[id] when the conversation is missing after loading. */
   notFound?: boolean;
   onReload?: () => void;

@@ -1,7 +1,7 @@
 // Message repository (server writer side). Works against any DocStore.
 import type { Message, PersistedMessageStatus } from "@/lib/types";
 import { toMessage } from "./convert";
-import { paths, type ConversationRef } from "./paths";
+import { paths, type ProjectRef } from "./paths";
 import type { DocStore } from "./store";
 
 export const HISTORY_LIMIT = 20;
@@ -10,6 +10,9 @@ export interface StudentMessageInput {
   id: string;
   text: string;
   now: number;
+  /** The team member who wrote it (shown to the team, used as `[Name]:` in the model history). */
+  authorUid: string;
+  authorName: string;
 }
 
 export interface CompanionMessageInput {
@@ -20,22 +23,29 @@ export interface CompanionMessageInput {
 }
 
 export interface MessageRepository {
-  get(ref: ConversationRef, id: string): Promise<Message | null>;
+  get(ref: ProjectRef, id: string): Promise<Message | null>;
   /**
    * Saves the student message once. Resending the same id is a no-op that returns the
    * originally stored message (`created: false`), so retries never duplicate or rewrite it.
    */
   upsertStudent(
-    ref: ConversationRef,
+    ref: ProjectRef,
     input: StudentMessageInput,
   ): Promise<{ message: Message; created: boolean }>;
-  saveCompanion(ref: ConversationRef, input: CompanionMessageInput): Promise<Message>;
+  saveCompanion(ref: ProjectRef, input: CompanionMessageInput): Promise<Message>;
   /** The newest `limit` messages, oldest first (ready to send as model history). */
-  listRecent(ref: ConversationRef, limit?: number): Promise<Message[]>;
+  listRecent(ref: ProjectRef, limit?: number): Promise<Message[]>;
 }
 
 export function studentMessageDoc(input: StudentMessageInput) {
-  return { role: "student", text: input.text, createdAt: input.now, status: "complete" };
+  return {
+    role: "student",
+    text: input.text,
+    createdAt: input.now,
+    status: "complete",
+    authorUid: input.authorUid,
+    authorName: input.authorName,
+  };
 }
 
 export function companionMessageDoc(input: CompanionMessageInput) {

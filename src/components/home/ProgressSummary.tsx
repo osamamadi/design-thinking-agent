@@ -1,5 +1,5 @@
 import { he } from "@/i18n/he";
-import { BADGE_IDS, type Conversation, type LoadStatus, type UserProfile } from "@/lib/types";
+import { BADGE_IDS, type Project, type LoadStatus, type UserProfile } from "@/lib/types";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { BadgeGrid } from "@/components/gamification/BadgeGrid";
@@ -7,7 +7,7 @@ import { ProgressRing } from "@/components/gamification/ProgressRing";
 
 export interface ProgressSummaryProps {
   user: UserProfile | null;
-  conversations: Conversation[];
+  conversations: Project[];
   status: LoadStatus;
   onRetry?: () => void;
 }

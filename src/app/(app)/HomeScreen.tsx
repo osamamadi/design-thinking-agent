@@ -1,17 +1,18 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useAuth, useConversations } from "@/lib/hooks";
+import { useAuth } from "@/lib/hooks";
 import { page } from "@/components/motion";
 import { TopBar } from "@/components/shell/TopBar";
 import { ContinueCard } from "@/components/home/ContinueCard";
 import { Greeting } from "@/components/home/Greeting";
 import { ProgressSummary } from "@/components/home/ProgressSummary";
 import { StartNewCard } from "@/components/home/StartNewCard";
+import { useTeamProjectList } from "./useTeamProjectList";
 
 export function HomeScreen() {
   const { user } = useAuth();
-  const { status, conversations } = useConversations();
+  const { status, projects: conversations } = useTeamProjectList();
   const loading = status === "loading";
   const latest = conversations[0] ?? null;
 

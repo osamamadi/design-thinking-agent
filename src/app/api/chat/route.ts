@@ -1,11 +1,11 @@
-// POST /api/chat: verify the Firebase ID token, validate the body, then stream one chat turn
-// as NDJSON (see docs/phase-1-contract.md). The turn logic lives in src/lib/chat/turn.ts.
+// POST /api/chat: verify the Firebase ID token + resolve the caller, validate the body, then
+// stream one chat turn as NDJSON (docs/phase-3-contract.md). Refusals before the stream (not a
+// member, reply in progress, daily limit) are JSON errors with their HTTP status. The turn logic lives in src/lib/chat/turn.ts.
 // POST route handlers are never cached; the default Node runtime runs the Admin SDK.
 import { encodeEvent, NDJSON_CONTENT_TYPE } from "@/lib/chat/ndjson";
-import { describe, startChatTurn } from "@/lib/chat/turn";
-import { bearerToken, parseChatRequestBody } from "@/lib/chat/validate";
-import { createAdminStore } from "@/lib/data/admin-store";
-import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
+import { ChatTurnError, describe, startChatTurn } from "@/lib/chat/turn";
+import { authenticateRequest } from "@/lib/auth/request";
+import { parseChatRequestBody } from "@/lib/chat/validate";
 import { getModelProvider } from "@/lib/gemini";
 import { buildSystemPrompt } from "@/lib/prompt";
 import type { ChatErrorCode } from "@/lib/types";
@@ -19,6 +19,10 @@ const STATUS: Record<ChatErrorCode, number> = {
   model_unavailable: 503,
   network: 502,
   unknown: 500,
+  forbidden: 403,
+  not_found: 404,
+  reply_in_progress: 409,
+  daily_limit: 429,
 };
 
 function errorResponse(code: ChatErrorCode): Response {
@@ -33,16 +37,8 @@ function log(message: string, details?: Record<string, unknown>) {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const token = bearerToken(request.headers.get("authorization"));
-  if (!token) return errorResponse("unauthorized");
-
-  let decoded: Awaited<ReturnType<ReturnType<typeof getAdminAuth>["verifyIdToken"]>>;
-  try {
-    decoded = await getAdminAuth().verifyIdToken(token);
-  } catch (error) {
-    log("token verification failed", describe(error));
-    return errorResponse("unauthorized");
-  }
+  const auth = await authenticateRequest(request, log);
+  if (!auth.ok) return errorResponse(auth.code);
 
   let raw: unknown;
   try {
@@ -63,14 +59,12 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const stream = await startChatTurn(
-      { store: createAdminStore(getAdminDb()), provider, systemPrompt: buildSystemPrompt, log },
+      { store: auth.store, provider, systemPrompt: buildSystemPrompt, log },
       {
-        uid: decoded.uid,
-        userSeed: {
-          displayName: typeof decoded.name === "string" ? decoded.name : null,
-          email: decoded.email ?? null,
-          photoURL: decoded.picture ?? null,
-        },
+        uid: auth.caller.uid,
+        // users/{uid}.displayName, fallback the email prefix (resolveCaller).
+        authorName: auth.caller.name,
+        userSeed: auth.seed,
         body,
         signal: request.signal,
       },
@@ -83,6 +77,7 @@ export async function POST(request: Request): Promise<Response> {
       },
     });
   } catch (error) {
+    if (error instanceof ChatTurnError) return errorResponse(error.code);
     log("could not start the turn", describe(error));
     return errorResponse("unknown");
   }

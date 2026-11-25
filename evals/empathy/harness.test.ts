@@ -28,14 +28,24 @@ describe("empathy evals harness (dry)", () => {
   it("runs every scenario as one model call and applies the tool calls", async () => {
     const scenarios = await loadScenarios();
     const results = [];
+    const histories: string[] = [];
     for (const scenario of scenarios) {
+      const dry = dryProvider(scenario);
       results.push(
         await runScenario(scenario, {
-          provider: dryProvider(scenario),
+          provider: {
+            name: dry.name,
+            stream(request) {
+              histories.push(request.history.at(-1)?.text ?? "");
+              return dry.stream(request);
+            },
+          },
           systemPrompt: buildSystemPrompt,
         }),
       );
     }
+    // The single eval student is "Dana": the model sees `[Dana]: ` before every student text.
+    scenarios.forEach((s, i) => expect(histories[i]).toContain(`[Dana]: ${s.message}`));
     for (const r of results) {
       expect(r.error).toBeNull();
       expect(r.providerCalls).toBe(1);

@@ -1,16 +1,21 @@
-// Client chat session per conversation: optimistic student message, streaming reply, stop,
+// Client chat session per project: optimistic student message, streaming reply, stop,
 // failure + retry with the same messageId, new badges. Kept outside React (module-level map)
-// so an in-flight reply survives a remount, e.g. when /chat becomes /chat/[id] after the first send.
+// so an in-flight reply survives a remount (e.g. navigating away and back to the chat).
 import { companionMessageId, newId } from "@/lib/ids";
-import type { BadgeId, ChatErrorCode, ChatMessage, ChatRequestBody } from "@/lib/types";
+import type { BadgeId, ChatErrorCode, ChatMessage, ChatRequestBody, SendMeta } from "@/lib/types";
 import { isChatErrorCode, readNdjsonStream } from "./ndjson";
 
 export interface ChatSessionState {
   local: ChatMessage[];
   isStreaming: boolean;
   error: ChatErrorCode | null;
-  failed: { id: string; text: string } | null;
+  failed: { id: string; text: string; meta?: SendMeta } | null;
   newBadges: BadgeId[];
+  /**
+   * The latest student message THIS browser sent (kept after the reply, so the lock snapshot that
+   * arrives just after `done` is never mistaken for another member's message).
+   */
+  ownMessageId: string | null;
 }
 
 /** Sends the request (adds the ID token). Throw an error with `chatErrorCode` to report a code. */
@@ -22,6 +27,7 @@ export const EMPTY_SESSION: ChatSessionState = {
   error: null,
   failed: null,
   newBadges: [],
+  ownMessageId: null,
 };
 
 async function responseErrorCode(response: Response): Promise<ChatErrorCode> {
@@ -31,7 +37,12 @@ async function responseErrorCode(response: Response): Promise<ChatErrorCode> {
   } catch {
     // not JSON
   }
+  if (response.status === 400) return "invalid_request";
   if (response.status === 401) return "unauthorized";
+  if (response.status === 403) return "forbidden";
+  if (response.status === 404) return "not_found";
+  if (response.status === 409) return "reply_in_progress";
+  // A 429 without a known code is the model provider's rate limit (the team limit says daily_limit).
   if (response.status === 429) return "rate_limited";
   return response.status >= 500 ? "model_unavailable" : "unknown";
 }
@@ -47,7 +58,7 @@ export class ChatSession {
   private controller: AbortController | null = null;
 
   constructor(
-    readonly conversationId: string,
+    readonly projectId: string,
     private readonly now: () => number = Date.now,
   ) {}
 
@@ -74,16 +85,16 @@ export class ChatSession {
     this.update((s) => ({ ...s, local: s.local.filter((m) => m.id !== id) }));
   }
 
-  async send(text: string, transport: ChatTransport): Promise<void> {
+  async send(text: string, transport: ChatTransport, meta?: SendMeta): Promise<void> {
     const trimmed = text.trim();
     if (!trimmed || this.state.isStreaming) return;
-    await this.run(newId(), trimmed, transport);
+    await this.run(newId(), trimmed, transport, meta);
   }
 
   async retry(transport: ChatTransport): Promise<void> {
     const failed = this.state.failed;
     if (!failed || this.state.isStreaming) return;
-    await this.run(failed.id, failed.text, transport);
+    await this.run(failed.id, failed.text, transport, failed.meta);
   }
 
   stop() {
@@ -94,12 +105,18 @@ export class ChatSession {
     if (this.state.newBadges.length) this.update((s) => ({ ...s, newBadges: [] }));
   }
 
-  private async run(messageId: string, text: string, transport: ChatTransport) {
+  private async run(messageId: string, text: string, transport: ChatTransport, meta?: SendMeta) {
     const replyId = companionMessageId(messageId);
     const createdAt = this.state.local.find((m) => m.id === messageId)?.createdAt ?? this.now();
     const controller = new AbortController();
     this.controller = controller;
-    this.update((s) => ({ ...s, isStreaming: true, error: null, failed: null }));
+    this.update((s) => ({
+      ...s,
+      isStreaming: true,
+      error: null,
+      failed: null,
+      ownMessageId: messageId,
+    }));
     this.upsertLocal({ id: messageId, role: "student", text, createdAt, status: "sending" });
 
     let reply = "";
@@ -114,7 +131,7 @@ export class ChatSession {
     const fail = (code: ChatErrorCode) => {
       this.removeLocal(replyId);
       this.upsertLocal({ id: messageId, role: "student", text, createdAt, status: "failed" });
-      this.update((s) => ({ ...s, error: code, failed: { id: messageId, text } }));
+      this.update((s) => ({ ...s, error: code, failed: { id: messageId, text, meta } }));
     };
     const stopped = () => {
       this.upsertLocal({ id: messageId, role: "student", text, createdAt, status: "complete" });
@@ -124,7 +141,13 @@ export class ChatSession {
 
     try {
       const response = await transport(
-        { conversationId: this.conversationId, messageId, text },
+        {
+          projectId: this.projectId,
+          messageId,
+          text,
+          pasted: meta?.pasted ?? false,
+          pastedLength: meta?.pasted ? meta.pastedLength : 0,
+        },
         controller.signal,
       );
       if (!response.ok || !response.body) return fail(await responseErrorCode(response));
@@ -171,11 +194,11 @@ export class ChatSession {
 
 const sessions = new Map<string, ChatSession>();
 
-/** One session per `${uid}/${conversationId}` for the lifetime of the page. */
-export function getChatSession(key: string, conversationId: string): ChatSession {
+/** One session per `${uid}/${projectId}` for the lifetime of the page. */
+export function getChatSession(key: string, projectId: string): ChatSession {
   let session = sessions.get(key);
   if (!session) {
-    session = new ChatSession(conversationId);
+    session = new ChatSession(projectId);
     sessions.set(key, session);
   }
   return session;

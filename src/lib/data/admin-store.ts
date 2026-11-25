@@ -1,7 +1,7 @@
 // DocStore backed by the Firebase Admin SDK (server only; bypasses security rules).
 // Never import from client code (pulls Node-only SDKs).
-import { Timestamp, type Firestore } from "firebase-admin/firestore";
-import type { DocData, DocStore, SetOptions } from "./store";
+import { Timestamp, type Firestore, type Query } from "firebase-admin/firestore";
+import type { DocData, DocSnapshot, DocStore, ListOptions, SetOptions } from "./store";
 
 const ALREADY_EXISTS = 6; // gRPC status code
 
@@ -40,6 +40,19 @@ const fromFirestoreData = (data: DocData | undefined): DocData | null =>
 
 const setOptions = (options?: SetOptions) => ({ merge: options?.merge === true });
 
+function buildQuery(db: Firestore, collectionPath: string, options: ListOptions = {}): Query {
+  let query: Query = db.collection(collectionPath);
+  for (const clause of options.where ?? []) {
+    query = query.where(clause.field, clause.op, clause.value);
+  }
+  if (options.orderBy) query = query.orderBy(options.orderBy, options.direction ?? "asc");
+  if (options.limit !== undefined) query = query.limit(options.limit);
+  return query;
+}
+
+const toSnapshots = (docs: { id: string; data(): DocData }[]): DocSnapshot[] =>
+  docs.map((doc) => ({ id: doc.id, data: fromFirestoreData(doc.data()) ?? {} }));
+
 export function createAdminStore(db: Firestore): DocStore {
   return {
     async get(path) {
@@ -59,12 +72,8 @@ export function createAdminStore(db: Firestore): DocStore {
       }
     },
     async list(collectionPath, options) {
-      let query = db
-        .collection(collectionPath)
-        .orderBy(options.orderBy, options.direction ?? "asc");
-      if (options.limit !== undefined) query = query.limit(options.limit);
-      const snap = await query.get();
-      return snap.docs.map((doc) => ({ id: doc.id, data: fromFirestoreData(doc.data()) ?? {} }));
+      const snap = await buildQuery(db, collectionPath, options).get();
+      return toSnapshots(snap.docs);
     },
     transaction(fn) {
       return db.runTransaction((t) =>
@@ -72,6 +81,10 @@ export function createAdminStore(db: Firestore): DocStore {
           async get(path) {
             const snap = await t.get(db.doc(path));
             return fromFirestoreData(snap.data());
+          },
+          async list(collectionPath, options) {
+            const snap = await t.get(buildQuery(db, collectionPath, options));
+            return toSnapshots(snap.docs);
           },
           set(path, data, options) {
             t.set(db.doc(path), toFirestoreData(data), setOptions(options));

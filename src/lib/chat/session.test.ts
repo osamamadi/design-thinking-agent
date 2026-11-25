@@ -90,4 +90,28 @@ describe("ChatSession", () => {
     ]);
     expect(session.getState().error).toBeNull();
   });
+
+  it("maps refused requests to their codes and keeps the message for retry", async () => {
+    const cases: [number, unknown, string][] = [
+      [409, { type: "error", code: "reply_in_progress" }, "reply_in_progress"],
+      [409, "not json", "reply_in_progress"],
+      [429, { type: "error", code: "daily_limit" }, "daily_limit"],
+      [429, "not json", "rate_limited"],
+      [403, "not json", "forbidden"],
+      [404, "not json", "not_found"],
+    ];
+    for (const [status, body, code] of cases) {
+      const session = new ChatSession("p1");
+      const transport: ChatTransport = async () =>
+        new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
+      await session.send("hello", transport, { pasted: true, pastedLength: 5 });
+      const state = session.getState();
+      expect(state.error).toBe(code);
+      expect(state.failed).toMatchObject({
+        text: "hello",
+        meta: { pasted: true, pastedLength: 5 },
+      });
+      expect(state.ownMessageId).toBe(state.failed?.id);
+    }
+  });
 });

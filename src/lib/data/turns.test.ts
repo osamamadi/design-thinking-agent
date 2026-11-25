@@ -1,23 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { toConversation } from "./convert";
-import { newConversationDoc } from "./conversations";
+import { toProject } from "./convert";
 import { createMemoryStore, type MemoryStore } from "./memory-store";
 import { paths } from "./paths";
+import { newProjectDoc } from "./projects";
 import { completeTurn, type CompleteTurnInput } from "./turns";
 
-const ref = { uid: "u1", conversationId: "c1" };
+const ref = { projectId: "p1" };
 const seed = { displayName: "Dana", email: null, photoURL: null };
-const persona = { content: "Noa, from interviews", updatedAt: 5 };
+const persona = { content: "Noa, from interviews", updatedAt: 5, version: 1 };
+const project = (now: number) =>
+  newProjectDoc({ teamId: "t1", workshopId: "w1", memberIds: ["u1"], title: "T", now });
 
 function storeWith(fields: Record<string, unknown> = {}) {
   return createMemoryStore({
-    [paths.conversation(ref)]: { ...newConversationDoc("hi", 1), ...fields },
+    [paths.project(ref)]: { ...project(1), ...fields },
   });
 }
 
 const turn = (store: MemoryStore, id: string, over: Partial<CompleteTurnInput> = {}) =>
   completeTurn(store, {
     ref,
+    uid: "u1",
     studentMessageId: id,
     studentText: "the users are night students",
     companionText: "Where did you hear that?",
@@ -26,7 +29,7 @@ const turn = (store: MemoryStore, id: string, over: Partial<CompleteTurnInput> =
     now: 100,
     ...over,
   });
-const read = (store: MemoryStore) => toConversation("c1", store.dump()[paths.conversation(ref)]);
+const read = (store: MemoryStore) => toProject("p1", store.dump()[paths.project(ref)]);
 
 describe("completeTurn stage state", () => {
   it("counts answered questions and messages in the stage, once per student message", async () => {
@@ -54,7 +57,8 @@ describe("completeTurn stage state", () => {
     expect(result.tools?.ignored).toEqual([]);
     expect(read(store)).toMatchObject({
       questionsAnsweredInStage: 2,
-      artifacts: { persona: { content: "Noa, works nights", updatedAt: 100 } },
+      // A new save of an existing persona bumps its version (research event artifact_saved).
+      artifacts: { persona: { content: "Noa, works nights", updatedAt: 100, version: 2 } },
       evidence: { source: "interviews", recordedAt: 100 },
       pendingTransition: { to: "define", reason: "grounded", suggestedAt: 100 },
     });
@@ -105,7 +109,7 @@ describe("completeTurn stage state", () => {
       toolCalls: [{ name: "suggest_stage_transition", args: { to: "test", reason: "skip" } }],
     });
     await turn(store, "m2");
-    const doc = store.dump()[paths.conversation(ref)];
+    const doc = store.dump()[paths.project(ref)];
     expect(doc.artifacts).toEqual({ persona });
     expect(doc.pendingTransition).toEqual(pending);
   });

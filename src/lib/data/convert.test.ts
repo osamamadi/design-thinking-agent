@@ -1,20 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { toConversation } from "./convert";
-import { newConversationDoc } from "./conversations";
+import { toMessage, toProject, toProjectEvent, toUserProfile } from "./convert";
+import { toTeam, toWorkshop } from "./convert-team";
+import { newProjectDoc } from "./projects";
+import { newUserDoc } from "./users";
 
-describe("toConversation", () => {
-  it("fills the stage defaults for an old (Phase 1) document", () => {
-    const old = {
-      title: "t",
-      createdAt: 100,
-      updatedAt: 200,
-      messageCount: 4,
-      stage: "empathy",
-      completedStages: [],
-      xp: 6,
-    };
-    expect(toConversation("c1", old)).toEqual({
-      id: "c1",
+const base = { teamId: "t1", workshopId: "w1", memberIds: ["u1"], title: "Team", now: 50 };
+
+describe("toProject", () => {
+  it("fills defaults for a sparse document", () => {
+    const sparse = { title: "t", createdAt: 100, updatedAt: 200, messageCount: 4, xp: 6 };
+    expect(toProject("p1", sparse)).toEqual({
+      id: "p1",
+      teamId: "",
+      workshopId: "",
+      memberIds: [],
       title: "t",
       createdAt: 100,
       updatedAt: 200,
@@ -30,11 +29,13 @@ describe("toConversation", () => {
       pendingTransition: null,
       shortcutRequests: 0,
       xp: 6,
+      replyInProgress: null,
+      memberActivity: {},
     });
   });
 
   it("reads the stage fields and drops malformed entries", () => {
-    const conv = toConversation("c1", {
+    const project = toProject("p1", {
       createdAt: 100,
       stage: "define",
       stageEnteredAt: { toMillis: () => 300 },
@@ -50,7 +51,7 @@ describe("toConversation", () => {
       pendingTransition: { to: "ideate-divergent", reason: "ready", suggestedAt: 400 },
       shortcutRequests: 2,
     });
-    expect(conv).toMatchObject({
+    expect(project).toMatchObject({
       stage: "define",
       stageEnteredAt: 300,
       stageHistory: [
@@ -59,17 +60,37 @@ describe("toConversation", () => {
       completedStages: ["empathy"],
       questionsAnsweredInStage: 3,
       messagesInStage: 6,
-      artifacts: { persona: { content: "Noa", updatedAt: 250 } },
+      // A Phase 2 persona has no version: it counts as the first save.
+      artifacts: { persona: { content: "Noa", updatedAt: 250, version: 1 } },
       pendingTransition: { to: "ideate-divergent", reason: "ready", suggestedAt: 400 },
       shortcutRequests: 2,
     });
-    expect(
-      toConversation("c1", { pendingTransition: { to: "mars" } }).pendingTransition,
-    ).toBeNull();
+    expect(toProject("p1", { pendingTransition: { to: "mars" } }).pendingTransition).toBeNull();
   });
 
-  it("a new conversation starts at empathy with empty stage state", () => {
-    expect(toConversation("c1", newConversationDoc("hello", 50))).toMatchObject({
+  it("reads team fields, the reply lock and member activity", () => {
+    const project = toProject("p1", {
+      ...newProjectDoc(base),
+      memberIds: ["u1", 7, "u2"],
+      artifacts: { persona: { content: "Noa", updatedAt: 1, version: 3 } },
+      replyInProgress: { messageId: "m1", authorUid: "u1", startedAt: { toMillis: () => 70 } },
+      memberActivity: { u1: 60, u2: { toMillis: () => 65 } },
+    });
+    expect(project).toMatchObject({
+      teamId: "t1",
+      workshopId: "w1",
+      memberIds: ["u1", "u2"],
+      artifacts: { persona: { version: 3 } },
+      replyInProgress: { messageId: "m1", authorUid: "u1", startedAt: 70 },
+      memberActivity: { u1: 60, u2: 65 },
+    });
+    expect(toProject("p1", { replyInProgress: { authorUid: "u1" } }).replyInProgress).toBeNull();
+  });
+
+  it("a new project starts at empathy with empty stage state, no lock and no activity", () => {
+    expect(toProject("p1", newProjectDoc(base))).toMatchObject({
+      title: "Team",
+      memberIds: ["u1"],
       stage: "empathy",
       stageEnteredAt: 50,
       stageHistory: [],
@@ -79,6 +100,115 @@ describe("toConversation", () => {
       artifacts: {},
       pendingTransition: null,
       shortcutRequests: 0,
+      replyInProgress: null,
+      memberActivity: {},
     });
+  });
+});
+
+describe("toMessage", () => {
+  it("keeps the author on student messages only", () => {
+    const doc = { text: "hi", createdAt: 1, authorUid: "u1", authorName: "Dana Levi" };
+    expect(toMessage("m1", { ...doc, role: "student" })).toEqual({
+      id: "m1",
+      role: "student",
+      text: "hi",
+      createdAt: 1,
+      status: "complete",
+      authorUid: "u1",
+      authorName: "Dana Levi",
+    });
+    const reply = toMessage("m1_r", { ...doc, role: "companion" });
+    expect(reply).not.toHaveProperty("authorUid");
+    expect(reply).not.toHaveProperty("authorName");
+  });
+});
+
+describe("toProjectEvent", () => {
+  it("keeps scalar data and drops unknown types", () => {
+    expect(
+      toProjectEvent("e1", {
+        type: "message_sent",
+        at: 5,
+        authorUid: "u1",
+        data: { stage: "empathy", length: 12, pasted: false, nested: { x: 1 }, bad: NaN },
+      }),
+    ).toEqual({
+      id: "e1",
+      type: "message_sent",
+      at: 5,
+      authorUid: "u1",
+      data: { stage: "empathy", length: 12, pasted: false },
+    });
+    expect(toProjectEvent("e2", { type: "transition_suggested", at: 1 })?.authorUid).toBeNull();
+    expect(toProjectEvent("e3", { type: "hacked", at: 1 })).toBeNull();
+  });
+});
+
+describe("toUserProfile", () => {
+  it("a new user is a student with no consent and no workshop", () => {
+    const seed = { displayName: "Dana", email: "d@x.com", photoURL: null };
+    expect(toUserProfile("u1", newUserDoc(seed, 1))).toMatchObject({
+      role: "student",
+      researchConsent: null,
+      activeWorkshop: null,
+    });
+  });
+
+  it("reads role, consent and the active workshop; rejects unknown roles", () => {
+    expect(
+      toUserProfile("u1", {
+        role: "admin",
+        researchConsent: { agreed: false, at: 9 },
+        activeWorkshop: { id: "w1", name: "Spring" },
+      }),
+    ).toMatchObject({
+      role: "admin",
+      researchConsent: { agreed: false, at: 9 },
+      activeWorkshop: { id: "w1", name: "Spring" },
+    });
+    const odd = toUserProfile("u1", {
+      role: "root",
+      researchConsent: { agreed: "yes" },
+      activeWorkshop: { name: "x" },
+    });
+    expect(odd).toMatchObject({ role: "student", researchConsent: null, activeWorkshop: null });
+  });
+});
+
+describe("toTeam / toWorkshop", () => {
+  it("reads teams with members and drops malformed members", () => {
+    expect(
+      toTeam("t1", {
+        workshopId: "w1",
+        name: "Lions",
+        teamCode: "ABCDE",
+        memberIds: ["u1"],
+        members: [{ uid: "u1", name: "Dana", photoURL: "" }, { name: "no uid" }],
+        projectId: "p1",
+        createdBy: "u1",
+        createdAt: { toMillis: () => 3 },
+      }),
+    ).toEqual({
+      id: "t1",
+      workshopId: "w1",
+      name: "Lions",
+      teamCode: "ABCDE",
+      memberIds: ["u1"],
+      members: [{ uid: "u1", name: "Dana", photoURL: null }],
+      projectId: "p1",
+      dailyReplies: { day: "", count: 0 },
+      createdBy: "u1",
+      createdAt: 3,
+    });
+    expect(toTeam("t1", { dailyReplies: { day: "2026-11-25", count: 7 } }).dailyReplies).toEqual({
+      day: "2026-11-25",
+      count: 7,
+    });
+  });
+
+  it("a workshop is open unless it says closed", () => {
+    expect(toWorkshop("w1", { name: "W", joinCode: "ABCDEF" }).status).toBe("open");
+    expect(toWorkshop("w1", { status: "closed" }).status).toBe("closed");
   });
 });

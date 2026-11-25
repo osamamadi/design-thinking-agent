@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { he } from "@/i18n/he";
-import type { Conversation, LoadStatus, UserProfile } from "@/lib/types";
+import type { Project, LoadStatus, UserProfile } from "@/lib/types";
 import { transition } from "@/components/motion";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Drawer } from "./Drawer";
@@ -12,7 +12,7 @@ import { Sidebar } from "./Sidebar";
 
 export interface AppShellProps {
   user: UserProfile | null;
-  conversations: Conversation[];
+  conversations: Project[];
   conversationsStatus: LoadStatus;
   activeId?: string | null;
   onSignOut: () => void;

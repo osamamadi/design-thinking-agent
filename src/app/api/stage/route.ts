@@ -1,11 +1,9 @@
 // POST /api/stage: confirm / dismiss the companion's stage suggestion, or go back to an earlier
-// stage (docs/phase-2-contract.md). Verifies the Firebase ID token like /api/chat; the logic
-// lives in src/lib/data/stage-actions.ts. POST route handlers are never cached.
+// stage (any member of the team). Verifies the token and resolves the caller like /api/chat; the
+// logic (and its research events) lives in src/lib/data/stage-actions.ts. POST route handlers are never cached.
+import { authenticateRequest } from "@/lib/auth/request";
 import { describe } from "@/lib/chat/turn";
-import { bearerToken } from "@/lib/chat/validate";
-import { createAdminStore } from "@/lib/data/admin-store";
 import { runStageAction } from "@/lib/data/stage-actions";
-import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import { parseStageActionBody, STAGE_ERROR_STATUS } from "@/lib/stage/body";
 import type { StageActionResult, StageErrorCode } from "@/lib/types";
 
@@ -25,16 +23,8 @@ function log(message: string, details?: Record<string, unknown>) {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const token = bearerToken(request.headers.get("authorization"));
-  if (!token) return fail("unauthorized");
-
-  let uid: string;
-  try {
-    uid = (await getAdminAuth().verifyIdToken(token)).uid;
-  } catch (error) {
-    log("token verification failed", describe(error));
-    return fail("unauthorized");
-  }
+  const auth = await authenticateRequest(request, log);
+  if (!auth.ok) return fail(auth.code);
 
   let raw: unknown;
   try {
@@ -46,8 +36,8 @@ export async function POST(request: Request): Promise<Response> {
   if (!body) return fail("invalid_request");
 
   try {
-    const outcome = await runStageAction(createAdminStore(getAdminDb()), {
-      uid,
+    const outcome = await runStageAction(auth.store, {
+      uid: auth.caller.uid,
       body,
       now: Date.now(),
     });

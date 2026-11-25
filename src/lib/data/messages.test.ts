@@ -1,19 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { createConversationRepository } from "./conversations";
 import { createMemoryStore } from "./memory-store";
-import { createMessageRepository } from "./messages";
+import { createMessageRepository, type StudentMessageInput } from "./messages";
 import { paths } from "./paths";
+import { newProjectDoc } from "./projects";
 import { completeTurn } from "./turns";
 
-const ref = { uid: "u1", conversationId: "c1" };
+const ref = { projectId: "p1" };
 const seed = { displayName: "Dana", email: "dana@example.com", photoURL: null };
+const author = { authorUid: "u1", authorName: "Dana" };
+const student = (id: string, text: string, now: number): StudentMessageInput => ({
+  id,
+  text,
+  now,
+  ...author,
+});
+const projectStore = () =>
+  createMemoryStore({
+    [paths.project(ref)]: newProjectDoc({
+      teamId: "t1",
+      workshopId: "w1",
+      memberIds: ["u1"],
+      title: "Team",
+      now: 10,
+    }),
+  });
 
 describe("message repository (in-memory store)", () => {
   it("upserts the student message once per id (idempotent resend)", async () => {
     const store = createMemoryStore();
     const repo = createMessageRepository(store);
-    const first = await repo.upsertStudent(ref, { id: "m1", text: "שלום", now: 1000 });
-    const again = await repo.upsertStudent(ref, { id: "m1", text: "changed", now: 5000 });
+    const first = await repo.upsertStudent(ref, student("m1", "שלום", 1000));
+    const again = await repo.upsertStudent(ref, {
+      ...student("m1", "changed", 5000),
+      authorUid: "x",
+    });
     expect(first.created).toBe(true);
     expect(again.created).toBe(false);
     expect(again.message).toEqual({
@@ -22,6 +42,8 @@ describe("message repository (in-memory store)", () => {
       text: "שלום",
       createdAt: 1000,
       status: "complete",
+      authorUid: "u1",
+      authorName: "Dana",
     });
     expect(Object.keys(store.dump())).toEqual([paths.message(ref, "m1")]);
   });
@@ -30,7 +52,7 @@ describe("message repository (in-memory store)", () => {
     const store = createMemoryStore();
     const repo = createMessageRepository(store);
     for (let i = 0; i < 25; i++) {
-      await repo.upsertStudent(ref, { id: `m${i}`, text: `t${i}`, now: 1000 + i });
+      await repo.upsertStudent(ref, student(`m${i}`, `t${i}`, 1000 + i));
     }
     const recent = await repo.listRecent(ref, 20);
     expect(recent).toHaveLength(20);
@@ -38,11 +60,11 @@ describe("message repository (in-memory store)", () => {
     expect(recent.at(-1)?.id).toBe("m24");
   });
 
-  it("only lists direct children of the conversation", async () => {
+  it("only lists direct children of the project", async () => {
     const store = createMemoryStore();
     const repo = createMessageRepository(store);
-    await repo.upsertStudent(ref, { id: "a", text: "a", now: 1 });
-    await repo.upsertStudent({ uid: "u1", conversationId: "c2" }, { id: "b", text: "b", now: 2 });
+    await repo.upsertStudent(ref, student("a", "a", 1));
+    await repo.upsertStudent({ projectId: "p2" }, student("b", "b", 2));
     expect((await repo.listRecent(ref)).map((m) => m.id)).toEqual(["a"]);
   });
 
@@ -54,29 +76,13 @@ describe("message repository (in-memory store)", () => {
   });
 });
 
-describe("conversation repository", () => {
-  it("creates the conversation on the first message with a title, then keeps it", async () => {
-    const repo = createConversationRepository(createMemoryStore());
-    const a = await repo.ensure(ref, { firstMessageText: "  איך מתחילים ראיון עומק?  ", now: 10 });
-    const b = await repo.ensure(ref, { firstMessageText: "other", now: 20 });
-    expect(a.created).toBe(true);
-    expect(a.conversation).toMatchObject({
-      title: "איך מתחילים ראיון עומק?",
-      stage: "empathy",
-      xp: 0,
-    });
-    expect(b.created).toBe(false);
-    expect(b.conversation.title).toBe("איך מתחילים ראיון עומק?");
-  });
-});
-
 describe("completeTurn", () => {
   it("saves the reply and updates stats, badges, xp, messageCount, updatedAt", async () => {
-    const store = createMemoryStore();
-    await createConversationRepository(store).ensure(ref, { firstMessageText: "hi", now: 10 });
-    await createMessageRepository(store).upsertStudent(ref, { id: "m1", text: "hi", now: 10 });
+    const store = projectStore();
+    await createMessageRepository(store).upsertStudent(ref, student("m1", "hi", 10));
     const result = await completeTurn(store, {
       ref,
+      uid: "u1",
       studentMessageId: "m1",
       studentText: "hi",
       companionText: "reply",
@@ -97,19 +103,20 @@ describe("completeTurn", () => {
       stats: { studentMessages: 1 },
       badges: { "first-answer": { unlockedAt: 20 } },
     });
-    expect(docs[paths.conversation(ref)]).toMatchObject({
+    expect(docs[paths.project(ref)]).toMatchObject({
       xp: 3,
       messageCount: 2,
       updatedAt: 20,
-      title: "hi",
+      title: "Team",
     });
     expect(docs[paths.message(ref, "m1_r")]).toMatchObject({ role: "companion", text: "reply" });
   });
 
   it("does not double-count the same student message", async () => {
-    const store = createMemoryStore();
+    const store = projectStore();
     const input = {
       ref,
+      uid: "u1",
       studentMessageId: "m1",
       studentText: "hi",
       companionText: "reply",
@@ -117,7 +124,7 @@ describe("completeTurn", () => {
       userSeed: seed,
       now: 20,
     };
-    await createMessageRepository(store).upsertStudent(ref, { id: "m1", text: "hi", now: 10 });
+    await createMessageRepository(store).upsertStudent(ref, student("m1", "hi", 10));
     await completeTurn(store, input);
     const second = await completeTurn(store, input);
     expect(second).toMatchObject({ counted: false, unlockedBadges: [], xp: 3 });
@@ -125,10 +132,11 @@ describe("completeTurn", () => {
   });
 
   it("keeps saved badges when a later message unlocks nothing new", async () => {
-    const store = createMemoryStore();
+    const store = projectStore();
     const turn = (id: string, now: number) =>
       completeTurn(store, {
         ref,
+        uid: "u1",
         studentMessageId: id,
         studentText: "hi",
         companionText: "reply",
@@ -136,9 +144,9 @@ describe("completeTurn", () => {
         userSeed: seed,
         now,
       });
-    await createMessageRepository(store).upsertStudent(ref, { id: "m1", text: "hi", now: 10 });
-    await createMessageRepository(store).upsertStudent(ref, { id: "m2", text: "hi", now: 11 });
-    await createMessageRepository(store).upsertStudent(ref, { id: "m3", text: "hi", now: 12 });
+    await createMessageRepository(store).upsertStudent(ref, student("m1", "hi", 10));
+    await createMessageRepository(store).upsertStudent(ref, student("m2", "hi", 11));
+    await createMessageRepository(store).upsertStudent(ref, student("m3", "hi", 12));
 
     expect((await turn("m1", 20)).unlockedBadges).toEqual(["first-answer"]);
     expect((await turn("m2", 30)).unlockedBadges).toEqual([]);
@@ -153,6 +161,7 @@ describe("completeTurn", () => {
 
   it("does not overwrite fields the client owns (onboardingCompleted)", async () => {
     const store = createMemoryStore({
+      ...projectStore().dump(),
       [paths.user("u1")]: {
         displayName: "Dana",
         onboardingCompleted: true,
@@ -162,6 +171,7 @@ describe("completeTurn", () => {
     });
     const result = await completeTurn(store, {
       ref,
+      uid: "u1",
       studentMessageId: "m10",
       studentText: "hi",
       companionText: "r",

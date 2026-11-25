@@ -1,4 +1,5 @@
 - [Next 16 gotchas](next16-gotchas.md) — `runtime` export breaks the build with cacheComponents; no server-only pkg; prettier can't read rules
 - [Gemini tools gotchas](gemini-tools-gotchas.md) — read parts not chunk.text; echo thoughtSignature on follow-up; prettier --check is noisy (CRLF)
 - [Evals gotchas](evals-gotchas.md) — never run real `npm run evals` (8 paid calls); use `evals:dry`; PowerShell drops `--`
+- [Data layer gotchas](data-layer-gotchas.md) — where/orderBy w/o indexes, tx.list, newUserDoc keys vs rules test, CRLF git noise
 - [Local ports](local-ports.md) — other projects hold 3000/4000; how to run the emulators + next on free ports for e2e

@@ -90,7 +90,7 @@ describe("leaving Empathy needs a recorded source", () => {
     completedStages: [],
     questionsAnsweredInStage: 3,
     messagesInStage: 6,
-    artifacts: { persona: { content: "p", updatedAt: 1 } },
+    artifacts: { persona: { content: "p", updatedAt: 1, version: 1 } },
     evidence: null,
   };
   it("rejects without a source and accepts with one", () => {

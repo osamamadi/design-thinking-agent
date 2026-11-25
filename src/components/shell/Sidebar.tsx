@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { PanelLeftClose, PanelLeftOpen, Plus, X } from "lucide-react";
 import { he } from "@/i18n/he";
-import type { Conversation, LoadStatus, UserProfile } from "@/lib/types";
+import type { Project, LoadStatus, UserProfile } from "@/lib/types";
 import { buttonClasses } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Logo } from "@/components/ui/Logo";
@@ -14,7 +14,7 @@ import { UserCard } from "./UserCard";
 
 export interface SidebarProps {
   user: UserProfile | null;
-  conversations: Conversation[];
+  conversations: Project[];
   conversationsStatus: LoadStatus;
   activeId?: string | null;
   collapsed?: boolean;

@@ -40,8 +40,13 @@ describe("startChatTurn", () => {
       unlockedBadges: ["first-answer"],
     });
     const docs = store.dump();
-    expect(docs[paths.conversation(ref)]).toMatchObject({ title: "שלום", messageCount: 2, xp: 3 });
-    expect(docs[paths.message(ref, "m1")]).toMatchObject({ role: "student", text: "שלום" });
+    expect(docs[paths.project(ref)]).toMatchObject({ title: "T", messageCount: 2, xp: 3 });
+    expect(docs[paths.message(ref, "m1")]).toMatchObject({
+      role: "student",
+      text: "שלום",
+      authorUid: "u1",
+      authorName: "Dana",
+    });
     expect(docs[paths.message(ref, "m1_r")]).toMatchObject({
       role: "companion",
       status: "complete",

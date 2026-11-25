@@ -11,6 +11,10 @@ export const CHAT_ERROR_CODES: readonly ChatErrorCode[] = [
   "invalid_request",
   "network",
   "unknown",
+  "forbidden",
+  "not_found",
+  "reply_in_progress",
+  "daily_limit",
 ];
 
 export function encodeEvent(event: ChatStreamEvent): string {

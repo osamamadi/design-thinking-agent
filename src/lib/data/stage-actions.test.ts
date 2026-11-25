@@ -1,24 +1,33 @@
 import { describe, expect, it } from "vitest";
 import type { StageActionBody } from "@/lib/types";
-import { toConversation } from "./convert";
-import { newConversationDoc } from "./conversations";
+import { toProject } from "./convert";
 import { createMemoryStore } from "./memory-store";
 import { paths } from "./paths";
+import { newProjectDoc } from "./projects";
 import { runStageAction } from "./stage-actions";
 
-const ref = { uid: "u1", conversationId: "c1" };
-const persona = { content: "Noa, works nights", updatedAt: 5 };
+const ref = { projectId: "p1" };
+const persona = { content: "Noa, works nights", updatedAt: 5, version: 1 };
 
 function storeWith(fields: Record<string, unknown>) {
   return createMemoryStore({
-    [paths.conversation(ref)]: { ...newConversationDoc("hi", 10), ...fields },
+    [paths.project(ref)]: {
+      ...newProjectDoc({
+        teamId: "t1",
+        workshopId: "w1",
+        memberIds: ["u1", "u2"],
+        title: "T",
+        now: 10,
+      }),
+      ...fields,
+    },
   });
 }
 
 const act = (store: ReturnType<typeof createMemoryStore>, body: StageActionBody, now = 100) =>
   runStageAction(store, { uid: "u1", body, now });
 const read = (store: ReturnType<typeof createMemoryStore>) =>
-  toConversation("c1", store.dump()[paths.conversation(ref)]);
+  toProject("p1", store.dump()[paths.project(ref)]);
 const ready = {
   questionsAnsweredInStage: 3,
   messagesInStage: 10,
@@ -30,7 +39,7 @@ const ready = {
 describe("runStageAction", () => {
   it("confirm moves to the suggested stage once (idempotent)", async () => {
     const store = storeWith(ready);
-    const body = { conversationId: "c1", action: "confirm" } as const;
+    const body = { projectId: "p1", action: "confirm" } as const;
     expect((await act(store, body)).result).toEqual({ ok: true, stage: "define" });
     const after = read(store);
     expect(after).toMatchObject({
@@ -53,14 +62,14 @@ describe("runStageAction", () => {
 
   it("confirm without a suggestion is not allowed", async () => {
     const store = storeWith({});
-    const outcome = await act(store, { conversationId: "c1", action: "confirm" });
+    const outcome = await act(store, { projectId: "p1", action: "confirm" });
     expect(outcome.result).toEqual({ ok: false, code: "not_allowed" });
     expect(read(store).stage).toBe("empathy");
   });
 
   it("a stale suggestion is refused and cleared", async () => {
     const store = storeWith({ ...ready, artifacts: {} });
-    const outcome = await act(store, { conversationId: "c1", action: "confirm" });
+    const outcome = await act(store, { projectId: "p1", action: "confirm" });
     expect(outcome.result).toEqual({ ok: false, code: "not_allowed" });
     expect(outcome.detail).toContain("stale");
     expect(read(store)).toMatchObject({ stage: "empathy", pendingTransition: null });
@@ -68,7 +77,7 @@ describe("runStageAction", () => {
 
   it("dismiss clears the suggestion and keeps everything else", async () => {
     const store = storeWith(ready);
-    const body = { conversationId: "c1", action: "dismiss" } as const;
+    const body = { projectId: "p1", action: "dismiss" } as const;
     expect((await act(store, body)).result).toEqual({ ok: true, stage: "empathy" });
     expect(read(store)).toMatchObject({
       stage: "empathy",
@@ -87,7 +96,7 @@ describe("runStageAction", () => {
       questionsAnsweredInStage: 2,
       artifacts: { persona },
     });
-    const outcome = await act(store, { conversationId: "c1", action: "back", to: "define" });
+    const outcome = await act(store, { projectId: "p1", action: "back", to: "define" });
     expect(outcome.result).toEqual({ ok: true, stage: "define" });
     expect(read(store)).toMatchObject({
       stage: "define",
@@ -102,14 +111,24 @@ describe("runStageAction", () => {
   it("back to the same or a later stage is not allowed", async () => {
     const store = storeWith({ stage: "define" });
     for (const to of ["define", "prototype"] as const) {
-      const outcome = await act(store, { conversationId: "c1", action: "back", to });
+      const outcome = await act(store, { projectId: "p1", action: "back", to });
       expect(outcome.result).toEqual({ ok: false, code: "not_allowed" });
     }
     expect(read(store).stage).toBe("define");
   });
 
-  it("unknown conversation -> not_found", async () => {
-    const outcome = await act(createMemoryStore(), { conversationId: "zz", action: "dismiss" });
+  it("unknown project -> not_found", async () => {
+    const outcome = await act(createMemoryStore(), { projectId: "zz", action: "dismiss" });
     expect(outcome.result).toEqual({ ok: false, code: "not_found" });
+  });
+
+  it("any member may act; a non-member gets forbidden and nothing changes", async () => {
+    const store = storeWith(ready);
+    const body = { projectId: "p1", action: "confirm" } as const;
+    const outsider = await runStageAction(store, { uid: "intruder", body, now: 100 });
+    expect(outsider.result).toEqual({ ok: false, code: "forbidden" });
+    expect(read(store).stage).toBe("empathy");
+    const member = await runStageAction(store, { uid: "u2", body, now: 100 });
+    expect(member.result).toEqual({ ok: true, stage: "define" });
   });
 });

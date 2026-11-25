@@ -1,9 +1,9 @@
-// Applying the tool calls of a completed turn (pure). The result is merged into the conversation
+// Applying the tool calls of a completed turn (pure). The result is merged into the project
 // in the same transaction as the reply (src/lib/data/turns.ts).
 import type { ToolCallChunk } from "@/lib/gemini/types";
 import { studentGaveSource, studentWrotePersona } from "@/lib/stage/student-input";
 import { pendingTransition, validateTransition, type StageState } from "@/lib/stage/transitions";
-import type { Conversation, EvidenceRecord, PendingTransition, PersonaArtifact } from "@/lib/types";
+import type { Project, EvidenceRecord, PendingTransition, PersonaArtifact } from "@/lib/types";
 import { validateToolCall, type ValidToolCall } from "./tools";
 
 /** Only the fields that change; absent = untouched. */
@@ -25,8 +25,8 @@ export interface AppliedTools {
   ignored: IgnoredToolCall[];
 }
 
-/** The conversation after this turn's counters were updated (questions answered included). */
-export type ToolState = StageState & Pick<Conversation, "shortcutRequests">;
+/** The project after this turn's counters were updated (questions answered included). */
+export type ToolState = StageState & Pick<Project, "shortcutRequests">;
 
 /** What the students wrote (server-side facts the model cannot change). */
 export interface ToolContext {
@@ -88,7 +88,8 @@ export function applyToolCalls(
         });
         continue;
       }
-      effects.persona = { content: call.content, updatedAt: now };
+      const version = (effects.persona ?? state.artifacts.persona)?.version ?? 0;
+      effects.persona = { content: call.content, updatedAt: now, version: version + 1 };
     } else if (call.name === "flag_shortcut_request") {
       effects.shortcutRequests = ++shortcutRequests;
     } else {

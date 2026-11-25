@@ -8,10 +8,10 @@ import { useFirebaseUser } from "./auth";
 type Action = { action: "confirm" } | { action: "dismiss" } | { action: "back"; to: StageId };
 
 /**
- * Stage actions for one conversation via POST /api/stage. The new stage arrives through the
- * conversation listener (useConversation). One request at a time; never throws.
+ * Stage actions for the team's project via POST /api/stage (any member). The new stage arrives
+ * through the project listener (useProject). One request at a time; never throws.
  */
-export function useStageActions(conversationId: string): UseStageActionsResult {
+export function useStageActions(projectId: string): UseStageActionsResult {
   const user = useFirebaseUser();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<StageErrorCode | null>(null);
@@ -24,7 +24,7 @@ export function useStageActions(conversationId: string): UseStageActionsResult {
       setPending(true);
       setError(null);
       try {
-        const body: StageActionBody = { conversationId, ...action };
+        const body: StageActionBody = { projectId, ...action };
         const result = await requestStageAction(body, async () =>
           user ? user.getIdToken() : null,
         );
@@ -42,7 +42,7 @@ export function useStageActions(conversationId: string): UseStageActionsResult {
         setPending(false);
       }
     },
-    [conversationId, user],
+    [projectId, user],
   );
 
   const confirmTransition = useCallback(() => run({ action: "confirm" }), [run]);

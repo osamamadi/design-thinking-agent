@@ -101,12 +101,16 @@ describe("applyToolCalls", () => {
       100,
       { recentStudentTexts: [OWN_PERSONA] },
     );
-    expect(result.effects).toEqual({ persona: { content: "Noa, works nights", updatedAt: 100 } });
+    expect(result.effects).toEqual({
+      persona: { content: "Noa, works nights", updatedAt: 100, version: 1 },
+    });
     expect(result.ignored.map((i) => i.name)).toEqual(["suggest_stage_transition"]);
   });
 
   it("suggests the transition in a later turn, once a persona and a source are saved", () => {
-    const withPersona = state({ artifacts: { persona: { content: "Noa", updatedAt: 1 } } });
+    const withPersona = state({
+      artifacts: { persona: { content: "Noa", updatedAt: 1, version: 1 } },
+    });
     const result = applyToolCalls(
       withPersona,
       [{ name: "suggest_stage_transition", args: { to: "define", reason: "ready" } }],
@@ -120,7 +124,7 @@ describe("applyToolCalls", () => {
   it("ignores a suggestion while no source of information is recorded", () => {
     const noSource = state({
       evidence: null,
-      artifacts: { persona: { content: "Noa", updatedAt: 1 } },
+      artifacts: { persona: { content: "Noa", updatedAt: 1, version: 1 } },
     });
     const result = applyToolCalls(
       noSource,
@@ -142,7 +146,7 @@ describe("applyToolCalls", () => {
     const recent = [OWN_PERSONA, "כן", "בשקט"];
     expect(
       applyToolCalls(state(), call, 1, { recentStudentTexts: recent }).effects.persona,
-    ).toEqual({ content: "Noa", updatedAt: 1 });
+    ).toEqual({ content: "Noa", updatedAt: 1, version: 1 });
     // a shortcut request or a pasted text is not a persona they wrote
     const asked = `תכתוב לי ${OWN_PERSONA}`;
     expect(applyToolCalls(state(), call, 1, { recentStudentTexts: [asked] }).effects).toEqual({});
@@ -172,7 +176,7 @@ describe("applyToolCalls", () => {
   it("ignores a suggestion the stage rules reject (no persona / too few answers / skip)", () => {
     const calls = [{ name: "suggest_stage_transition", args: { to: "define", reason: "r" } }];
     expect(applyToolCalls(state(), calls, 1).effects).toEqual({});
-    const persona = { persona: { content: "p", updatedAt: 1 } };
+    const persona = { persona: { content: "p", updatedAt: 1, version: 1 } };
     expect(
       applyToolCalls(state({ artifacts: persona, questionsAnsweredInStage: 1 }), calls, 1).effects,
     ).toEqual({});

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { he } from "@/i18n/he";
-import type { Conversation } from "@/lib/types";
+import type { Project } from "@/lib/types";
 import { buttonClasses } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cx } from "@/components/ui/cx";
@@ -11,7 +11,7 @@ import { stageTone } from "@/components/gamification/stages";
 import { relativeDay } from "@/components/shell/dates";
 
 export interface ContinueCardProps {
-  conversation: Conversation | null;
+  conversation: Project | null;
   loading?: boolean;
 }
 

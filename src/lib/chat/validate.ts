@@ -13,11 +13,22 @@ export function messageLength(text: string): number {
 export function parseChatRequestBody(value: unknown): ChatRequestBody | null {
   if (typeof value !== "object" || value === null) return null;
   const v = value as Record<string, unknown>;
-  if (!isValidId(v.conversationId) || !isValidId(v.messageId)) return null;
+  if (!isValidId(v.projectId) || !isValidId(v.messageId)) return null;
   if (typeof v.text !== "string") return null;
   const text = v.text.trim();
   if (text.length === 0 || messageLength(text) > MAX_MESSAGE_CHARS) return null;
-  return { conversationId: v.conversationId, messageId: v.messageId, text };
+  if (v.pasted !== undefined && typeof v.pasted !== "boolean") return null;
+  if (v.pastedLength !== undefined && typeof v.pastedLength !== "number") return null;
+  const pasted = v.pasted === true;
+  const rawPasted = typeof v.pastedLength === "number" ? v.pastedLength : 0;
+  // Research signal only: capped to the text length, 0 when nothing was pasted.
+  const pastedLength = pasted
+    ? Math.min(
+        messageLength(text),
+        Math.max(0, Math.floor(Number.isFinite(rawPasted) ? rawPasted : 0)),
+      )
+    : 0;
+  return { projectId: v.projectId, messageId: v.messageId, text, pasted, pastedLength };
 }
 
 /** Bearer token from an Authorization header value, or null. */

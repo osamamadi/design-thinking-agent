@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseStageActionBody } from "./body";
 import { requestStageAction, type FetchLike } from "./request";
 
-const body = { conversationId: "c1", action: "confirm" } as const;
+const body = { projectId: "p1", action: "confirm" } as const;
 const token = async () => "tok";
 const respond =
   (status: number, data: unknown): FetchLike =>
@@ -11,19 +11,19 @@ const respond =
 
 describe("parseStageActionBody", () => {
   it("accepts the three actions and rejects anything else", () => {
-    expect(parseStageActionBody({ conversationId: "c1", action: "confirm" })).toEqual(body);
-    expect(parseStageActionBody({ conversationId: "c1", action: "dismiss", x: 1 })).toEqual({
-      conversationId: "c1",
+    expect(parseStageActionBody({ projectId: "p1", action: "confirm" })).toEqual(body);
+    expect(parseStageActionBody({ projectId: "p1", action: "dismiss", x: 1 })).toEqual({
+      projectId: "p1",
       action: "dismiss",
     });
-    expect(parseStageActionBody({ conversationId: "c1", action: "back", to: "define" })).toEqual({
-      conversationId: "c1",
+    expect(parseStageActionBody({ projectId: "p1", action: "back", to: "define" })).toEqual({
+      projectId: "p1",
       action: "back",
       to: "define",
     });
-    expect(parseStageActionBody({ conversationId: "c1", action: "back", to: "mars" })).toBeNull();
-    expect(parseStageActionBody({ conversationId: "c1", action: "jump" })).toBeNull();
-    expect(parseStageActionBody({ conversationId: "../x", action: "confirm" })).toBeNull();
+    expect(parseStageActionBody({ projectId: "p1", action: "back", to: "mars" })).toBeNull();
+    expect(parseStageActionBody({ projectId: "p1", action: "jump" })).toBeNull();
+    expect(parseStageActionBody({ projectId: "../x", action: "confirm" })).toBeNull();
     expect(parseStageActionBody(null)).toBeNull();
   });
 });

@@ -1,16 +1,26 @@
-// Phase 1 Firestore layout (temporary; Phase 2 moves to teams/projects). Only change it here.
+// Firestore layout (Phase 3, docs/phase-3-contract.md). The single source of document paths:
+// only change it here. The old `users/{uid}/conversations/**` tree is no longer read
+// (scripts/delete-old-conversations.mjs removes it).
 
-export interface ConversationRef {
-  uid: string;
-  conversationId: string;
+export interface ProjectRef {
+  projectId: string;
 }
 
 export const paths = {
   users: () => "users",
   user: (uid: string) => `users/${uid}`,
-  conversations: (uid: string) => `users/${uid}/conversations`,
-  conversation: ({ uid, conversationId }: ConversationRef) =>
-    `users/${uid}/conversations/${conversationId}`,
-  messages: (ref: ConversationRef) => `${paths.conversation(ref)}/messages`,
-  message: (ref: ConversationRef, messageId: string) => `${paths.messages(ref)}/${messageId}`,
+  workshops: () => "workshops",
+  workshop: (workshopId: string) => `workshops/${workshopId}`,
+  /** `{ workshopId }`: uniqueness + lookup of join codes (server only). */
+  joinCode: (code: string) => `joinCodes/${code}`,
+  teams: () => "teams",
+  team: (teamId: string) => `teams/${teamId}`,
+  /** `{ teamId }`: uniqueness + lookup of team codes (server only). */
+  teamCode: (code: string) => `teamCodes/${code}`,
+  projects: () => "projects",
+  project: ({ projectId }: ProjectRef) => `projects/${projectId}`,
+  messages: (ref: ProjectRef) => `${paths.project(ref)}/messages`,
+  message: (ref: ProjectRef, messageId: string) => `${paths.messages(ref)}/${messageId}`,
+  events: (ref: ProjectRef) => `${paths.project(ref)}/events`,
+  event: (ref: ProjectRef, eventId: string) => `${paths.events(ref)}/${eventId}`,
 };

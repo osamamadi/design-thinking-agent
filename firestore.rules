@@ -1,12 +1,26 @@
 rules_version = '2';
 
-// Firestore security rules (Phase 1). Conversations, messages, stats and badges are written by the
-// server (Admin SDK bypasses rules). The client may only read its own tree, create its own user
-// doc in its initial shape (see newUserDoc in src/lib/data/users.ts) and set onboardingCompleted.
+// Firestore security rules (Phase 3: workshops, teams, projects; docs/phase-3-contract.md).
+// Every write except two goes through the server (Admin SDK, bypasses these rules): workshops,
+// join/team codes, teams, projects, messages, events, roles, consent, the active workshop, stats
+// and badges. The browser may only:
+//   - read its own user doc, create it in its initial shape (newUserDoc in src/lib/data/users.ts)
+//     and set onboardingCompleted;
+//   - read the team docs it is a member of, and that team's project, messages and events.
+// Admin and staff do NOT read through these rules: the admin page uses role-checked server routes.
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
     function isOwner(uid) {
-      return request.auth != null && request.auth.uid == uid;
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isProjectMember(projectId) {
+      return signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/projects/$(projectId)).data.memberIds;
     }
 
     function isValidNewUser() {
@@ -21,6 +35,8 @@ service cloud.firestore {
         && d.badges == {};
     }
 
+    // role, researchConsent and activeWorkshop are server-only: the create keys above do not
+    // include them and an update may change onboardingCompleted only.
     match /users/{uid} {
       allow read: if isOwner(uid);
       allow create: if isOwner(uid) && isValidNewUser();
@@ -28,15 +44,37 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['onboardingCompleted'])
         && request.resource.data.onboardingCompleted is bool;
       allow delete: if false;
+    }
 
-      match /conversations/{conversationId} {
-        allow read: if isOwner(uid);
+    match /workshops/{workshopId} {
+      allow read, write: if false;
+    }
+
+    match /joinCodes/{code} {
+      allow read, write: if false;
+    }
+
+    match /teamCodes/{code} {
+      allow read, write: if false;
+    }
+
+    match /teams/{teamId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+      allow write: if false;
+    }
+
+    match /projects/{projectId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+      allow write: if false;
+
+      match /messages/{messageId} {
+        allow read: if isProjectMember(projectId);
         allow write: if false;
+      }
 
-        match /messages/{messageId} {
-          allow read: if isOwner(uid);
-          allow write: if false;
-        }
+      match /events/{eventId} {
+        allow read: if isProjectMember(projectId);
+        allow write: if false;
       }
     }
   }
