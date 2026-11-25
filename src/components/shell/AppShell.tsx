@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { he } from "@/i18n/he";
-import type { Project, LoadStatus, UserProfile } from "@/lib/types";
+import type { UserProfile } from "@/lib/types";
 import { transition } from "@/components/motion";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Drawer } from "./Drawer";
@@ -11,10 +11,10 @@ import { ShellContext } from "./ShellContext";
 import { Sidebar } from "./Sidebar";
 
 export interface AppShellProps {
+  /** null until the route gate opens (the sidebar shows skeletons). */
   user: UserProfile | null;
-  conversations: Project[];
-  conversationsStatus: LoadStatus;
-  activeId?: string | null;
+  /** Current path, for the active navigation item. */
+  pathname: string;
   onSignOut: () => void;
   children: React.ReactNode;
 }
@@ -25,14 +25,7 @@ const COLLAPSE_KEY = "dta.sidebar.collapsed";
  * Sidebar on the inline start (right in RTL). Desktop (lg+): persistent, collapsible to an icon rail.
  * Below lg: a modal drawer opened from the TopBar menu button.
  */
-export function AppShell({
-  user,
-  conversations,
-  conversationsStatus,
-  activeId,
-  onSignOut,
-  children,
-}: AppShellProps) {
+export function AppShell({ user, pathname, onSignOut, children }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -57,7 +50,7 @@ export function AppShell({
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const openMenu = useCallback(() => setDrawerOpen(true), []);
 
-  const shared = { user, conversations, conversationsStatus, activeId, onSignOut };
+  const shared = { user, pathname, onSignOut };
   return (
     <ShellContext.Provider value={{ openMenu }}>
       <a

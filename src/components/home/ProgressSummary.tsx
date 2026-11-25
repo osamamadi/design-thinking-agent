@@ -1,5 +1,5 @@
 import { he } from "@/i18n/he";
-import { BADGE_IDS, type Project, type LoadStatus, type UserProfile } from "@/lib/types";
+import { BADGE_IDS, type LoadStatus, type Project, type UserProfile } from "@/lib/types";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { BadgeGrid } from "@/components/gamification/BadgeGrid";
@@ -7,18 +7,18 @@ import { ProgressRing } from "@/components/gamification/ProgressRing";
 
 export interface ProgressSummaryProps {
   user: UserProfile | null;
-  conversations: Project[];
+  /** The team's project (its xp drives the ring); null while loading or without a team. */
+  project: Project | null;
   status: LoadStatus;
   onRetry?: () => void;
 }
 
 /**
- * Overall ring (average conversation XP, placeholder until Phase 2 scores reflection quality)
- * next to the badges. Copy makes clear that points come from reasoning, not message count.
+ * The team project's ring (project XP) next to the student's own badges. Copy makes clear that
+ * points come from reasoning, not message count.
  */
-export function ProgressSummary({ user, conversations, status, onRetry }: ProgressSummaryProps) {
-  const totalXp = conversations.reduce((s, c) => s + c.xp, 0);
-  const overall = conversations.length ? totalXp / conversations.length : 0;
+export function ProgressSummary({ user, project, status, onRetry }: ProgressSummaryProps) {
+  const totalXp = project?.xp ?? 0;
   const badges = user?.badges ?? {};
   const unlocked = BADGE_IDS.filter((b) => badges[b]).length;
 
@@ -42,7 +42,7 @@ export function ProgressSummary({ user, conversations, status, onRetry }: Progre
             <ProgressRing
               size="lg"
               loading={status === "loading"}
-              value={overall}
+              value={totalXp}
               label={he.gamification.overallProgress}
               center={
                 <span className="flex flex-col items-center">
@@ -52,23 +52,11 @@ export function ProgressSummary({ user, conversations, status, onRetry }: Progre
               }
             />
             {status === "loading" ? (
-              <div className="flex flex-col gap-2" aria-hidden>
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-4 w-20" />
-              </div>
+              <Skeleton className="h-4 w-24" />
             ) : (
-              <dl className="flex flex-col gap-2 text-sm">
-                <div>
-                  <dt className="sr-only">{he.shell.conversations}</dt>
-                  <dd className="font-medium text-ink">
-                    {he.home.conversationsCount(conversations.length)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="sr-only">{he.gamification.badgesTitle}</dt>
-                  <dd className="text-muted">{he.home.badgesCount(unlocked, BADGE_IDS.length)}</dd>
-                </div>
-              </dl>
+              <p className="text-sm text-muted">
+                {he.home.badgesCount(unlocked, BADGE_IDS.length)}
+              </p>
             )}
           </div>
           <div className="md:border-s md:border-line md:ps-10">

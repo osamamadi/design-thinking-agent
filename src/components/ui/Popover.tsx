@@ -27,6 +27,10 @@ export interface PopoverProps {
    * (use on narrow bars so the panel never runs past the screen edge).
    */
   anchor?: "trigger" | "container";
+  /** Open below (default) or above the trigger (e.g. at the bottom of the sidebar). */
+  side?: "bottom" | "top";
+  /** Extra classes for the wrapper (e.g. min-w-0 so a long trigger can truncate). */
+  rootClassName?: string;
   /** Default padding; turn off when the content lays out its own edges. */
   padded?: boolean;
   className?: string;
@@ -47,6 +51,8 @@ export function Popover({
   labelledBy,
   align = "start",
   anchor = "trigger",
+  side = "bottom",
+  rootClassName,
   padded = true,
   className,
   children,
@@ -83,7 +89,10 @@ export function Popover({
   }, [open]);
 
   return (
-    <span ref={root} className={cx("inline-flex", anchor === "trigger" && "relative")}>
+    <span
+      ref={root}
+      className={cx("inline-flex", anchor === "trigger" && "relative", rootClassName)}
+    >
       {trigger({
         ref: button,
         "aria-expanded": open,
@@ -100,11 +109,12 @@ export function Popover({
             aria-label={labelledBy ? undefined : label}
             aria-labelledby={labelledBy}
             tabIndex={-1}
-            initial={{ opacity: 0, y: -6 }}
+            initial={{ opacity: 0, y: side === "top" ? 6 : -6 }}
             animate={{ opacity: 1, y: 0, transition: transition.fast }}
-            exit={{ opacity: 0, y: -4, transition: { duration: 0.1 } }}
+            exit={{ opacity: 0, y: side === "top" ? 4 : -4, transition: { duration: 0.1 } }}
             className={cx(
-              "absolute top-full z-40 mt-1.5 rounded-md border border-line bg-surface text-start shadow-3",
+              side === "top" ? "bottom-full mb-1.5" : "top-full mt-1.5",
+              "absolute z-40 rounded-md border border-line bg-surface text-start shadow-3",
               anchor === "trigger" ? "w-[min(20rem,calc(100vw-2rem))]" : "w-[min(20rem,100%)]",
               "focus-visible:outline-none",
               padded && "p-3",

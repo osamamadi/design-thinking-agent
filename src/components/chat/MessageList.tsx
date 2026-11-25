@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDown } from "lucide-react";
 import { he } from "@/i18n/he";
-import type { ChatErrorCode, ChatMessage } from "@/lib/types";
+import type { ChatErrorCode, ChatMessage, TeamMember } from "@/lib/types";
 import { fade } from "@/components/motion";
 import { cx } from "@/components/ui/cx";
 import { ErrorRetry } from "./ErrorRetry";
@@ -19,7 +19,14 @@ export interface MessageListProps {
   onRetry: () => void;
   /** Shown when there are no messages. */
   empty?: React.ReactNode;
+  /** The signed-in student; local (not yet saved) messages have no author and count as theirs. */
+  myUid?: string | null;
+  /** Team members, for author avatars. */
+  members?: TeamMember[];
 }
+
+/** Codes where retrying the same message cannot help: no retry button. */
+const NO_RETRY = new Set<ChatErrorCode>(["daily_limit", "forbidden", "not_found"]);
 
 const PIN_THRESHOLD = 96; // px from the bottom that still counts as "following"
 
@@ -27,7 +34,16 @@ const PIN_THRESHOLD = 96; // px from the bottom that still counts as "following"
  * Follows new content only while the reader is at the bottom. Once they scroll up,
  * it stays put and offers a "jump to latest" button instead of yanking them down.
  */
-export function MessageList({ messages, waiting, error, onRetry, empty }: MessageListProps) {
+export function MessageList({
+  messages,
+  waiting,
+  error,
+  onRetry,
+  empty,
+  myUid = null,
+  members = [],
+}: MessageListProps) {
+  const photos = useMemo(() => new Map(members.map((m) => [m.uid, m])), [members]);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const lastTop = useRef(0);
@@ -98,17 +114,33 @@ export function MessageList({ messages, waiting, error, onRetry, empty }: Messag
             empty
           ) : (
             <ol aria-label={he.chat.messagesLabel} className="flex flex-col gap-6">
-              {messages.map((m) => (
-                <MessageBubble
-                  key={m.id}
-                  message={m}
-                  footer={
-                    m.id === failedId && error ? (
-                      <ErrorRetry code={error} onRetry={onRetry} />
-                    ) : undefined
-                  }
-                />
-              ))}
+              {messages.map((m, i) => {
+                const author = m.authorUid ?? myUid;
+                const prev = messages[i - 1];
+                const prevAuthor = prev?.role === "student" ? (prev.authorUid ?? myUid) : undefined;
+                const member = author ? photos.get(author) : undefined;
+                return (
+                  <MessageBubble
+                    key={m.id}
+                    message={m}
+                    mine={m.role === "student" && author === myUid}
+                    authorName={m.authorName ?? member?.name}
+                    authorPhoto={member?.photoURL ?? null}
+                    authorSeed={author ?? undefined}
+                    showAuthor={
+                      m.role !== "student" || prev?.role !== "student" || prevAuthor !== author
+                    }
+                    footer={
+                      m.id === failedId && error ? (
+                        <ErrorRetry
+                          code={error}
+                          onRetry={NO_RETRY.has(error) ? undefined : onRetry}
+                        />
+                      ) : undefined
+                    }
+                  />
+                );
+              })}
               {waiting && (
                 <li>
                   <TypingIndicator />

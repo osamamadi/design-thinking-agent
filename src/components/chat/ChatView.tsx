@@ -3,69 +3,52 @@
 import Link from "next/link";
 import { MessageCircleQuestion } from "lucide-react";
 import { he } from "@/i18n/he";
-import type { Project, UseChatResult, UseStageActionsResult } from "@/lib/types";
+import type { Project, Team, UseChatResult, UseStageActionsResult } from "@/lib/types";
 import { buttonClasses } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
-import { TopBar } from "@/components/shell/TopBar";
 import { BadgeUnlock } from "@/components/gamification/BadgeUnlock";
-import { ProgressRing } from "@/components/gamification/ProgressRing";
-import { StageJourneyBar } from "@/components/gamification/StageJourneyBar";
-import { stageTone } from "@/components/gamification/stages";
+import { firstName } from "@/components/team/MemberStack";
+import { ChatHeader } from "./ChatHeader";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
-import { StageStrip } from "./StageStrip";
 import { StageTransitionCard } from "./StageTransitionCard";
 
 export interface ChatViewProps {
   chat: UseChatResult;
-  conversation: Project | null;
-  /** True for /chat/[id] when the conversation is missing after loading. */
+  project: Project | null;
+  team: Team | null;
+  /** The signed-in student (own messages vs teammates'). */
+  myUid: string | null;
+  /** Team or project still loading (header skeletons). */
+  headerLoading?: boolean;
+  /** The project is missing or unreadable after loading. */
   notFound?: boolean;
   onReload?: () => void;
   /** Stage requests (/api/stage). Without them the back control and transition card are hidden. */
   stageActions?: UseStageActionsResult;
 }
 
-/** Composition of the chat screen. All data comes in through props (from the hooks). */
-export function ChatView({ chat, conversation, notFound, onReload, stageActions }: ChatViewProps) {
-  const waiting = chat.isStreaming && !chat.messages.some((m) => m.status === "streaming");
-  const stage = conversation?.stage ?? "empathy";
+/** Composition of the team's project chat. All data comes in through props (from the hooks). */
+export function ChatView(props: ChatViewProps) {
+  const { chat, project, team, myUid, headerLoading, notFound, onReload, stageActions } = props;
+  const ownWaiting = chat.isStreaming && !chat.messages.some((m) => m.status === "streaming");
   const loading = chat.status === "loading";
-  // Stage controls need a saved conversation (the server owns every stage field).
-  const actions = conversation && !notFound ? stageActions : undefined;
+  // Stage controls need a saved project (the server owns every stage field). Any member may use them.
+  const actions = project && !notFound ? stageActions : undefined;
 
   return (
     <section aria-label={he.chat.regionLabel} className="flex h-full min-h-0 flex-col">
-      <TopBar
-        actions={
-          <ProgressRing
-            size="sm"
-            value={conversation?.xp ?? 0}
-            label={he.gamification.conversationProgress}
-            color={stageTone[stage].cssFill}
-          />
-        }
-        bottom={
-          <StageStrip
-            stage={stage}
-            loading={loading}
-            actions={actions}
-            persona={conversation?.artifacts.persona}
-          />
-        }
-      >
-        <div className="mx-auto w-full max-w-md px-1 sm:px-3">
-          <StageJourneyBar
-            stage={stage}
-            completed={conversation?.completedStages ?? []}
-            loading={loading}
-          />
-        </div>
-      </TopBar>
+      <ChatHeader
+        team={team}
+        project={project}
+        myUid={myUid}
+        loading={loading || !!headerLoading}
+        actions={actions}
+      />
 
-      {chat.status === "loading" ? (
+      {loading ? (
         <ChatSkeleton />
       ) : chat.status === "error" ? (
         <div className="flex-1 px-4">
@@ -86,29 +69,36 @@ export function ChatView({ chat, conversation, notFound, onReload, stageActions 
       ) : (
         <MessageList
           messages={chat.messages}
-          waiting={waiting}
+          waiting={ownWaiting || chat.answeringForOther}
           error={chat.error}
           onRetry={() => void chat.retry()}
           empty={<ChatEmpty />}
+          myUid={myUid}
+          members={team?.members}
         />
       )}
 
       {actions && (
-        <StageTransitionCard
-          transition={conversation?.pendingTransition ?? null}
-          actions={actions}
-        />
+        <StageTransitionCard transition={project?.pendingTransition ?? null} actions={actions} />
       )}
       <Composer
-        onSend={(t) => void chat.send(t)}
+        onSend={(t, meta) => void chat.send(t, meta)}
         onStop={chat.stop}
         isStreaming={chat.isStreaming}
-        disabled={chat.status !== "ready" || notFound}
+        disabled={chat.status !== "ready" || notFound || chat.busy}
+        note={chat.answeringForOther ? answeringNote(project, team) : null}
         autoFocus
       />
       <BadgeUnlock badges={chat.newBadges} onDismiss={chat.dismissNewBadges} />
     </section>
   );
+}
+
+/** "The companion is answering Dana's message" when the lock names a known member. */
+function answeringNote(project: Project | null, team: Team | null): string {
+  const uid = project?.replyInProgress?.authorUid;
+  const member = uid ? team?.members.find((m) => m.uid === uid) : undefined;
+  return member ? he.chat.answeringFor(firstName(member.name)) : he.chat.answeringOther;
 }
 
 function ChatEmpty() {

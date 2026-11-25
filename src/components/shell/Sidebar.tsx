@@ -1,22 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { PanelLeftClose, PanelLeftOpen, Plus, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { he } from "@/i18n/he";
-import type { Project, LoadStatus, UserProfile } from "@/lib/types";
-import { buttonClasses } from "@/components/ui/Button";
+import type { UserProfile } from "@/lib/types";
 import { IconButton } from "@/components/ui/IconButton";
 import { Logo } from "@/components/ui/Logo";
 import { cx } from "@/components/ui/cx";
-import { ConversationList } from "./ConversationList";
+import { NavLinks } from "./NavLinks";
 import { ThemeToggle } from "./ThemeToggle";
 import { UserCard } from "./UserCard";
 
 export interface SidebarProps {
   user: UserProfile | null;
-  conversations: Project[];
-  conversationsStatus: LoadStatus;
-  activeId?: string | null;
+  pathname: string;
   collapsed?: boolean;
   /** Desktop: collapse/expand. Drawer: close. */
   onToggle: () => void;
@@ -26,17 +23,7 @@ export interface SidebarProps {
 }
 
 export function Sidebar(props: SidebarProps) {
-  const {
-    user,
-    conversations,
-    conversationsStatus,
-    activeId,
-    collapsed,
-    onToggle,
-    mode,
-    onNavigate,
-    onSignOut,
-  } = props;
+  const { user, pathname, collapsed, onToggle, mode, onNavigate, onSignOut } = props;
   const slim = mode === "desktop" && collapsed;
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -77,53 +64,23 @@ export function Sidebar(props: SidebarProps) {
         )}
       </div>
 
-      <div className={cx("px-3 pb-3 pt-1", slim && "px-0 flex justify-center")}>
-        {slim ? (
-          <Link
-            href="/chat"
-            aria-label={he.shell.newChat}
-            title={he.shell.newChat}
-            className={buttonClasses("primary", "md", "size-11 px-0")}
-          >
-            <Plus aria-hidden className="size-5" />
-          </Link>
-        ) : (
-          <Link
-            href="/chat"
-            onClick={onNavigate}
-            className={buttonClasses("primary", "md", "w-full justify-start")}
-          >
-            <Plus aria-hidden className="size-5" />
-            {he.shell.newChat}
-          </Link>
-        )}
-      </div>
-
       <nav
-        aria-label={he.shell.conversations}
-        className="scrollbar-thin min-h-0 flex-1 overflow-y-auto pb-3"
+        aria-label={he.shell.pagesLabel}
+        className="scrollbar-thin min-h-0 flex-1 overflow-y-auto pb-3 pt-2"
       >
-        {!slim && (
-          <>
-            <h2 className="px-5 pb-2 pt-3 text-xs font-medium text-faint">
-              {he.shell.conversations}
-            </h2>
-            <ConversationList
-              conversations={conversations}
-              status={conversationsStatus}
-              activeId={activeId}
-              onNavigate={onNavigate}
-              onRetry={() => window.location.reload()}
-            />
-          </>
-        )}
+        <NavLinks
+          role={user?.role ?? null}
+          pathname={pathname}
+          slim={!!slim}
+          onNavigate={onNavigate}
+        />
       </nav>
 
       <div className="shrink-0 border-t border-line">
         <div className={cx("flex px-3 pt-2", slim ? "justify-center px-0" : "justify-end")}>
           <ThemeToggle />
         </div>
-        <UserCard user={user} onSignOut={onSignOut} collapsed={slim} />
+        <UserCard user={user} onSignOut={onSignOut} collapsed={slim} onNavigate={onNavigate} />
       </div>
     </div>
   );

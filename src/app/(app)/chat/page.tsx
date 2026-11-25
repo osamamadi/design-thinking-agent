@@ -1,5 +1,5 @@
-import { NewChatScreen } from "./NewChatScreen";
+import { ChatScreen } from "./ChatScreen";
 
-export default function NewChatPage() {
-  return <NewChatScreen />;
+export default function ChatPage() {
+  return <ChatScreen />;
 }

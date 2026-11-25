@@ -17,3 +17,11 @@ export function relativeDay(ms: number, now = Date.now()): string {
 }
 
 export const clock = (ms: number) => time.format(ms);
+
+const dateOnly = new Intl.DateTimeFormat("he-IL", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+/** "25 בנובמבר 2026". */
+export const longDate = (ms: number) => dateOnly.format(ms);

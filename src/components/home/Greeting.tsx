@@ -14,7 +14,15 @@ function partOfDay(hour: number): string {
 const noop = () => () => {};
 
 /** Time-of-day greeting with the first name. The hour is read on the client only. */
-export function Greeting({ name, loading }: { name: string | null; loading?: boolean }) {
+export function Greeting({
+  name,
+  loading,
+  sub = he.home.sub,
+}: {
+  name: string | null;
+  loading?: boolean;
+  sub?: string;
+}) {
   const hour = useSyncExternalStore(
     noop,
     () => new Date().getHours(),
@@ -35,7 +43,7 @@ export function Greeting({ name, loading }: { name: string | null; loading?: boo
         {he.home.greeting(partOfDay(hour), "")}
         <bdi dir="auto">{first}</bdi>
       </h1>
-      <p className="text-lg text-muted">{he.home.sub}</p>
+      <p className="text-lg text-muted">{sub}</p>
     </div>
   );
 }

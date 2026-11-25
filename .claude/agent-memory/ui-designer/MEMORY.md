@@ -1,2 +1,2 @@
-- [Workshop-wall design tokens](design_tokens_workshop_wall.md) — palette, stage colours, Rubik font, radii, bubble/bidi + Phase 2 stage strip/transition card patterns
+- [Workshop-wall design tokens](design_tokens_workshop_wall.md) — palette, stage colours, Rubik, radii, bubbles + Phase 2 stage strip + Phase 3 flow/team/chat-author patterns
 - [Next 16 + QA gotchas](next16_app_gotchas.md) — dropped-segment error, Suspense for pathname, stale HMR, playwright-core via global n8n, Date.now in render, prettier CRLF
