@@ -5,6 +5,25 @@ import { AnimatePresence, motion } from "framer-motion";
 import { transition } from "@/components/motion";
 import { cx } from "./cx";
 
+const VIEWPORT_MARGIN = 8;
+
+/**
+ * Nudges the tooltip sideways when its centred position would leave the screen (375px phones,
+ * triggers near an edge). The shift is a measured pixel offset applied as an inline margin.
+ */
+function keepInViewport(node: HTMLElement | null) {
+  if (!node) return;
+  node.style.marginInlineStart = "0px";
+  const rect = node.getBoundingClientRect();
+  const width = document.documentElement.clientWidth;
+  let shift = 0; // positive = move right on screen
+  if (rect.left < VIEWPORT_MARGIN) shift = VIEWPORT_MARGIN - rect.left;
+  else if (rect.right > width - VIEWPORT_MARGIN) shift = width - VIEWPORT_MARGIN - rect.right;
+  // The box is anchored at its inline start, so a positive margin moves it toward inline end.
+  const rtl = getComputedStyle(node).direction === "rtl";
+  node.style.marginInlineStart = `${rtl ? -shift : shift}px`;
+}
+
 export interface TooltipProps {
   content: React.ReactNode;
   /** Render the trigger; spread the props onto the focusable element. */
@@ -34,6 +53,7 @@ export function Tooltip({ content, children, side = "bottom", className }: Toolt
         {open && (
           <motion.span
             id={id}
+            ref={keepInViewport}
             role="tooltip"
             initial={{ opacity: 0, y: side === "top" ? 4 : -4 }}
             animate={{ opacity: 1, y: 0, transition: transition.fast }}
