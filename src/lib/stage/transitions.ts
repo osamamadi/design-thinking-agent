@@ -21,6 +21,12 @@ export const REQUIRED_ARTIFACT: Partial<Record<StageId, keyof Artifacts>> = {
   empathy: "persona",
 };
 
+/**
+ * Stages the team cannot leave until it said where its information comes from (interviews,
+ * observations or data). Recorded by the server through the `record_evidence` tool.
+ */
+export const STAGES_REQUIRING_EVIDENCE: readonly StageId[] = ["empathy"];
+
 export type TransitionCheck = { ok: true } | { ok: false; reason: string };
 
 /** The parts of a conversation the transition rules look at. */
@@ -32,6 +38,7 @@ export type StageState = Pick<
   | "questionsAnsweredInStage"
   | "messagesInStage"
   | "artifacts"
+  | "evidence"
 >;
 
 /** Forward move only: exactly the next stage, enough answered questions, the required artifact. */
@@ -44,6 +51,9 @@ export function validateTransition(state: StageState, to: StageId): TransitionCh
   const required = REQUIRED_ARTIFACT[state.stage];
   if (required && !state.artifacts[required]?.content.trim()) {
     return { ok: false, reason: `missing artifact: ${required}` };
+  }
+  if (STAGES_REQUIRING_EVIDENCE.includes(state.stage) && !state.evidence) {
+    return { ok: false, reason: "no source of information recorded" };
   }
   return { ok: true };
 }

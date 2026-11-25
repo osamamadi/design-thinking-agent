@@ -26,6 +26,7 @@ describe("toConversation", () => {
       questionsAnsweredInStage: 0,
       messagesInStage: 0,
       artifacts: {},
+      evidence: null,
       pendingTransition: null,
       shortcutRequests: 0,
       xp: 6,

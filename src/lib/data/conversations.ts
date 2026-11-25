@@ -29,6 +29,7 @@ export function newConversationDoc(firstMessageText: string, now: number) {
     messagesInStage: 0,
     // Safe here: this doc is only written with create() or as the base of a missing doc.
     artifacts: {},
+    evidence: null,
     pendingTransition: null,
     shortcutRequests: 0,
     xp: 0,

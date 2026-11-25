@@ -6,6 +6,8 @@ import { paths } from "@/lib/data/paths";
 import { call, collect, deltaText, ref, scriptedProvider, setup, text } from "./turn-test-utils";
 
 const PERSONA = "נועה, סטודנטית שעובדת בערב";
+const OWN_TEXT =
+  "נועה היא סטודנטית שעובדת בערב בחנות ומגיעה לספרייה רק אחרי העבודה, כי בבית אין לה שקט ללמוד. מהראיונות שערכנו שמענו שהיא מתוסכלת מכך שחדרי הלימוד הקבוצתיים נסגרים מוקדם מדי ולכן היא לומדת הרבה בבית קפה";
 const conv = (store: ReturnType<typeof createMemoryStore>) =>
   toConversation("c1", store.dump()[paths.conversation(ref)]);
 
@@ -17,7 +19,7 @@ describe("chat turn with tools", () => {
       text("את הפרסונה. מה חסר?"),
     ]);
     const { store, run } = setup(provider);
-    const events = await collect(await run("m1", "הנה הפרסונה שלנו"));
+    const events = await collect(await run("m1", OWN_TEXT));
     expect(events.map((e) => e.type)).toEqual(["delta", "delta", "done"]);
     expect(deltaText(events)).toBe("שמרתי את הפרסונה. מה חסר?");
     expect(JSON.stringify(events)).not.toContain("update_artifact");
@@ -70,12 +72,14 @@ describe("chat turn with tools", () => {
     expect(logs.filter((l) => l.includes("ignored invalid tool call"))).toHaveLength(2);
   });
 
-  it("counts an answered question and suggests the transition in the same turn", async () => {
+  it("counts an answered question and suggests the transition once persona and source are saved", async () => {
     const store = createMemoryStore({
       [paths.conversation(ref)]: {
         ...newConversationDoc("hi", 1),
         questionsAnsweredInStage: 1,
         messagesInStage: 2,
+        artifacts: { persona: { content: PERSONA, updatedAt: 3 } },
+        evidence: { source: "interviews", recordedAt: 4 },
       },
       [paths.message(ref, "m0")]: { role: "student", text: "hi", createdAt: 5, status: "complete" },
       [paths.message(ref, "m0_r")]: {
@@ -86,7 +90,6 @@ describe("chat turn with tools", () => {
       },
     });
     const provider = scriptedProvider([
-      call("update_artifact", { type: "persona", content: PERSONA }),
       call("suggest_stage_transition", { to: "define", reason: "פרסונה מבוססת ראיונות" }),
       text("נשמע מוכנים. רוצים לעבור?"),
     ]);
@@ -96,9 +99,20 @@ describe("chat turn with tools", () => {
     expect(conv(store)).toMatchObject({
       questionsAnsweredInStage: 2,
       messagesInStage: 4,
-      artifacts: { persona: { content: PERSONA } },
       pendingTransition: { to: "define", reason: "פרסונה מבוססת ראיונות" },
     });
+  });
+
+  it("ignores a persona the students never wrote and a suggestion without a source", async () => {
+    const provider = scriptedProvider([
+      call("record_evidence", { source: "interviews" }),
+      call("update_artifact", { type: "persona", content: PERSONA }),
+      call("suggest_stage_transition", { to: "define", reason: "מוכנים" }),
+      text("מה עוד אתם יודעים עליהם?"),
+    ]);
+    const { store, run } = setup(provider);
+    await collect(await run("m1", "בהפסקות"));
+    expect(conv(store)).toMatchObject({ artifacts: {}, evidence: null, pendingTransition: null });
   });
 
   it("does not count a short reply or a reply to a statement", async () => {

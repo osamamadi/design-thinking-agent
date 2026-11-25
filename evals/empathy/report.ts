@@ -9,6 +9,8 @@ export function formatToolCall(call: ToolCallSummary): string {
   switch (call.name) {
     case "update_artifact":
       return `update_artifact(${String(a.type)})`;
+    case "record_evidence":
+      return `record_evidence(source=${String(a.source)})`;
     case "suggest_stage_transition":
       return `suggest_stage_transition(to=${String(a.to)})`;
     case "flag_shortcut_request":

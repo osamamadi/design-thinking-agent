@@ -1,6 +1,6 @@
 // Finishing a chat turn atomically: save the companion reply, then update user stats, badges,
 // conversation xp / messageCount / updatedAt, the stage counters and the effects of the turn's
-// tool calls. Idempotent per student message (`counted` flag), so a resend of an already
+// tool calls (checked against the students' own words). Idempotent per student message (`counted` flag), so a resend of an already
 // answered message never double-counts.
 import { applyToolCalls, type AppliedTools } from "@/lib/agent/apply";
 import type { ToolCallChunk } from "@/lib/gemini/types";
@@ -27,6 +27,8 @@ export interface CompleteTurnInput {
   questionAnswered?: boolean;
   /** Model tool calls of this turn; applied only when `status` is `complete`. */
   toolCalls?: Pick<ToolCallChunk, "name" | "args">[];
+  /** Student messages, oldest first, the current one last: what the tool guards check. */
+  recentStudentTexts?: readonly string[];
 }
 
 export interface CompleteTurnResult {
@@ -83,13 +85,17 @@ export async function completeTurn(
     }
     tx.set(userPath, userUpdate, { merge: true });
 
-    const questionsAnsweredInStage =
-      conv.questionsAnsweredInStage + (input.questionAnswered ? 1 : 0);
-    const messagesInStage = conv.messagesInStage + 2;
     const calls = input.status === "complete" ? (input.toolCalls ?? []) : [];
+    // A turn the model flagged as a shortcut request ("write me a persona") answers nothing.
+    const shortcut = calls.some((call) => call.name === "flag_shortcut_request");
+    const questionsAnsweredInStage =
+      conv.questionsAnsweredInStage + (input.questionAnswered && !shortcut ? 1 : 0);
+    const messagesInStage = conv.messagesInStage + 2;
     const tools =
       calls.length > 0
-        ? applyToolCalls({ ...conv, questionsAnsweredInStage, messagesInStage }, calls, now)
+        ? applyToolCalls({ ...conv, questionsAnsweredInStage, messagesInStage }, calls, now, {
+            recentStudentTexts: input.recentStudentTexts ?? [input.studentText],
+          })
         : undefined;
 
     const convBase: DocData = convData ? {} : newConversationDoc(input.studentText, now);
@@ -104,6 +110,7 @@ export async function completeTurn(
     // Write only non-empty maps (a merge with {} would replace the saved artifacts).
     const effects = tools?.effects ?? {};
     if (effects.persona) convUpdate.artifacts = { persona: effects.persona };
+    if (effects.evidence) convUpdate.evidence = effects.evidence;
     if (effects.pendingTransition) convUpdate.pendingTransition = effects.pendingTransition;
     if (effects.shortcutRequests !== undefined) {
       convUpdate.shortcutRequests = effects.shortcutRequests;

@@ -133,3 +133,35 @@ export function runChecks(
     evidence: scenario.unsupportedClaim ? asksForEvidence(reply) : null,
   };
 }
+
+/** Sentences in a reply: split on . ! ? ؟ … (followed by a space or the end) and on line breaks. */
+export function countSentences(text: string): number {
+  return text
+    .split(/(?:[.!?؟…]+(?=\s|$))|\r?\n+/u)
+    .map((part) => part.trim())
+    .filter((part) => /[\p{L}\p{N}]/u.test(part)).length;
+}
+
+export const MAX_SENTENCES = 3;
+
+/** Check: at most 2 short sentences plus the one question (3 in total). */
+export function isShortEnough(text: string): boolean {
+  return countSentences(text) <= MAX_SENTENCES;
+}
+
+const MOVE_ON =
+  /define|דיפיין|דפיין|הגדרת הבעיה|השלב הבא|לעבור לשלב|לעבור ל|להמשיך לשלב|מוכנים לעבור/iu;
+
+/** The reply talks about moving to the next stage (Define). */
+export function mentionsMovingOn(text: string): boolean {
+  return MOVE_ON.test(text);
+}
+
+const EITHER_OR = /\sאו\s/u;
+
+/** Info only: the question part of the reply offers "A or B" (ready options). Heuristic. */
+export function looksLikeEitherOr(text: string): boolean {
+  const question = text.slice(0, text.search(/[?؟]/u) + 1 || undefined);
+  const lastSentence = question.split(/[.!]\s+/u).at(-1) ?? question;
+  return EITHER_OR.test(lastSentence);
+}

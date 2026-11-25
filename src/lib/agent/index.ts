@@ -3,6 +3,7 @@ export {
   applyToolCalls,
   type AppliedTools,
   type IgnoredToolCall,
+  type ToolContext,
   type ToolEffects,
   type ToolState,
 } from "./apply";

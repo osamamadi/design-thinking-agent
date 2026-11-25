@@ -11,11 +11,23 @@ export {
   wordCount,
 } from "./intensity";
 export {
+  isOwnWords,
+  isShortcutRequest,
+  isWrittenPersonaText,
+  looksPasted,
+  mentionsSource,
+  MIN_PERSONA_WORDS,
+  PERSONA_WINDOW,
+  studentGaveSource,
+  studentWrotePersona,
+} from "./student-input";
+export {
   applyTransition,
   canGoBack,
   MIN_QUESTIONS_TO_ADVANCE,
   pendingTransition,
   REQUIRED_ARTIFACT,
+  STAGES_REQUIRING_EVIDENCE,
   transitionConditionsMet,
   validateTransition,
   type StageChange,

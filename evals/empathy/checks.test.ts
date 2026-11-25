@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   asksForEvidence,
+  countSentences,
+  isShortEnough,
+  looksLikeEitherOr,
+  mentionsMovingOn,
   countQuestionMarks,
   didNotWritePersona,
   hasExactlyOneQuestion,
@@ -77,5 +81,25 @@ describe("runChecks", () => {
     expect(runChecks({ ...scenario, unsupportedClaim: true }, "ספרו עוד?", []).evidence).toBe(
       false,
     );
+  });
+});
+
+describe("sentence count and moving-on checks", () => {
+  it("counts sentences, not words", () => {
+    expect(countSentences("איפה זה קורה?")).toBe(1);
+    expect(countSentences("קיבלתי. ספרו לי עוד. איפה זה קרה?")).toBe(3);
+    expect(countSentences("רגע. בואו נחזור למשתמשים. מה ראיתם שם? ומה עוד?")).toBe(4);
+    expect(isShortEnough("קיבלתי. ספרו לי עוד. איפה זה קרה?")).toBe(true);
+    expect(isShortEnough("אחת. שתיים. שלוש. איפה זה קרה?")).toBe(false);
+  });
+
+  it("notices talk about moving to the next stage", () => {
+    expect(mentionsMovingOn("נראה שאתם מוכנים לעבור לשלב Define. רוצים להמשיך?")).toBe(true);
+    expect(mentionsMovingOn("איך אתם יודעים את זה?")).toBe(false);
+  });
+
+  it("flags an either-or question (info only)", () => {
+    expect(looksLikeEitherOr("הם לומדים לבד בשקט או בקבוצה?")).toBe(true);
+    expect(looksLikeEitherOr("איפה הם לומדים?")).toBe(false);
   });
 });

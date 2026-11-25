@@ -22,6 +22,7 @@ const empathy = (over: Partial<StageState> = {}): StageState => ({
   questionsAnsweredInStage: 2,
   messagesInStage: 8,
   artifacts: { persona: { content: "Noa, 2nd year student", updatedAt: 1 } },
+  evidence: { source: "interviews", recordedAt: 1 },
   ...over,
 });
 

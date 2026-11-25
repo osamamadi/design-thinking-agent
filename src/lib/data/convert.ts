@@ -3,8 +3,11 @@
 import { isStageId } from "@/lib/stage/order";
 import {
   BADGE_IDS,
+  EVIDENCE_SOURCES,
   type Artifacts,
   type Conversation,
+  type EvidenceRecord,
+  type EvidenceSource,
   type Message,
   type PendingTransition,
   type StageHistoryEntry,
@@ -53,6 +56,13 @@ function toArtifacts(value: unknown): Artifacts {
   return artifacts;
 }
 
+function toEvidence(value: unknown): EvidenceRecord | null {
+  if (!isRecord(value) || !(EVIDENCE_SOURCES as readonly unknown[]).includes(value.source)) {
+    return null;
+  }
+  return { source: value.source as EvidenceSource, recordedAt: toMillis(value.recordedAt) };
+}
+
 function toPendingTransition(value: unknown): PendingTransition | null {
   if (!isRecord(value) || !isStage(value.to)) return null;
   return { to: value.to, reason: str(value.reason), suggestedAt: toMillis(value.suggestedAt) };
@@ -85,6 +95,7 @@ export function toConversation(id: string, data: DocData): Conversation {
     questionsAnsweredInStage: num(data.questionsAnsweredInStage),
     messagesInStage: num(data.messagesInStage),
     artifacts: toArtifacts(data.artifacts),
+    evidence: toEvidence(data.evidence),
     pendingTransition: toPendingTransition(data.pendingTransition),
     shortcutRequests: num(data.shortcutRequests),
     xp: num(data.xp),

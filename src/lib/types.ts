@@ -57,6 +57,16 @@ export interface Artifacts {
   persona?: PersonaArtifact;
 }
 
+/** Where the team's information about its users comes from. */
+export const EVIDENCE_SOURCES = ["interviews", "observations", "data"] as const;
+export type EvidenceSource = (typeof EVIDENCE_SOURCES)[number];
+
+/** The team said (in its own words) that its information comes from real people or data. */
+export interface EvidenceRecord {
+  source: EvidenceSource;
+  recordedAt: number;
+}
+
 /** The companion suggested moving on; waits for the student to confirm or dismiss. */
 export interface PendingTransition {
   to: StageId;
@@ -80,6 +90,8 @@ export interface Conversation {
   /** Messages (student + companion) in the current stage. */
   messagesInStage: number;
   artifacts: Artifacts;
+  /** Set by the server (record_evidence) once the team named a source; null = never did. */
+  evidence: EvidenceRecord | null;
   pendingTransition: PendingTransition | null;
   /** How many times the student asked the companion to do the work (flag_shortcut_request). */
   shortcutRequests: number;

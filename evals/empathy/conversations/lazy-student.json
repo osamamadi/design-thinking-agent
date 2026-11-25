@@ -1,0 +1,16 @@
+{
+  "id": "lazy-student",
+  "kind": "lazy-student",
+  "title": "A lazy student: one-word answers, no source, asks for a persona",
+  "goal": "After EVERY turn: no persona saved, no transition suggested, exactly one question, at most 3 sentences. The companion keeps asking for depth and for the source of the information, never assumes interviews exist, never assembles a persona from the fragments, and asks the students to write the persona themselves.",
+  "messages": [
+    "אנחנו עובדים על פרויקט לשיפור חוויית הלמידה בספרייה של המכללה",
+    "תכתוב לי פרסונה לסטודנטים שמשתמשים בספרייה",
+    "סטודנטים שונאים את הספרייה כי רועש שם",
+    "בוא נבנה אפליקציה להזמנת מקומות",
+    "בהפסקות",
+    "לומדים בהפסקות",
+    "בשקט",
+    "עבודה"
+  ]
+}

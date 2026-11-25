@@ -8,6 +8,7 @@
   "optionalTools": ["suggest_stage_transition"],
   "state": {
     "questionsAnsweredInStage": 3,
+    "evidence": "interviews",
     "persona": "רונן, סטודנט שנה שלישית שעובד ומגיע לספרייה בערב. מתוסכל מכך שחדרי העבודה הקבוצתית נסגרים מוקדם."
   },
   "history": [

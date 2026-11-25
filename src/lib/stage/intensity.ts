@@ -1,5 +1,8 @@
 // Intensity levels and the "question answered" rule (pure, docs/phase-2-contract.md).
 import type { Intensity, Message, StageId } from "@/lib/types";
+import { isShortcutRequest, looksPasted, MIN_ANSWER_WORDS, wordCount } from "./student-input";
+
+export { MIN_ANSWER_WORDS, wordCount };
 
 /** Stages where suggestions are allowed from the first student idea (explicit exception). */
 export const PERMISSIVE_STAGES: readonly StageId[] = ["ideate-divergent"];
@@ -20,28 +23,22 @@ export function intensityFor(
   return "HIGH";
 }
 
-/** A "meaningful" reply has more than 3 words. */
-export const MIN_ANSWER_WORDS = 4;
-
-export function wordCount(text: string): number {
-  const trimmed = text.trim();
-  return trimmed ? trimmed.split(/\s+/u).length : 0;
-}
-
 export function containsQuestion(text: string): boolean {
   return text.includes("?") || text.includes("؟");
 }
 
 /**
- * The student answered a question: their message has more than 3 words AND the last companion
- * message before it contains a question mark (`?` or `؟`).
+ * The student answered a question: their message has at least 4 words, is not a shortcut request
+ * ("write me a persona") and not a pasted text, AND the last companion message before it
+ * contains a question mark (`?` or `؟`).
  */
 export function isQuestionAnswered(
   studentText: string,
   previousCompanionText: string | null | undefined,
 ): boolean {
   if (!previousCompanionText || !containsQuestion(previousCompanionText)) return false;
-  return wordCount(studentText) >= MIN_ANSWER_WORDS;
+  if (wordCount(studentText) < MIN_ANSWER_WORDS) return false;
+  return !isShortcutRequest(studentText) && !looksPasted(studentText);
 }
 
 /** Text of the last companion message before `current` (messages oldest first), or null. */

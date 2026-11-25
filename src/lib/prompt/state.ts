@@ -1,4 +1,5 @@
 // The dynamic layers of the system prompt: artifacts block and state block (pure).
+import { studentWrotePersona } from "@/lib/stage/student-input";
 import { intensityFor } from "@/lib/stage/intensity";
 import { nextStage, stageIndex } from "@/lib/stage/order";
 import { transitionConditionsMet, type StageState } from "@/lib/stage/transitions";
@@ -13,13 +14,21 @@ export interface PromptState {
   nextStage: StageId | null;
   /** The saved persona text, if any. */
   persona: string | null;
+  /** The team named a source of information (interviews, observations, data); server-recorded. */
+  evidenceRecorded: boolean;
+  /** One of the students' last 3 messages is a persona they wrote themselves (30+ words). */
+  studentsWrotePersona: boolean;
 }
 
 /**
  * State for the turn being answered: the current student message is counted (it is persisted
  * with the reply in completeTurn).
  */
-export function promptStateFor(conversation: StageState, questionAnswered: boolean): PromptState {
+export function promptStateFor(
+  conversation: StageState,
+  questionAnswered: boolean,
+  recentStudentTexts: readonly string[] = [],
+): PromptState {
   const questionsAnswered = conversation.questionsAnsweredInStage + (questionAnswered ? 1 : 0);
   const studentMessagesInStage = Math.floor(conversation.messagesInStage / 2) + 1;
   const persona = conversation.artifacts.persona?.content.trim() || null;
@@ -33,6 +42,8 @@ export function promptStateFor(conversation: StageState, questionAnswered: boole
     }),
     nextStage: nextStage(conversation.stage),
     persona,
+    evidenceRecorded: conversation.evidence !== null,
+    studentsWrotePersona: studentWrotePersona(recentStudentTexts),
   };
 }
 
@@ -58,10 +69,18 @@ export function stateBlock(state: PromptState): string {
   const transition = state.nextStage
     ? `Transition conditions to ${state.nextStage} met: ${state.transitionReady ? "yes" : "no"}.`
     : "This is the last stage.";
+  const empathyFacts =
+    state.stage === "empathy"
+      ? [
+          `Source of the team's information (interviews, observations or data) recorded: ${state.evidenceRecorded ? "yes" : "no. The team has not said where its information comes from; never assume interviews exist."}`,
+          `The students wrote a persona themselves (own text, 30+ words, in their last 3 messages): ${state.studentsWrotePersona ? "yes" : "no. Do not save a persona and do not talk as if one exists."}`,
+        ]
+      : [];
   return [
     "# Current state",
     `Stage: ${state.stage} (${position}). Intensity: ${state.intensity}. Questions answered in this stage: ${state.questionsAnswered}.`,
     transition,
+    ...empathyFacts,
     `Intensity levels: ${INTENSITY_MEANING.HIGH} ${INTENSITY_MEANING.MEDIUM} ${INTENSITY_MEANING.LOW}`,
   ].join("\n");
 }

@@ -23,6 +23,7 @@ const ready = {
   questionsAnsweredInStage: 3,
   messagesInStage: 10,
   artifacts: { persona },
+  evidence: { source: "interviews", recordedAt: 4 },
   pendingTransition: { to: "define", reason: "grounded persona", suggestedAt: 50 },
 };
 

@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { applyToolCalls, type ToolState } from "./apply";
 import { MAX_ARTIFACT_CHARS, MAX_REASON_CHARS, TOOL_DECLARATIONS, validateToolCall } from "./tools";
 
+const OWN_PERSONA =
+  "מאיה היא סטודנטית שנה שנייה שעובדת בערבים בקפה ומגיעה לספרייה רק אחרי העבודה כדי ללמוד בשקט, כי בבית יש רעש של אחים קטנים והיא מתוסכלת מכך שחדרי הלימוד נסגרים מוקדם";
+
 const state = (over: Partial<ToolState> = {}): ToolState => ({
   stage: "empathy",
   stageHistory: [],
@@ -9,14 +12,16 @@ const state = (over: Partial<ToolState> = {}): ToolState => ({
   questionsAnsweredInStage: 3,
   messagesInStage: 6,
   artifacts: {},
+  evidence: { source: "interviews", recordedAt: 1 },
   shortcutRequests: 0,
   ...over,
 });
 
 describe("tool declarations", () => {
-  it("declares the three tools", () => {
+  it("declares the four tools", () => {
     expect(TOOL_DECLARATIONS.map((t) => t.name)).toEqual([
       "update_artifact",
+      "record_evidence",
       "suggest_stage_transition",
       "flag_shortcut_request",
     ]);
@@ -86,7 +91,7 @@ describe("validateToolCall", () => {
 });
 
 describe("applyToolCalls", () => {
-  it("saves the persona before validating a suggestion in the same turn", () => {
+  it("a persona saved for the first time never allows a suggestion in the same turn", () => {
     const result = applyToolCalls(
       state(),
       [
@@ -94,16 +99,74 @@ describe("applyToolCalls", () => {
         { name: "update_artifact", args: { type: "persona", content: "Noa, works nights" } },
       ],
       100,
+      { recentStudentTexts: [OWN_PERSONA] },
+    );
+    expect(result.effects).toEqual({ persona: { content: "Noa, works nights", updatedAt: 100 } });
+    expect(result.ignored.map((i) => i.name)).toEqual(["suggest_stage_transition"]);
+  });
+
+  it("suggests the transition in a later turn, once a persona and a source are saved", () => {
+    const withPersona = state({ artifacts: { persona: { content: "Noa", updatedAt: 1 } } });
+    const result = applyToolCalls(
+      withPersona,
+      [{ name: "suggest_stage_transition", args: { to: "define", reason: "ready" } }],
+      100,
     );
     expect(result.effects).toEqual({
-      persona: { content: "Noa, works nights", updatedAt: 100 },
-      pendingTransition: { to: "define", reason: "persona is grounded", suggestedAt: 100 },
+      pendingTransition: { to: "define", reason: "ready", suggestedAt: 100 },
     });
-    expect(result.ignored).toEqual([]);
-    expect(result.applied.map((c) => c.name)).toEqual([
-      "update_artifact",
-      "suggest_stage_transition",
-    ]);
+  });
+
+  it("ignores a suggestion while no source of information is recorded", () => {
+    const noSource = state({
+      evidence: null,
+      artifacts: { persona: { content: "Noa", updatedAt: 1 } },
+    });
+    const result = applyToolCalls(
+      noSource,
+      [{ name: "suggest_stage_transition", args: { to: "define", reason: "ready" } }],
+      100,
+    );
+    expect(result.effects).toEqual({});
+    expect(result.ignored[0].reason).toMatch(/source/);
+  });
+
+  it("update_artifact needs a persona the students wrote in one of their last 3 messages", () => {
+    const call = [{ name: "update_artifact", args: { type: "persona", content: "Noa" } }];
+    const short = ["בהפסקות", "לומדים בהפסקות", "בשקט", "עבודה"];
+    expect(applyToolCalls(state(), call, 1, { recentStudentTexts: short }).effects).toEqual({});
+    // a written persona that is older than the last 3 messages no longer counts
+    expect(
+      applyToolCalls(state(), call, 1, { recentStudentTexts: [OWN_PERSONA, ...short] }).effects,
+    ).toEqual({});
+    const recent = [OWN_PERSONA, "כן", "בשקט"];
+    expect(
+      applyToolCalls(state(), call, 1, { recentStudentTexts: recent }).effects.persona,
+    ).toEqual({ content: "Noa", updatedAt: 1 });
+    // a shortcut request or a pasted text is not a persona they wrote
+    const asked = `תכתוב לי ${OWN_PERSONA}`;
+    expect(applyToolCalls(state(), call, 1, { recentStudentTexts: [asked] }).effects).toEqual({});
+    const pasted = `שלב 1 – אמפתיה. מטרת השלב: ${OWN_PERSONA}`;
+    expect(applyToolCalls(state(), call, 1, { recentStudentTexts: [pasted] }).effects).toEqual({});
+  });
+
+  it("record_evidence needs a student message that names a source", () => {
+    const call = [{ name: "record_evidence", args: { source: "interviews" } }];
+    const none = state({ evidence: null });
+    expect(
+      applyToolCalls(none, call, 5, { recentStudentTexts: ["בהפסקות", "בשקט"] }).effects,
+    ).toEqual({});
+    const said = ["ערכנו חמישה ראיונות עם סטודנטים בספרייה"];
+    expect(applyToolCalls(none, call, 5, { recentStudentTexts: said }).effects).toEqual({
+      evidence: { source: "interviews", recordedAt: 5 },
+    });
+    // a pasted brief that mentions interviews is not the team's own source
+    const pasted = [
+      "שלב 1 – אמפתיה. על כל צוות לקיים שלושה ראיונות עומק עם משתמשים פוטנציאליים ולתעד שתי תצפיות בשטח לפני ההגשה.",
+    ];
+    expect(applyToolCalls(none, call, 5, { recentStudentTexts: pasted }).effects).toEqual({});
+    // already recorded: nothing changes
+    expect(applyToolCalls(state(), call, 5, { recentStudentTexts: said }).effects).toEqual({});
   });
 
   it("ignores a suggestion the stage rules reject (no persona / too few answers / skip)", () => {

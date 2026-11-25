@@ -23,6 +23,8 @@ const baseState: PromptState = {
   transitionReady: false,
   nextStage: "define",
   persona: null,
+  evidenceRecorded: false,
+  studentsWrotePersona: false,
 };
 
 describe("buildSystemPrompt", () => {
@@ -78,6 +80,7 @@ describe("promptStateFor", () => {
     questionsAnsweredInStage: 1,
     messagesInStage: 4,
     artifacts: { persona: { content: "Noa", updatedAt: 1 } },
+    evidence: { source: "interviews" as const, recordedAt: 1 },
   };
 
   it("counts the current answer and checks transition conditions with it", () => {
@@ -88,12 +91,25 @@ describe("promptStateFor", () => {
       transitionReady: true,
       nextStage: "define",
       persona: "Noa",
+      evidenceRecorded: true,
+      studentsWrotePersona: false,
     });
     expect(promptStateFor(conv, false)).toMatchObject({
       intensity: "HIGH",
       questionsAnswered: 1,
       transitionReady: false,
     });
+  });
+
+  it("transition is not ready without a recorded source of information", () => {
+    expect(promptStateFor({ ...conv, evidence: null }, true).transitionReady).toBe(false);
+  });
+
+  it("tells the model whether the students wrote a persona themselves", () => {
+    const own =
+      "מאיה היא סטודנטית שנה שנייה שעובדת בערבים בקפה ומגיעה לספרייה רק אחרי העבודה כדי ללמוד בשקט, כי בבית יש רעש של אחים קטנים והיא מתוסכלת מכך שחדרי הלימוד נסגרים מוקדם";
+    expect(promptStateFor(conv, true, [own]).studentsWrotePersona).toBe(true);
+    expect(promptStateFor(conv, true, ["בשקט"]).studentsWrotePersona).toBe(false);
   });
 
   it("ideate-divergent is LOW from the first student message", () => {

@@ -26,8 +26,8 @@ export default defineConfig(({ mode }) => {
       include: ["evals/**/*.eval.ts"],
       env,
       fileParallelism: false,
-      // 8 sequential model calls, each may wait for withRetry's backoff.
-      testTimeout: 10 * 60 * 1000,
+      // Sequential model calls, paced, each may wait for withRetry's backoff and re-sends.
+      testTimeout: 30 * 60 * 1000,
       disableConsoleIntercept: true,
     },
   };

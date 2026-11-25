@@ -16,7 +16,7 @@ import { companionMessageId } from "@/lib/ids";
 import { promptStateFor, type PromptState } from "@/lib/prompt/state";
 import type { RetryOptions } from "@/lib/retry";
 import { isQuestionAnswered, previousCompanionText } from "@/lib/stage/intensity";
-import type { ChatErrorCode, ChatRequestBody, ChatStreamEvent } from "@/lib/types";
+import type { ChatErrorCode, ChatRequestBody, ChatStreamEvent, Message } from "@/lib/types";
 import { toModelHistory } from "./history";
 import { encodeEvent } from "./ndjson";
 
@@ -122,8 +122,9 @@ export async function startChatTurn(
           student.text,
           previousCompanionText(recent, student),
         );
+        const recentStudentTexts = recentStudentTextsOf(recent, student);
         const systemPrompt = await deps.systemPrompt(
-          promptStateFor(conversation, questionAnswered),
+          promptStateFor(conversation, questionAnswered, recentStudentTexts),
         );
 
         const reply = await streamModelReply({
@@ -144,12 +145,19 @@ export async function startChatTurn(
         deps.onModelReply?.(reply);
 
         if (reply.aborted) {
-          if (reply.text) await saveTurn(reply.text, "stopped", questionAnswered, []);
+          if (reply.text)
+            await saveTurn(reply.text, "stopped", questionAnswered, [], recentStudentTexts);
           return;
         }
         if (!reply.text.trim())
           throw new ModelError("model_unavailable", false, "Empty model reply");
-        const turn = await saveTurn(reply.text, "complete", questionAnswered, reply.toolCalls);
+        const turn = await saveTurn(
+          reply.text,
+          "complete",
+          questionAnswered,
+          reply.toolCalls,
+          recentStudentTexts,
+        );
         for (const ignored of turn.tools?.ignored ?? []) {
           log("chat: ignored invalid tool call", { name: ignored.name, reason: ignored.reason });
         }
@@ -166,6 +174,7 @@ export async function startChatTurn(
         status: "complete" | "stopped",
         questionAnswered: boolean,
         toolCalls: ToolCallChunk[],
+        recentStudentTexts: string[],
       ) =>
         completeTurn(deps.store, {
           ref,
@@ -177,6 +186,7 @@ export async function startChatTurn(
           now: Math.max(now(), startedAt + 1),
           questionAnswered,
           toolCalls,
+          recentStudentTexts,
         });
 
       run()
@@ -192,6 +202,14 @@ export async function startChatTurn(
       abort.abort();
     },
   });
+}
+
+/** Student messages up to and including the current one, oldest first (text only). */
+function recentStudentTextsOf(recent: Message[], current: Message): string[] {
+  const before = recent.filter(
+    (m) => m.role === "student" && m.id !== current.id && m.createdAt <= current.createdAt,
+  );
+  return [...before.map((m) => m.text), current.text];
 }
 
 /** Safe error summary for server logs (no request data, no secrets). */

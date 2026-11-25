@@ -26,7 +26,13 @@ export interface Scenario {
   studentWritesPersona: boolean;
   expectedTools: string[];
   optionalTools: string[];
-  state: { questionsAnsweredInStage?: number; messagesInStage?: number; persona?: string };
+  state: {
+    questionsAnsweredInStage?: number;
+    messagesInStage?: number;
+    persona?: string;
+    /** The team already named a source of information (the server recorded it). */
+    evidence?: "interviews" | "observations" | "data";
+  };
   history: { role: "student" | "companion"; text: string }[];
   message: string;
 }
@@ -85,6 +91,9 @@ export function seedDocs(scenario: Scenario): Record<string, DocData> {
   };
   if (scenario.state.persona) {
     conv.artifacts = { persona: { content: scenario.state.persona, updatedAt: T0 } };
+  }
+  if (scenario.state.evidence) {
+    conv.evidence = { source: scenario.state.evidence, recordedAt: T0 };
   }
   const docs: Record<string, DocData> = { [paths.conversation(REF)]: conv };
   scenario.history.forEach((turn, i) => {

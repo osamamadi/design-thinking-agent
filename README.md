@@ -39,7 +39,7 @@ The Firebase emulators remain configured in `firebase.json` for automated tests 
   streamed replies, stop and retry -> conversations in the sidebar that survive refresh -> stage bar, progress ring and
   badges with a celebration.
 - Phase 2 (done on `master`): stage state on the conversation, Stage Manager rules, intensity levels, Gemini function
-  calling (`update_artifact`, `suggest_stage_transition`, `flag_shortcut_request`), `POST /api/stage`, the full Empathy
+  calling (`update_artifact`, `record_evidence`, `suggest_stage_transition`, `flag_shortcut_request`), `POST /api/stage`, the full Empathy
   prompt and drafts for the other five stages (`prompts/`), and Empathy evals. See `docs/phase-2.md` and `docs/phase-2-contract.md`.
 - Real Gemini and real Firebase are being connected step by step (see the git history).
 
@@ -141,8 +141,14 @@ The first sign-in shows the onboarding slider; later sign-ins skip it.
 
 `npm test` (Vitest) · `npm run lint` · `npm run typecheck` · `npm run format` · `npm run build`
 
-`npm run evals` runs the 8 Empathy scenarios in `evals/empathy/` against the REAL Gemini (exactly 8 calls, costs a little; needs `.env.local`).
-`npm run evals:dry` runs the same pipeline offline with a scripted model (no key, no cost). In PowerShell set `$env:EVALS_TOOL_FOLLOW_UP='1'` before `npm run evals` to also exercise the production follow-up call used when the model returns a tool call without text.
+`npm run evals` runs the Empathy evals in `evals/empathy/` against the REAL Gemini (costs a little; needs `.env.local`; paced, and a turn that hits the rate limit is re-sent after a wait):
+
+- the 8 single-turn scenarios (`scenarios/`, one model call each), and
+- two multi-turn conversations (`conversations/`), replayed message by message on one store with the state carried over:
+  `lazy-student` (one-word answers, no source, asks for a persona; after EVERY turn no persona saved, no transition suggested, one question, at most 3 sentences)
+  and `diligent-student` (names interviews, writes a real persona; the persona is saved and the transition is suggested in a LATER turn).
+
+`npm run evals:dry` runs the same pipeline offline with a scripted model (no key, no cost). In PowerShell set `$env:EVALS_TOOL_FOLLOW_UP='1'` before `npm run evals` to also exercise the production follow-up call, used when the model returns a tool call without text, in the single-turn scenarios (the conversations always use it).
 
 The Firebase emulators (`firebase.json`, started with the local `firebase-tools`) exist only for automated tests, for
 example security-rules tests. The app itself never uses them.

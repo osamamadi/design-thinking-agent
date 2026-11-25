@@ -38,22 +38,51 @@ describe("completeTurn stage state", () => {
   });
 
   it("applies valid tool calls on a complete turn in the same write", async () => {
-    const store = storeWith({ questionsAnsweredInStage: 1 });
+    const store = storeWith({ questionsAnsweredInStage: 1, artifacts: { persona } });
+    const own =
+      "נועה היא סטודנטית שעובדת בערב בחנות ומגיעה לספרייה רק אחרי העבודה, כי בבית אין לה שקט ללמוד. מהראיונות שערכנו שמענו שהיא מתוסכלת מכך שחדרי הלימוד הקבוצתיים נסגרים מוקדם מדי ולכן היא לומדת הרבה בבית קפה";
     const result = await turn(store, "m1", {
       questionAnswered: true,
+      studentText: own,
+      recentStudentTexts: [own],
       toolCalls: [
+        { name: "record_evidence", args: { source: "interviews" } },
         { name: "update_artifact", args: { type: "persona", content: "Noa, works nights" } },
         { name: "suggest_stage_transition", args: { to: "define", reason: "grounded" } },
-        { name: "flag_shortcut_request", args: { kind: "persona" } },
       ],
     });
     expect(result.tools?.ignored).toEqual([]);
     expect(read(store)).toMatchObject({
       questionsAnsweredInStage: 2,
       artifacts: { persona: { content: "Noa, works nights", updatedAt: 100 } },
+      evidence: { source: "interviews", recordedAt: 100 },
       pendingTransition: { to: "define", reason: "grounded", suggestedAt: 100 },
-      shortcutRequests: 1,
     });
+  });
+
+  it("a turn flagged as a shortcut request counts no answered question", async () => {
+    const store = storeWith({ questionsAnsweredInStage: 1 });
+    await turn(store, "m1", {
+      questionAnswered: true,
+      toolCalls: [{ name: "flag_shortcut_request", args: { kind: "persona" } }],
+    });
+    expect(read(store)).toMatchObject({ questionsAnsweredInStage: 1, shortcutRequests: 1 });
+  });
+
+  it("ignores a persona and a source the students never wrote", async () => {
+    const store = storeWith({ questionsAnsweredInStage: 1 });
+    const result = await turn(store, "m1", {
+      recentStudentTexts: ["בהפסקות", "בשקט"],
+      toolCalls: [
+        { name: "record_evidence", args: { source: "interviews" } },
+        { name: "update_artifact", args: { type: "persona", content: "Noa" } },
+      ],
+    });
+    expect(result.tools?.ignored.map((i) => i.name)).toEqual([
+      "record_evidence",
+      "update_artifact",
+    ]);
+    expect(read(store)).toMatchObject({ artifacts: {}, evidence: null });
   });
 
   it("ignores tool calls on a stopped turn", async () => {
