@@ -11,6 +11,9 @@ export interface TeamCodeNoteProps {
   size?: "md" | "lg";
   /** Line under the code (e.g. "there is room for more members"). */
   caption?: string;
+  /** Note heading and copy labels; defaults to the team code (admin reuses it for join codes). */
+  heading?: string;
+  copyLabels?: { label: string; copied: string; failed: string };
   className?: string;
 }
 
@@ -18,7 +21,14 @@ export interface TeamCodeNoteProps {
  * The team code on a taped post-it: the one tilted, playful object on the screens that show it.
  * The code is LTR, spaced, and selectable; the copy button sits on the note.
  */
-export function TeamCodeNote({ code, size = "md", caption, className }: TeamCodeNoteProps) {
+export function TeamCodeNote({
+  code,
+  size = "md",
+  caption,
+  heading = he.team.codeCaption,
+  copyLabels = { label: he.team.copy, copied: he.team.copied, failed: he.team.copyFailed },
+  className,
+}: TeamCodeNoteProps) {
   const lg = size === "lg";
   return (
     <figure
@@ -33,7 +43,7 @@ export function TeamCodeNote({ code, size = "md", caption, className }: TeamCode
         aria-hidden
         className="absolute -top-2.5 start-1/2 h-5 w-16 rotate-[-3deg] rounded-[2px] bg-surface/70 ltr:-translate-x-1/2 rtl:translate-x-1/2"
       />
-      <figcaption className="text-sm font-medium text-on-note/80">{he.team.codeCaption}</figcaption>
+      <figcaption className="text-sm font-medium text-on-note/80">{heading}</figcaption>
       {code ? (
         <p
           dir="ltr"
@@ -60,9 +70,9 @@ export function TeamCodeNote({ code, size = "md", caption, className }: TeamCode
         <CopyButton
           tone="note"
           value={code}
-          label={he.team.copy}
-          copiedLabel={he.team.copied}
-          failedLabel={he.team.copyFailed}
+          label={copyLabels.label}
+          copiedLabel={copyLabels.copied}
+          failedLabel={copyLabels.failed}
         />
       )}
       {caption && <p className="text-sm text-on-note/80 text-balance">{caption}</p>}

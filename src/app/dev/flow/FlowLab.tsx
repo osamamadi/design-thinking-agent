@@ -133,7 +133,7 @@ export function FlowLab() {
   );
 }
 
-function Select<T extends string>(props: {
+export function Select<T extends string>(props: {
   label: string;
   value: T;
   options: readonly T[];
@@ -158,7 +158,7 @@ function Select<T extends string>(props: {
   );
 }
 
-function Toggle(props: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+export function Toggle(props: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex min-h-11 items-center gap-2 text-muted">
       <input
