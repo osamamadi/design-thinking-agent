@@ -113,12 +113,12 @@ const loadWorkshops: Load<AdminWorkshopSummary[]> = async (getToken) =>
     (r) => r.workshops,
   );
 
-/** Every workshop, newest first (admin, staff). */
+/** Every workshop, newest first (admin only). */
 export function useAdminWorkshops(): UseAdminResult<AdminWorkshopSummary[]> {
   return useAdminResource(adminPaths.workshops(), loadWorkshops);
 }
 
-/** One workshop and its teams, latest activity first (admin, staff). */
+/** One workshop and its teams, latest activity first (admin only). */
 export function useAdminWorkshop(
   id: string | null | undefined,
 ): UseAdminResult<AdminWorkshopDetail> {
@@ -139,7 +139,7 @@ export function useAdminWorkshop(
   return useAdminResource(path, load);
 }
 
-/** Read-only team view: conversation, stage history, persona, events (admin, staff). */
+/** Read-only team view: conversation, stage history, persona, events (admin only). */
 export function useAdminTeam(id: string | null | undefined): UseAdminResult<AdminTeamDetail> {
   const path = id ? adminPaths.team(id) : null;
   const load = useCallback<Load<AdminTeamDetail>>(

@@ -1,4 +1,4 @@
-// GET /api/admin/workshops/[id]: the workshop and its teams, latest activity first (admin, staff).
+// GET /api/admin/workshops/[id]: the workshop and its teams, latest activity first (admin only).
 // PATCH /api/admin/workshops/[id] { status: "open" | "closed" }: close / reopen (admin).
 // Others get 404 (src/lib/admin/server.ts). Responses are never cached.
 import { parseWorkshopStatusBody } from "@/lib/admin/access";
@@ -11,7 +11,7 @@ import { createWorkshopRepository } from "@/lib/data/workshops";
 type Context = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, { params }: Context): Promise<Response> {
-  return handleAdminRoute(request, "workshops/[id]", "read", async ({ store }) => {
+  return handleAdminRoute(request, "workshops/[id]", async ({ store }) => {
     const id = await idParam(params);
     const detail = id ? await buildWorkshopDetail(store, id) : null;
     return detail ? { ok: true, ...detail } : { ok: false, code: "not_found" };
@@ -19,7 +19,7 @@ export async function GET(request: Request, { params }: Context): Promise<Respon
 }
 
 export async function PATCH(request: Request, { params }: Context): Promise<Response> {
-  return handleAdminRoute(request, "workshops/[id]", "manage", async ({ store }) => {
+  return handleAdminRoute(request, "workshops/[id]", async ({ store }) => {
     const id = await idParam(params);
     if (!id) return { ok: false, code: "not_found" };
     const body = parseWorkshopStatusBody(await readJson(request));

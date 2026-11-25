@@ -6,6 +6,10 @@ owns them; ask before changing). All UI strings in `src/i18n/he.ts`. No new depe
 Agents run ONE AT A TIME on master, no worktrees. `UserProfile`, `Project`, `Team`, `Workshop`, `Message`, hook result types,
 error codes, admin types: all in `types.ts` (read it first). `Conversation` is gone: it is now `Project`.
 
+> **Staff role removed on 2026-11-25.** There are exactly two roles, `admin` and `student`. `STAFF_EMAILS` is no longer
+> read, a stored `role: "staff"` is read as `student` and rewritten by `resolveCaller`, `x-view-as: staff` is invalid
+> (ignored), and the admin area is admin-only. The sections below describe the current behaviour.
+
 ## Run order
 
 | #   | Agent       | Scope                                                                                              |
@@ -49,19 +53,19 @@ projects/{projectId}/events/{eventId}       { type, at, authorUid|null, data{} }
 
 ## Roles (Step 1)
 
-`src/lib/auth/roles.ts` (pure): `roleForEmail(email, env)` reads `ADMIN_EMAILS` / `STAFF_EMAILS` (comma separated,
-case-insensitive, trimmed). admin wins over staff. Only if the Firebase token has `email_verified === true`; otherwise
+`src/lib/auth/roles.ts` (pure): `roleForEmail(email, env)` reads `ADMIN_EMAILS` (comma separated,
+case-insensitive, trimmed); everyone else is `student`. Only if the Firebase token has `email_verified === true`; otherwise
 `student`. `src/lib/auth/session.ts` (server): `resolveCaller(decodedToken, store, { viewAs })` -> `{ uid, role, realRole,
 name, email }`; it writes the REAL role to `users/{uid}.role` (merge, only when changed; creates the user doc from
 `newUserDoc` when missing) and is called by EVERY API route. `POST /api/session` returns `{ ok: true, role, realRole }` and
 is called by `AuthProvider` after sign-in and again on every "view as" switch.
 
-**View as** (`src/lib/auth/view-as.ts`): header `x-view-as: admin|staff|student` (case-insensitive; invalid = none),
-honoured ONLY when the real role is admin; `caller.role` = the LOWER of real role and view (student < staff < admin), so
+**View as** (`src/lib/auth/view-as.ts`): header `x-view-as: admin|student` (case-insensitive; invalid, e.g. `staff`, = none),
+honoured ONLY when the real role is admin; `caller.role` = the LOWER of real role and view (student < admin), so
 every check (`canAccessAdmin`, the flow's `role === "student"`) uses the effective role and a view can never raise.
 `caller.realRole` is informational only. Client: `useAuth().user.role` is the effective role from `/api/session`,
 `user.realRole` the real one; `useViewAs()` gives the view + setter (localStorage `dt-view-as`); every client call builds
-its headers with `requestHeaders(token)` (`src/lib/auth/view-as-client.ts`).
+its headers with `requestHeaders(token)` (`src/lib/auth/view-as-client.ts`); an invalid stored view is removed.
 `firestore.rules` keeps `users/{uid}` update limited to `onboardingCompleted` (so `role`, `researchConsent`,
 `activeWorkshop` can never be client-written) and create limited to the existing keys.
 
@@ -94,7 +98,7 @@ HTTP status: ok 200; invalid 400; unauthorized 401; forbidden 403; not found 404
 `FlowErrorCode` -> status: invalid_request 400, unauthorized 401, forbidden 403, not_found 404, workshop_closed 409,
 no_workshop 409, team_full 409, already_in_team 409, unknown 500. Closed workshop: blocks joining the workshop and the team;
 teams that already exist keep chatting (decision, so a lecturer closing the join code never breaks a running class).
-Staff and admin do not use the student flow (`forbidden`).
+Admins do not use the student flow (`forbidden`).
 
 ## Chat turn (Step 5, `src/lib/chat/turn.ts`)
 
@@ -149,7 +153,7 @@ consent filter is applied only in exports. `kind` for shortcut requests = the to
 `useProject(projectId): UseProjectResult`, `useChat(projectId): UseChatResult`, `useStageActions(projectId)`,
 admin: `useAdminWorkshops(): UseAdminResult<AdminWorkshopSummary[]>`, `useAdminWorkshop(id): UseAdminResult<AdminWorkshopDetail>`,
 `useAdminTeam(id): UseAdminResult<AdminTeamDetail>`, `useAdminActions(): UseAdminActionsResult`.
-`useConversation(s)` are removed. `useStudentFlow`: role `staff`/`admin` -> `"ready"`; student: consent null -> `"consent"`;
+`useConversation(s)` are removed. `useStudentFlow`: role `admin` -> `"ready"`; student: consent null -> `"consent"`;
 no `activeWorkshop` -> `"workshop"`; no team in it -> `"team"`; else `"ready"`. `useMyTeam` listens to
 `teams where memberIds array-contains uid`, picks the team of `activeWorkshop` (client-filtered).
 
@@ -160,19 +164,19 @@ no `activeWorkshop` -> `"workshop"`; no team in it -> `"team"`; else `"ready"`. 
 | `/consent`          | student          | consent card, two buttons (agree / do not agree), both continue |
 | `/join`             | student          | workshop join code input, errors for wrong / closed code |
 | `/team`             | student          | two options: create a team (name) -> then the team code is shown big and copyable with a "continue" button; join with team code. Errors: full team, wrong code. |
-| `/` (home)          | everyone         | student: team, real stage, "continue" -> `/chat`. staff/admin: card linking to `/admin` |
+| `/` (home)          | everyone         | student: team, real stage, "continue" -> `/chat`. admin: card linking to `/admin` |
 | `/chat`             | student          | the team's project chat (replaces `/chat/[id]` and `NewChatScreen`; both removed) |
 | `/settings`         | everyone         | account info, research-consent control (change any time), workshop + team info |
-| `/admin`            | admin, staff     | workshops list (create + close/reopen for admin) |
-| `/admin/workshops/[id]` | admin, staff | teams table (auto refresh 30 s), export buttons (admin only) |
-| `/admin/teams/[id]` | admin, staff     | read-only conversation with authors, stage history, persona, events timeline |
+| `/admin`            | admin            | workshops list (create + close/reopen) |
+| `/admin/workshops/[id]` | admin        | teams table (auto refresh 30 s), export buttons |
+| `/admin/teams/[id]` | admin            | read-only conversation with authors, stage history, persona, events timeline |
 
 Gate (in `AppFrame`, student only): not signed in -> `/sign-in`; onboarding not done -> `/onboarding`; then by
 `useStudentFlow().step`: `consent` -> `/consent`, `workshop` -> `/join`, `team` -> `/team`. The flow pages sit in the
 same (app) shell-less style as onboarding (route group of the ui-designer's choice) and redirect to `/` when `step` is
 `ready`... except `/team` right after creating a team, which shows the team code until "continue" is pressed.
-Admin pages: non-admin/staff users see the 404 screen (client check on `useAuth().user.role`, and every `/api/admin/*`
-route returns 404 JSON for them). The sidebar shows Home, Project (students), Settings, and Admin (admin/staff only);
+Admin pages: non-admin users see the 404 screen (client check on `useAuth().user.role`, and every `/api/admin/*`
+route returns 404 JSON for them). The sidebar shows Home, Project (students), Settings, and Admin (admin only);
 "new chat" and the conversation list are removed. The user card menu gets "Research participation" -> `/settings#consent`.
 Chat header: team name + member avatars (from `team.members`). Composer: disabled for ALL members while `chat.busy`, with
 a small "the companion is answering" note when `chat.answeringForOther`; paste detection (`onPaste` accumulates
@@ -183,16 +187,16 @@ Every screen: Loading, Empty and Error states, RTL logical CSS, 375px, light/dar
 
 ## Admin server (Step 7, `src/lib/admin/**`, `src/app/api/admin/**`)
 
-Every route: verify token, `resolveCaller`, role must be `admin` or `staff` (mutations and exports: `admin` only), otherwise
+Every route: verify token, `resolveCaller`, role must be `admin` (`canAccessAdmin(role)`), otherwise
 `404` `{ ok: false, code: "not_found" }` (never 401/403, so the page does not exist for others; a missing/invalid token is 401).
 
 | Route                                         | Method | Role  | Result |
 | --------------------------------------------- | ------ | ----- | ------ |
-| `/api/admin/workshops`                        | GET    | a/s   | `AdminResult<{ workshops: AdminWorkshopSummary[] }>` newest first |
+| `/api/admin/workshops`                        | GET    | admin | `AdminResult<{ workshops: AdminWorkshopSummary[] }>` newest first |
 | `/api/admin/workshops`                        | POST `{name}` | admin | creates workshop + joinCode -> `{ workshop }` |
-| `/api/admin/workshops/[id]`                   | GET    | a/s   | `AdminResult<AdminWorkshopDetail>` |
+| `/api/admin/workshops/[id]`                   | GET    | admin | `AdminResult<AdminWorkshopDetail>` |
 | `/api/admin/workshops/[id]`                   | PATCH `{status}` | admin | close / reopen |
-| `/api/admin/teams/[id]`                       | GET    | a/s   | `AdminResult<AdminTeamDetail>` |
+| `/api/admin/teams/[id]`                       | GET    | admin | `AdminResult<AdminTeamDetail>` |
 | `/api/admin/workshops/[id]/export?file=messages\|events\|participants` | GET | admin | CSV, `Content-Disposition: attachment; filename=...`, UTF-8 with BOM (Excel + Hebrew), `Cache-Control: no-store` |
 
 Dynamic route params are async in Next 16 (`await params`); check the docs.
@@ -217,7 +221,7 @@ Dynamic route params are async in Next 16 (`await params`); check the docs.
 
 - A team of 1 is allowed (target 2-4); only the maximum of 4 is enforced.
 - Closed workshop blocks joins only (see above). Leaving or switching a team: not built (out of scope).
-- Staff/admin skip consent, join and team; they land on home with a link to `/admin`.
+- Admins skip consent, join and team; they land on home with a link to `/admin`.
 - Admin pages are client-rendered shells; the data comes only through the role-checked routes.
 - Daily limit and lock live on the team/project docs; the day is the `Asia/Jerusalem` calendar day.
 - Badges and XP stay per user (`users/{uid}.stats`, `badges`); project `xp` stays on the project.

@@ -152,8 +152,9 @@ export function toProjectEvent(id: string, data: DocData): ProjectEvent | null {
   };
 }
 
+/** Anything but "admin" (including the removed "staff" role) reads as a student. */
 function toRole(value: unknown): UserRole {
-  return value === "admin" || value === "staff" ? value : "student";
+  return value === "admin" ? "admin" : "student";
 }
 
 function toConsent(value: unknown): ResearchConsent | null {

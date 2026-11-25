@@ -1,4 +1,4 @@
-// GET /api/admin/workshops: every workshop, newest first (admin, staff).
+// GET /api/admin/workshops: every workshop, newest first (admin only).
 // POST /api/admin/workshops { name }: creates a workshop with a unique join code (admin).
 // Others get 404 (src/lib/admin/server.ts). Responses are never cached.
 import { parseCreateWorkshopBody } from "@/lib/admin/access";
@@ -9,14 +9,14 @@ import { createWorkshopRepository } from "@/lib/data/workshops";
 // No `runtime` export: it is rejected with cacheComponents, and Node.js is already the default.
 
 export async function GET(request: Request): Promise<Response> {
-  return handleAdminRoute(request, "workshops", "read", async ({ store }) => ({
+  return handleAdminRoute(request, "workshops", async ({ store }) => ({
     ok: true,
     workshops: await listWorkshopSummaries(store),
   }));
 }
 
 export async function POST(request: Request): Promise<Response> {
-  return handleAdminRoute(request, "workshops", "manage", async ({ caller, store }) => {
+  return handleAdminRoute(request, "workshops", async ({ caller, store }) => {
     const body = parseCreateWorkshopBody(await readJson(request));
     if (!body) return { ok: false, code: "invalid_request" };
     const workshop = await createWorkshopRepository(store).create({

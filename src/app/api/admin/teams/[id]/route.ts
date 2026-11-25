@@ -1,5 +1,5 @@
 // GET /api/admin/teams/[id]: read-only team view (conversation with authors, stage history,
-// persona, events timeline) for admin and staff. Others get 404. Never cached.
+// persona, events timeline) for admin only. Others get 404. Never cached.
 import { handleAdminRoute, idParam } from "@/lib/admin/server";
 import { buildTeamDetail } from "@/lib/admin/views";
 
@@ -8,7 +8,7 @@ import { buildTeamDetail } from "@/lib/admin/views";
 type Context = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, { params }: Context): Promise<Response> {
-  return handleAdminRoute(request, "teams/[id]", "read", async ({ store }) => {
+  return handleAdminRoute(request, "teams/[id]", async ({ store }) => {
     const id = await idParam(params);
     const detail = id ? await buildTeamDetail(store, id) : null;
     return detail ? { ok: true, ...detail } : { ok: false, code: "not_found" };

@@ -3,8 +3,8 @@ import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { he } from "@/i18n/he";
 import { buttonClasses } from "@/components/ui/Button";
 
-/** Home for lecturers and admins: one way in, to the workshop admin. */
-export function StaffCard() {
+/** Home for admins: one way in, to the workshop admin. */
+export function AdminCard() {
   return (
     <article className="flex flex-col items-start gap-4 rounded-xl border border-line bg-surface p-6 shadow-2 sm:flex-row sm:items-center sm:gap-6">
       <span
@@ -14,11 +14,11 @@ export function StaffCard() {
         <ShieldCheck className="size-7" />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <h2 className="text-xl font-semibold text-ink">{he.home.staffTitle}</h2>
-        <p className="max-w-prose text-muted">{he.home.staffBody}</p>
+        <h2 className="text-xl font-semibold text-ink">{he.home.adminTitle}</h2>
+        <p className="max-w-prose text-muted">{he.home.adminBody}</p>
       </div>
       <Link href="/admin" className={buttonClasses("primary", "lg", "shrink-0")}>
-        {he.home.staffCta}
+        {he.home.adminCta}
         <ArrowLeft aria-hidden className="size-5 ltr:-scale-x-100" />
       </Link>
     </article>

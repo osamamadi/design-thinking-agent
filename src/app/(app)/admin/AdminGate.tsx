@@ -17,12 +17,11 @@ export function AdminNotFound() {
 /**
  * Role check BEFORE anything fetches: students (and the signed-out moment before AppFrame
  * redirects) never mount the screen, so no admin request leaves their browser.
- * `children` receives whether the caller may change things (admin) or only look (staff).
  */
-export function AdminGate({ children }: { children: (canManage: boolean) => React.ReactNode }) {
+export function AdminGate({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   // AppFrame keeps this page hidden behind its skeleton until the user is known.
   if (!user) return null;
-  if (user.role !== "admin" && user.role !== "staff") return <AdminNotFound />;
-  return <>{children(user.role === "admin")}</>;
+  if (user.role !== "admin") return <AdminNotFound />;
+  return <>{children}</>;
 }

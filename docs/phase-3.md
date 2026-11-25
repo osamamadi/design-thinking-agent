@@ -1,5 +1,8 @@
 # Phase 3 — Classroom ready: workshops, teams, roles, admin page, consent, research events
 
+> Historical spec. The `staff` role it describes was removed on 2026-11-25: the app has only `admin` and `student`
+> (current behaviour: `docs/phase-3-contract.md`, README).
+
 ## Before you start
 - Read `CLAUDE.md`, `docs/PLAN.md` (sections "الـ session والذاكرة", "تسجيل البحث والاستبيان",
   "أمان وأخطاء") and `docs/phase-2.md` (to know what exists).

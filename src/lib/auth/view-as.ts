@@ -1,5 +1,5 @@
 // "View as" (pure, shared by the server and the client): the one real admin can look at the app
-// as staff or as a student with his own account. A view can only LOWER privileges: the
+// as a student with his own account. A view can only LOWER privileges: the
 // effective role is the lower of the real role and the requested view, and the server honours
 // the `x-view-as` header only for a real admin (src/lib/auth/session.ts). The stored
 // users/{uid}.role is always the real role.
@@ -13,9 +13,9 @@ export const VIEW_AS_HEADER = "x-view-as";
 /** localStorage key of the admin's chosen view (per browser). */
 export const VIEW_AS_STORAGE_KEY = "dt-view-as";
 
-const RANK: Record<UserRole, number> = { student: 0, staff: 1, admin: 2 };
+const RANK: Record<UserRole, number> = { student: 0, admin: 1 };
 
-/** "admin" | "staff" | "student" (case-insensitive, trimmed); anything else -> null. */
+/** "admin" | "student" (case-insensitive, trimmed); anything else (e.g. the removed "staff") -> null. */
 export function parseViewAs(raw: unknown): ViewAs | null {
   if (typeof raw !== "string") return null;
   const value = raw.trim().toLowerCase();

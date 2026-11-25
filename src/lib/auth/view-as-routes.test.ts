@@ -34,7 +34,8 @@ const teamRoute = await import("@/app/api/team/route");
 const consentRoute = await import("@/app/api/consent/route");
 
 const ADMIN = "admin-token";
-const STAFF = "staff-token";
+/** An email that used to be in STAFF_EMAILS (role removed on 2026-11-25): now a student. */
+const FORMER_STAFF = "former-staff-token";
 const STUDENT = "student-token";
 
 function req(path: string, token: string, view?: string, body?: object, method = "POST") {
@@ -68,7 +69,12 @@ beforeEach(async () => {
     email_verified: true,
     name: "Boss",
   });
-  mocks.tokens.set(STAFF, { uid: "ta", email: "ta@example.com", email_verified: true, name: "Ta" });
+  mocks.tokens.set(FORMER_STAFF, {
+    uid: "ta",
+    email: "ta@example.com",
+    email_verified: true,
+    name: "Ta",
+  });
   mocks.tokens.set(STUDENT, {
     uid: "kid",
     email: "kid@example.com",
@@ -87,11 +93,12 @@ describe("POST /api/session", () => {
   it("returns the effective role and the real role", async () => {
     const cases: [string, string | undefined, string, string][] = [
       [ADMIN, undefined, "admin", "admin"],
-      [ADMIN, "staff", "staff", "admin"],
+      [ADMIN, "staff", "admin", "admin"],
       [ADMIN, "Student", "student", "admin"],
       [ADMIN, "nonsense", "admin", "admin"],
-      [STAFF, "admin", "staff", "staff"],
-      [STAFF, "student", "staff", "staff"],
+      [FORMER_STAFF, undefined, "student", "student"],
+      [FORMER_STAFF, "staff", "student", "student"],
+      [FORMER_STAFF, "admin", "student", "student"],
       [STUDENT, "admin", "student", "student"],
     ];
     for (const [token, view, role, realRole] of cases) {
@@ -99,29 +106,66 @@ describe("POST /api/session", () => {
       expect(res).toEqual({ status: 200, body: { ok: true, role, realRole } });
     }
     expect(store.dump()[paths.user("boss")]?.role).toBe("admin");
+    expect(store.dump()[paths.user("ta")]?.role).toBe("student");
+  });
+
+  it("rewrites a stale stored 'staff' role to student", async () => {
+    await store.set(paths.user("ta"), { role: "staff", onboardingCompleted: true });
+    const res = await json(await sessionRoute.POST(req("/api/session", FORMER_STAFF, "staff", {})));
+    expect(res.body).toEqual({ ok: true, role: "student", realRole: "student" });
+    expect(store.dump()[paths.user("ta")]).toMatchObject({
+      role: "student",
+      onboardingCompleted: true,
+    });
   });
 });
 
 describe("admin routes", () => {
-  it("staff view: reads work, manage routes are 404", async () => {
-    const list = await json(await workshopsRoute.GET(req("/x", ADMIN, "staff")));
-    expect(list.status).toBe(200);
+  it("x-view-as: staff is ignored: the admin keeps full access (list, create, close, export)", async () => {
+    expect((await workshopsRoute.GET(req("/x", ADMIN, "staff"))).status).toBe(200);
     expect(
       await json(await workshopRoute.GET(req("/x", ADMIN, "staff"), params(workshop.id))),
     ).toMatchObject({ status: 200 });
-
     const create = await workshopsRoute.POST(req("/x", ADMIN, "staff", { name: "New" }));
-    expect(await json(create)).toEqual({ status: 404, body: { ok: false, code: "not_found" } });
+    expect(create.status).toBe(200);
     const close = await workshopRoute.PATCH(
       req("/x", ADMIN, "staff", { status: "closed" }, "PATCH"),
       params(workshop.id),
     );
-    expect(close.status).toBe(404);
+    expect(close.status).toBe(200);
     const csv = await exportRoute.GET(
       req(`/api/admin/workshops/${workshop.id}/export?file=messages`, ADMIN, "staff"),
       params(workshop.id),
     );
-    expect(await json(csv)).toEqual({ status: 404, body: { ok: false, code: "not_found" } });
+    expect(csv.status).toBe(200);
+    expect((await createWorkshopRepository(store).get(workshop.id))?.status).toBe("closed");
+  });
+
+  it("students (incl. a former staff email) get 404 on every admin route", async () => {
+    for (const token of [STUDENT, FORMER_STAFF]) {
+      for (const view of [undefined, "admin", "staff"]) {
+        const responses = [
+          await workshopsRoute.GET(req("/x", token, view)),
+          await workshopsRoute.POST(req("/x", token, view, { name: "New" })),
+          await workshopRoute.GET(req("/x", token, view), params(workshop.id)),
+          await workshopRoute.PATCH(
+            req("/x", token, view, { status: "closed" }, "PATCH"),
+            params(workshop.id),
+          ),
+          await teamsRoute.GET(req("/x", token, view), params("t1")),
+          await exportRoute.GET(
+            req(`/api/admin/workshops/${workshop.id}/export?file=events`, token, view),
+            params(workshop.id),
+          ),
+        ];
+        for (const response of responses) {
+          expect(await json(response)).toEqual({
+            status: 404,
+            body: { ok: false, code: "not_found" },
+          });
+        }
+      }
+    }
     expect((await createWorkshopRepository(store).get(workshop.id))?.status).toBe("open");
   });
 
@@ -143,7 +187,7 @@ describe("admin routes", () => {
     for (const response of responses) expect(response.status).toBe(404);
   });
 
-  it("no view: the admin can still create and export; staff/students cannot raise", async () => {
+  it("no view: the admin can create and export; nobody else can raise", async () => {
     expect((await workshopsRoute.POST(req("/x", ADMIN, undefined, { name: "N" }))).status).toBe(
       200,
     );
@@ -152,7 +196,9 @@ describe("admin routes", () => {
       params(workshop.id),
     );
     expect(csv.status).toBe(200);
-    expect((await workshopsRoute.POST(req("/x", STAFF, "admin", { name: "N" }))).status).toBe(404);
+    expect(
+      (await workshopsRoute.POST(req("/x", FORMER_STAFF, "admin", { name: "N" }))).status,
+    ).toBe(404);
     expect((await workshopsRoute.GET(req("/x", STUDENT, "admin"))).status).toBe(404);
   });
 });

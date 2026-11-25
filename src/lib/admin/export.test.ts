@@ -186,12 +186,8 @@ describe("csv", () => {
 });
 
 describe("export access", () => {
-  it("lets only admin export; staff and students get not_found", async () => {
+  it("lets only admin export; students get not_found", async () => {
     const { w } = await classroom();
-    expect(await runExport(w.store, { role: "staff" }, w.workshop.id, "messages")).toEqual({
-      ok: false,
-      code: "not_found",
-    });
     expect(await runExport(w.store, { role: "student" }, w.workshop.id, "events")).toEqual({
       ok: false,
       code: "not_found",
@@ -206,12 +202,9 @@ describe("export access", () => {
     );
   });
 
-  it("gates roles by level", () => {
-    expect(canAccessAdmin("admin", "manage")).toBe(true);
-    expect(canAccessAdmin("admin", "read")).toBe(true);
-    expect(canAccessAdmin("staff", "read")).toBe(true);
-    expect(canAccessAdmin("staff", "manage")).toBe(false);
-    expect(canAccessAdmin("student", "read")).toBe(false);
+  it("admin only", () => {
+    expect(canAccessAdmin("admin")).toBe(true);
+    expect(canAccessAdmin("student")).toBe(false);
     expect(parseExportFile("events")).toBe("events");
     expect(parseExportFile("users")).toBeNull();
     expect(parseExportFile(null)).toBeNull();

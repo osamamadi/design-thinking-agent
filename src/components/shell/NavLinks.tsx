@@ -16,12 +16,12 @@ interface Item {
 }
 
 function itemsFor(role: UserRole): Item[] {
-  const staff = role === "admin" || role === "staff";
+  const admin = role === "admin";
   return [
     { href: "/", label: he.shell.home, icon: House },
-    ...(staff ? [] : [{ href: "/chat", label: he.shell.project, icon: MessagesSquare }]),
+    ...(admin ? [] : [{ href: "/chat", label: he.shell.project, icon: MessagesSquare }]),
     { href: "/settings", label: he.shell.settings, icon: Settings },
-    ...(staff ? [{ href: "/admin", label: he.shell.admin, icon: ShieldCheck, prefix: true }] : []),
+    ...(admin ? [{ href: "/admin", label: he.shell.admin, icon: ShieldCheck, prefix: true }] : []),
   ];
 }
 
@@ -34,7 +34,7 @@ export interface NavLinksProps {
   onNavigate?: () => void;
 }
 
-/** Home, Project (students), Settings, Admin (staff/admin). No "new chat": one project per team. */
+/** Home, Project (students), Settings, Admin (admin). No "new chat": one project per team. */
 export function NavLinks({ role, pathname, slim, onNavigate }: NavLinksProps) {
   if (!role) {
     return (

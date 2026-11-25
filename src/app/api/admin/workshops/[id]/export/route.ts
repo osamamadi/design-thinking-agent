@@ -10,7 +10,7 @@ import { handleAdminRoute, idParam, NO_STORE } from "@/lib/admin/server";
 type Context = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, { params }: Context): Promise<Response> {
-  return handleAdminRoute(request, "workshops/[id]/export", "manage", async ({ caller, store }) => {
+  return handleAdminRoute(request, "workshops/[id]/export", async ({ caller, store }) => {
     const id = await idParam(params);
     if (!id) return { ok: false, code: "not_found" };
     const file = parseExportFile(new URL(request.url).searchParams.get("file"));

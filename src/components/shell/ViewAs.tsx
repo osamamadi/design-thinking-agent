@@ -6,7 +6,7 @@ import type { ViewAs } from "@/lib/auth/view-as";
 import { useViewAs } from "@/lib/hooks";
 import { cx } from "@/components/ui/cx";
 
-const OPTIONS: readonly ViewAs[] = ["admin", "staff", "student"];
+const OPTIONS: readonly ViewAs[] = ["admin", "student"];
 
 /**
  * Sidebar control (real admin only): a radio group styled as a segmented control, so arrow keys
@@ -18,7 +18,7 @@ export function ViewAsSwitcher() {
   return (
     <fieldset className="mx-3 mb-2 flex flex-col gap-1.5">
       <legend className="mb-1.5 text-xs font-semibold text-muted">{he.viewAs.label}</legend>
-      <div className="grid grid-cols-3 gap-1 rounded-md bg-surface-2 p-1">
+      <div className="grid grid-cols-2 gap-1 rounded-md bg-surface-2 p-1">
         {OPTIONS.map((option) => (
           <label
             key={option}
@@ -50,7 +50,7 @@ export function ViewAsSwitcher() {
 }
 
 /**
- * Slim amber strip shown on every screen while the admin views the app as staff/student, with
+ * Slim amber strip shown on every screen while the admin views the app as a student, with
  * a one-click way back. Renders nothing otherwise.
  */
 export function ViewAsBanner({ className }: { className?: string }) {

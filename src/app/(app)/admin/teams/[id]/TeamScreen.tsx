@@ -8,10 +8,14 @@ import { AdminGate, AdminNotFound } from "../../AdminGate";
 
 export function AdminTeamScreen() {
   const { id } = useParams<{ id: string }>();
-  return <AdminGate>{() => <Team id={id} />}</AdminGate>;
+  return (
+    <AdminGate>
+      <Team id={id} />
+    </AdminGate>
+  );
 }
 
-/** Read-only for admin and staff alike. */
+/** Read-only team view (admin only). */
 function Team({ id }: { id: string }) {
   const { status, error, data, refresh } = useAdminTeam(id);
   const tracker = useRefreshTracker(data, error, refresh);

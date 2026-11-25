@@ -16,8 +16,6 @@ import { CodeWithCopy, StatusBadge } from "./bits";
 export interface WorkshopListProps {
   status: LoadStatus;
   workshops: AdminWorkshopSummary[];
-  /** Admin: close/reopen controls. Staff: read-only rows. */
-  canManage: boolean;
   /** Workshop id whose status change is in flight. */
   pendingId: string | null;
   /** Failed status change: { id, message }. */
@@ -32,7 +30,7 @@ const GRID =
 
 /** One sheet of rows (not a card per workshop): newest first, each row opens the workshop. */
 export function WorkshopList(props: WorkshopListProps) {
-  const { status, workshops, canManage, onRetry } = props;
+  const { status, workshops, onRetry } = props;
   if (status === "loading") {
     return (
       <LoadingRegion
@@ -57,7 +55,7 @@ export function WorkshopList(props: WorkshopListProps) {
     return (
       <EmptyState
         title={he.admin.emptyTitle}
-        body={canManage ? he.admin.emptyAdmin : he.admin.emptyStaff}
+        body={he.admin.emptyAdmin}
         className="rounded-lg border-2 border-dashed border-line"
       />
     );
@@ -86,7 +84,6 @@ export function WorkshopList(props: WorkshopListProps) {
 
 function WorkshopRow({
   workshop: w,
-  canManage,
   pendingId,
   rowError,
   onSetStatus,
@@ -119,51 +116,45 @@ function WorkshopRow({
         <CodeWithCopy code={w.joinCode} />
       </div>
 
-      {canManage && (
-        <div className="flex flex-wrap items-center gap-2">
-          {w.status === "open" && confirming ? (
-            <div
-              role="group"
-              className="flex flex-wrap items-center gap-2 rounded-md bg-danger-soft px-3 py-2"
-            >
-              <p className="text-sm text-ink">{he.admin.closeConfirm}</p>
-              <Button
-                variant="primary"
-                loading={pending}
-                loadingLabel={he.admin.closing}
-                onClick={() => onSetStatus(w.id, "closed")}
-              >
-                {he.admin.closeDo}
-              </Button>
-              <Button variant="ghost" disabled={pending} onClick={() => setConfirming(false)}>
-                {he.admin.cancel}
-              </Button>
-            </div>
-          ) : w.status === "open" ? (
+      <div className="flex flex-wrap items-center gap-2">
+        {w.status === "open" && confirming ? (
+          <div
+            role="group"
+            className="flex flex-wrap items-center gap-2 rounded-md bg-danger-soft px-3 py-2"
+          >
+            <p className="text-sm text-ink">{he.admin.closeConfirm}</p>
             <Button
-              variant="ghost"
-              className="-ms-4 text-muted"
-              onClick={() => setConfirming(true)}
-            >
-              {he.admin.close}
-            </Button>
-          ) : (
-            <Button
-              variant="secondary"
+              variant="primary"
               loading={pending}
-              loadingLabel={he.admin.reopening}
-              onClick={() => onSetStatus(w.id, "open")}
+              loadingLabel={he.admin.closing}
+              onClick={() => onSetStatus(w.id, "closed")}
             >
-              {he.admin.reopen}
+              {he.admin.closeDo}
             </Button>
-          )}
-          {error && (
-            <p role="alert" className="text-sm text-danger">
-              {error}
-            </p>
-          )}
-        </div>
-      )}
+            <Button variant="ghost" disabled={pending} onClick={() => setConfirming(false)}>
+              {he.admin.cancel}
+            </Button>
+          </div>
+        ) : w.status === "open" ? (
+          <Button variant="ghost" className="-ms-4 text-muted" onClick={() => setConfirming(true)}>
+            {he.admin.close}
+          </Button>
+        ) : (
+          <Button
+            variant="secondary"
+            loading={pending}
+            loadingLabel={he.admin.reopening}
+            onClick={() => onSetStatus(w.id, "open")}
+          >
+            {he.admin.reopen}
+          </Button>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+      </div>
     </li>
   );
 }

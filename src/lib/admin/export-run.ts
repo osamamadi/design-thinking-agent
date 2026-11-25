@@ -1,6 +1,6 @@
 // The export route's logic (server only, framework-free: tested on the memory store).
 // Loads one workshop's teams, their messages/events and the members' user docs, then builds
-// the requested CSV (src/lib/admin/export.ts). Admin only: staff and students get not_found.
+// the requested CSV (src/lib/admin/export.ts). Admin only: everyone else gets not_found.
 import type { Caller } from "@/lib/auth/session";
 import { createEventRepository } from "@/lib/data/events";
 import { createMessageRepository } from "@/lib/data/messages";
@@ -75,7 +75,7 @@ export async function runExport(
   workshopId: string,
   file: ExportFile,
 ): Promise<ExportRunResult> {
-  if (!canAccessAdmin(caller.role, "manage")) return { ok: false, code: "not_found" };
+  if (!canAccessAdmin(caller.role)) return { ok: false, code: "not_found" };
   const workshop = await createWorkshopRepository(store).get(workshopId);
   if (!workshop) return { ok: false, code: "not_found" };
   const input = await loadWorkshopExport(store, workshopId);

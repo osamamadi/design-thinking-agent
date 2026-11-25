@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { he } from "@/i18n/he";
 import type { LoadStatus, ResearchConsent } from "@/lib/types";
 import { TeamProjectCard } from "@/components/home/TeamProjectCard";
-import { StaffCard } from "@/components/home/StaffCard";
+import { AdminCard } from "@/components/home/AdminCard";
 import { ConsentControl } from "@/components/settings/ConsentControl";
 import { WorkshopTeamSection } from "@/components/settings/WorkshopTeamSection";
 import { TeamCodeNote } from "@/components/team/TeamCodeNote";
@@ -30,7 +30,7 @@ export function HomeDemo({ status, longNames }: { status: LoadStatus; longNames:
         />
       </div>
       <TeamProjectCard team={null} project={null} status="ready" myUid={ME} />
-      <StaffCard />
+      <AdminCard />
       <div className="flex max-w-2xl flex-col gap-8">
         <WorkshopTeamSection
           workshop={{ id: "w1", name: "סדנת חדשנות" }}

@@ -7,7 +7,7 @@ rules_version = '2';
 //   - read its own user doc, create it in its initial shape (newUserDoc in src/lib/data/users.ts)
 //     and set onboardingCompleted;
 //   - read the team docs it is a member of, and that team's project, messages and events.
-// Admin and staff do NOT read through these rules: the admin page uses role-checked server routes.
+// Admins do NOT read through these rules: the admin page uses role-checked server routes.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {

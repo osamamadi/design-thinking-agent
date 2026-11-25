@@ -59,7 +59,7 @@ describe("join workshop", () => {
     expect((await w.user("u1"))?.activeWorkshop).toEqual({ id: w.open.id, name: "Spring" });
   });
 
-  it("wrong code, closed workshop, staff/admin", async () => {
+  it("wrong code, closed workshop, admin", async () => {
     const w = await world();
     expect(await joinWorkshop(w.deps, student(1), { joinCode: "ZZZZZZ" })).toEqual({
       ok: false,
@@ -230,7 +230,7 @@ describe("flowStep", () => {
   const base = { sessionChecked: true, teamStatus: "ready" as const, hasTeam: false };
   const user = { role: "student" as const, researchConsent: null, activeWorkshop: null };
 
-  it("walks consent -> workshop -> team -> ready; staff and admin are always ready", () => {
+  it("walks consent -> workshop -> team -> ready; admin is always ready", () => {
     expect(flowStep({ ...base, user: null }).status).toBe("loading");
     expect(flowStep({ ...base, user }).step).toBe("consent");
     expect(flowStep({ ...base, sessionChecked: false, user }).status).toBe("loading");
@@ -243,7 +243,6 @@ describe("flowStep", () => {
       status: "ready",
       step: "ready",
     });
-    expect(flowStep({ ...base, user: { ...user, role: "staff" } }).step).toBe("ready");
     expect(flowStep({ ...base, user: { ...user, role: "admin" } }).step).toBe("ready");
   });
 });

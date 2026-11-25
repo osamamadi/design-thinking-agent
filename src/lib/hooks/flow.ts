@@ -8,7 +8,7 @@ import { useAuth, useFirebaseUser, useSessionChecked } from "./auth";
 import { useMyTeam } from "./team";
 
 /**
- * The next student-flow screen (consent -> workshop -> team -> ready). Staff and admin are
+ * The next student-flow screen (consent -> workshop -> team -> ready). Admins are
  * always "ready". Live: it follows the user doc and the team listener.
  */
 export function useStudentFlow(): UseStudentFlowResult {

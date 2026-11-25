@@ -10,11 +10,15 @@ import { AdminGate, AdminNotFound } from "./AdminGate";
 import { adminErrorText } from "./errors";
 
 export function AdminWorkshopsScreen() {
-  return <AdminGate>{(canManage) => <Workshops canManage={canManage} />}</AdminGate>;
+  return (
+    <AdminGate>
+      <Workshops />
+    </AdminGate>
+  );
 }
 
-/** Thin wrapper: hooks in, props out. Only mounted for admin/staff. */
-function Workshops({ canManage }: { canManage: boolean }) {
+/** Thin wrapper: hooks in, props out. Only mounted for an (effective) admin. */
+function Workshops() {
   const { status, error, data, refresh } = useAdminWorkshops();
   const { createWorkshop, setWorkshopStatus } = useAdminActions();
   const tracker = useRefreshTracker(data, error, refresh);
@@ -50,21 +54,16 @@ function Workshops({ canManage }: { canManage: boolean }) {
     <WorkshopsView
       error={error}
       refreshing={tracker}
-      create={
-        canManage
-          ? {
-              pending: creating,
-              error: createError,
-              created,
-              onCreate: (name) => void onCreate(name),
-              onDone: () => setCreated(null),
-            }
-          : null
-      }
+      create={{
+        pending: creating,
+        error: createError,
+        created,
+        onCreate: (name) => void onCreate(name),
+        onDone: () => setCreated(null),
+      }}
       list={{
         status,
         workshops: data ?? [],
-        canManage,
         pendingId,
         rowError,
         onSetStatus: (id, next) => void onSetStatus(id, next),

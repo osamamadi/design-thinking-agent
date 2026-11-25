@@ -9,7 +9,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { AppShell, PageSkeleton } from "@/components/shell/AppShell";
 
 /**
- * Client-side route gate for the app shell (student only; staff/admin are always "ready"):
+ * Client-side route gate for the app shell (student only; admin is always "ready"):
  * signed out -> /sign-in, onboarding -> /onboarding, then the student flow (consent -> /consent,
  * workshop -> /join, team -> /team). The page segment is ALWAYS rendered (Next 16 instant-navigation
  * validation needs it); until the gate opens it is hidden behind a skeleton instead of being dropped.

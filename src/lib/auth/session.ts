@@ -23,10 +23,10 @@ export interface Caller {
   uid: string;
   /**
    * The EFFECTIVE role: every permission check uses this. Equals `realRole` unless a real admin
-   * asked to view the app as staff/student (`x-view-as`, src/lib/auth/view-as.ts).
+   * asked to view the app as a student (`x-view-as`, src/lib/auth/view-as.ts).
    */
   role: UserRole;
-  /** What ADMIN_EMAILS / STAFF_EMAILS grant (and users/{uid}.role stores). Never for checks. */
+  /** What ADMIN_EMAILS grants (and users/{uid}.role stores). Never for checks. */
   realRole: UserRole;
   /** displayName, fallback the email prefix, fallback "" (never the full email). */
   name: string;
@@ -58,10 +58,7 @@ export async function resolveCaller(
   store: DocStore,
   options: ResolveCallerOptions = {},
 ): Promise<Caller> {
-  const env: RoleEnv = options.env ?? {
-    ADMIN_EMAILS: process.env.ADMIN_EMAILS,
-    STAFF_EMAILS: process.env.STAFF_EMAILS,
-  };
+  const env: RoleEnv = options.env ?? { ADMIN_EMAILS: process.env.ADMIN_EMAILS };
   const now = options.now ?? Date.now;
   const role = roleForToken(token, env);
   const users = createUserRepository(store);
@@ -74,14 +71,15 @@ export async function resolveCaller(
     await users.createWithRole(token.uid, seed, role, now());
     data = await store.get(path);
   }
-  // The stored role is ALWAYS the real one; the view never reaches the database.
+  // The stored role is ALWAYS the real one; the view never reaches the database. A stale value
+  // (e.g. the removed "staff" role) differs from `role` and is rewritten here.
   if (data && data.role !== role) await users.setRole(token.uid, role);
 
   const profile = toUserProfile(token.uid, data ?? {});
   const email = profile.email || token.email || "";
   return {
     uid: token.uid,
-    // Students and staff cannot use a view at all (not even to lower themselves).
+    // Students cannot use a view at all (not even to lower themselves).
     role: role === "admin" ? effectiveRole(role, options.viewAs) : role,
     realRole: role,
     name: displayNameOf(profile.displayName || (seed.displayName ?? ""), email),

@@ -22,10 +22,10 @@ export function ChatScreen() {
   if (user && user.role !== "student") {
     return (
       <Message
-        title={he.chat.staffTitle}
-        body={he.chat.staffBody}
+        title={he.chat.adminTitle}
+        body={he.chat.adminBody}
         href="/admin"
-        cta={he.home.staffCta}
+        cta={he.home.adminCta}
       />
     );
   }

@@ -1,14 +1,11 @@
 // Admin access rules and request bodies (pure, shared by the routes and the client).
-// docs/phase-3-contract.md "Admin server": admin + staff can read; only admin can create/close
-// workshops and export. Everybody else gets 404 (the admin area does not exist for them).
+// docs/phase-3-contract.md "Admin server": only admin can read, create/close workshops and
+// export. Everybody else gets 404 (the admin area does not exist for them).
 import type { AdminErrorCode, ExportFile, UserRole, WorkshopStatus } from "@/lib/types";
 
-/** `read`: the admin pages (admin, staff). `manage`: create/close workshops, exports (admin). */
-export type AdminLevel = "read" | "manage";
-
-export function canAccessAdmin(role: UserRole, level: AdminLevel): boolean {
-  if (role === "admin") return true;
-  return role === "staff" && level === "read";
+/** The admin pages and every admin action (create/close workshops, exports): admin only. */
+export function canAccessAdmin(role: UserRole): boolean {
+  return role === "admin";
 }
 
 export const ADMIN_ERROR_STATUS: Record<AdminErrorCode, number> = {

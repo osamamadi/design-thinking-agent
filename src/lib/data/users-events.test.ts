@@ -37,8 +37,11 @@ describe("user repository", () => {
       researchConsent: { agreed: false, at: 20 },
       activeWorkshop: { id: "w1", name: "Spring" },
     });
-    await users.setRole("u1", "staff");
-    expect((await users.get("u1"))?.role).toBe("staff");
+    await users.setRole("u1", "student");
+    expect((await users.get("u1"))?.role).toBe("student");
+    // A stale stored "staff" (role removed on 2026-11-25) reads as a student.
+    await store.set(paths.user("u1"), { role: "staff" }, { merge: true });
+    expect((await users.get("u1"))?.role).toBe("student");
     expect(await users.get("nobody")).toBeNull();
   });
 });

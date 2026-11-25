@@ -62,8 +62,7 @@ export async function postFlow<T extends object>(
   return { ok: false, code: response.ok ? "unknown" : fromStatus(response.status) };
 }
 
-const isRole = (value: unknown): value is UserRole =>
-  value === "student" || value === "staff" || value === "admin";
+const isRole = (value: unknown): value is UserRole => value === "student" || value === "admin";
 
 const str = (value: unknown): value is string => typeof value === "string" && value.length > 0;
 

@@ -16,7 +16,6 @@ const VIEWS = ["list", "workshop", "team", "denied"] as const;
 type View = (typeof VIEWS)[number];
 const STATES = ["ready", "loading", "error", "empty"] as const;
 type State = (typeof STATES)[number];
-const ROLES = ["admin", "staff"] as const;
 const TABS = ["conversation", "stages", "work", "events"] as const;
 
 // Fixed "updated at" (no clock read during render).
@@ -26,7 +25,6 @@ const UPDATED_AT = Date.UTC(2026, 10, 25, 7, 0);
 export function AdminLab() {
   const [view, setView] = useState<View>("list");
   const [state, setState] = useState<State>("ready");
-  const [role, setRole] = useState<(typeof ROLES)[number]>("admin");
   const [tab, setTab] = useState<TeamTab>("conversation");
   const [stale, setStale] = useState(false);
   const [long, setLong] = useState(false);
@@ -40,7 +38,6 @@ export function AdminLab() {
     state === "loading" ? "loading" : state === "error" ? "error" : "ready";
   const empty = state === "empty";
   const error = stale && status === "ready" ? "unknown" : null;
-  const canManage = role === "admin";
   const refreshing: RefreshControlProps = {
     updatedAt: UPDATED_AT,
     refreshing: busy,
@@ -69,13 +66,6 @@ export function AdminLab() {
           }}
           onChange={setState}
         />
-        <Select
-          label={d.role}
-          value={role}
-          options={ROLES}
-          names={{ admin: he.roles.admin, staff: he.roles.staff }}
-          onChange={setRole}
-        />
         {view === "team" && (
           <Select
             label={d.screen}
@@ -99,22 +89,17 @@ export function AdminLab() {
           <WorkshopsView
             error={error}
             refreshing={refreshing}
-            create={
-              canManage
-                ? {
-                    pending: busy,
-                    error: failed ? he.admin.errors.unknown : null,
-                    created,
-                    onCreate: (name) =>
-                      setCreated({ ...workshops(long)[0], id: "new", name, joinCode: "Q4ZK8T" }),
-                    onDone: () => setCreated(null),
-                  }
-                : null
-            }
+            create={{
+              pending: busy,
+              error: failed ? he.admin.errors.unknown : null,
+              created,
+              onCreate: (name) =>
+                setCreated({ ...workshops(long)[0], id: "new", name, joinCode: "Q4ZK8T" }),
+              onDone: () => setCreated(null),
+            }}
             list={{
               status,
               workshops: list,
-              canManage,
               pendingId: busy ? "w2" : null,
               rowError: failed ? { id: "w1", message: he.admin.statusError } : null,
               onSetStatus: (id, next) => setStatuses((s) => ({ ...s, [id]: next })),
@@ -128,15 +113,11 @@ export function AdminLab() {
             data={pick(workshopDetail(long, empty))}
             refreshing={refreshing}
             onRetry={() => setState("ready")}
-            exports={
-              canManage
-                ? {
-                    pending: busy ? ("events" satisfies ExportFile) : null,
-                    error: failed ? he.admin.exportError : null,
-                    onExport: () => {},
-                  }
-                : null
-            }
+            exports={{
+              pending: busy ? ("events" satisfies ExportFile) : null,
+              error: failed ? he.admin.exportError : null,
+              onExport: () => {},
+            }}
           />
         ) : (
           <TeamView

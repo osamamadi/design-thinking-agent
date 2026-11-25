@@ -1,6 +1,6 @@
 // Student-flow logic behind POST /api/consent, /api/workshop/join and /api/team (server only,
 // framework-free: runs against the in-memory store in tests). The caller comes from
-// resolveCaller; staff and admin never use the join/team flow (`forbidden`).
+// resolveCaller; an admin never uses the join/team flow (`forbidden`).
 import type { Caller } from "@/lib/auth/session";
 import { createTeamRepository } from "@/lib/data/teams";
 import type { RandomInt } from "@/lib/data/codes";

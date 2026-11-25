@@ -63,8 +63,8 @@ describe("admin client", () => {
       );
     const ok = await fetchExport("w1", "events", token, csv);
     expect(ok.ok && ok.fileName).toBe("spring-events.csv");
-    const staff = () => json(404, { ok: false, code: "not_found" });
-    expect(await fetchExport("w1", "events", token, staff)).toEqual({
+    const denied = () => json(404, { ok: false, code: "not_found" });
+    expect(await fetchExport("w1", "events", token, denied)).toEqual({
       ok: false,
       code: "not_found",
     });

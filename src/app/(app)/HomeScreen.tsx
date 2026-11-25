@@ -6,16 +6,16 @@ import type { LoadStatus } from "@/lib/types";
 import { useAuth, useMyTeam, useProject } from "@/lib/hooks";
 import { page } from "@/components/motion";
 import { TopBar } from "@/components/shell/TopBar";
+import { AdminCard } from "@/components/home/AdminCard";
 import { Greeting } from "@/components/home/Greeting";
 import { ProgressSummary } from "@/components/home/ProgressSummary";
-import { StaffCard } from "@/components/home/StaffCard";
 import { TeamProjectCard } from "@/components/home/TeamProjectCard";
 import { MAX_TEAM_SIZE_UI } from "@/components/team/limits";
 import { TeamCodeNote } from "@/components/team/TeamCodeNote";
 
 export function HomeScreen() {
   const { user } = useAuth();
-  const staff = user?.role === "staff" || user?.role === "admin";
+  const admin = user?.role === "admin";
   return (
     <div className="flex h-full min-h-0 flex-col">
       <TopBar className="lg:hidden" />
@@ -29,9 +29,9 @@ export function HomeScreen() {
           <Greeting
             name={user?.displayName ?? null}
             loading={!user}
-            sub={staff ? he.home.staffSub : he.home.sub}
+            sub={admin ? he.home.adminSub : he.home.sub}
           />
-          {staff ? <StaffCard /> : <StudentHome />}
+          {admin ? <AdminCard /> : <StudentHome />}
         </motion.div>
       </div>
     </div>

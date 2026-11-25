@@ -1,5 +1,5 @@
 // Which student-flow screen comes next (pure; used by useStudentFlow).
-// staff/admin -> ready; student: consent -> workshop -> team -> ready.
+// admin -> ready; student: consent -> workshop -> team -> ready.
 import type { LoadStatus, UseStudentFlowResult, UserProfile } from "@/lib/types";
 
 export interface FlowStepInput {
@@ -14,7 +14,7 @@ export interface FlowStepInput {
 export function flowStep(input: FlowStepInput): UseStudentFlowResult {
   const { user } = input;
   if (!user) return { status: "loading", step: "consent" };
-  if (user.role === "staff" || user.role === "admin") return { status: "ready", step: "ready" };
+  if (user.role === "admin") return { status: "ready", step: "ready" };
   if (!user.researchConsent) {
     // A brand-new user is "student" until the server set the role: wait for /api/session so a
     // new lecturer is never sent to the consent screen.

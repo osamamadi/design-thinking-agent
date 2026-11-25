@@ -97,10 +97,10 @@ export const he = {
     yesterday: "אתמול",
     userMenu: "החשבון שלכם",
   },
-  // "View as" (real admin only): look at the app as staff / a student with the same account.
+  // "View as" (real admin only): look at the app as a student with the same account.
   viewAs: {
     label: "צפייה כ…",
-    options: { admin: "מנהל", staff: "צוות", student: "סטודנט" },
+    options: { admin: "מנהל", student: "סטודנט" },
     hint: "רק מוריד הרשאות. מה שתעשו בתצוגת סטודנט נשמר באמת.",
     banner: (role: string) => `צופה כ: ${role}`,
     bannerLabel: "תצוגה מוגבלת",
@@ -108,7 +108,6 @@ export const he = {
   },
   roles: {
     student: "חשבון סטודנט",
-    staff: "חשבון צוות הוראה",
     admin: "חשבון מנהל",
   },
   flow: {
@@ -205,7 +204,7 @@ export const he = {
     night: "לילה טוב",
     greeting: (part: string, name: string) => `${part}, ${name}`,
     sub: "על מה הצוות חושב היום?",
-    staffSub: "מה קורה היום בסדנאות?",
+    adminSub: "מה קורה היום בסדנאות?",
     teamLabel: "הצוות",
     continueCta: "ממשיכים לפרויקט",
     lastActive: (when: string) => `פעילות אחרונה: ${when}`,
@@ -214,9 +213,9 @@ export const he = {
     noTeamBody: "פתחו צוות או הצטרפו לצוות עם קוד, והפרויקט יחכה לכם כאן.",
     noTeamCta: "בחירת צוות",
     teamError: "לא הצלחנו לטעון את הצוות.",
-    staffTitle: "ניהול הסדנאות",
-    staffBody: "פותחים סדנה, משתפים את קוד ההצטרפות ועוקבים אחרי הצוותים בזמן אמת.",
-    staffCta: "למסך הניהול",
+    adminTitle: "ניהול הסדנאות",
+    adminBody: "פותחים סדנה, משתפים את קוד ההצטרפות ועוקבים אחרי הצוותים בזמן אמת.",
+    adminCta: "למסך הניהול",
     progressTitle: "ההתקדמות שלכם",
     progressNote: "נקודות החשיבה מגיעות על תשובות מנומקות, לא על כמות הודעות.",
     thinkingPoints: "נקודות חשיבה",
@@ -269,8 +268,8 @@ export const he = {
     tooLong: (max: string) => `ההודעה ארוכה מ‑${max} תווים. קצרו אותה כדי לשלוח.`,
     noTeamTitle: "עוד אין לכם צוות",
     noTeamBody: "הפרויקט שייך לצוות. בחרו צוות כדי להתחיל.",
-    staffTitle: "המסך הזה לצוותי הסטודנטים",
-    staffBody: "את השיחות של הצוותים אפשר לראות במסך הניהול.",
+    adminTitle: "המסך הזה לצוותי הסטודנטים",
+    adminBody: "את השיחות של הצוותים אפשר לראות במסך הניהול.",
     composerLabel: "הודעה למלווה",
     composerPlaceholder: "כתבו את המחשבה שלכם…",
     composerHint: "Enter לשליחה, Shift+Enter לשורה חדשה",
@@ -344,7 +343,7 @@ export const he = {
   artifacts: {
     title: "העבודה שלנו",
     readOnlyHint: "כאן רק קוראים. כדי לשנות משהו, ספרו למלווה בצ׳אט.",
-    staffHint: "מה שהצוות שמר עד עכשיו, לקריאה בלבד.",
+    adminHint: "מה שהצוות שמר עד עכשיו, לקריאה בלבד.",
     open: "העבודה שלנו",
     openUnread: "העבודה שלנו, יש עדכון חדש",
     collapse: "הסתרת העבודה שלנו",
@@ -352,7 +351,7 @@ export const he = {
     emptyTitle: "הקיר עוד ריק",
     emptyBody:
       "כשתכתבו למלווה על הפרסונה, הבעיה והרעיונות שלכם, הם ייתלו כאן. הכול נשמר במילים שלכם.",
-    staffEmpty: "הצוות עוד לא שמר תוצרים.",
+    adminEmpty: "הצוות עוד לא שמר תוצרים.",
     loadError: "לא הצלחנו לטעון את העבודה שלכם.",
     updated: "עודכן",
     announce: (what: string) => `העבודה שלנו עודכנה: ${what}`,
@@ -364,7 +363,7 @@ export const he = {
       ratings: "הדירוג של הצוות",
       chosenIdea: "הרעיון שבחרתם",
     },
-    staffSections: { chosenIdea: "הרעיון שהצוות בחר" },
+    adminSections: { chosenIdea: "הרעיון שהצוות בחר" },
     showMore: "הצגת הכול",
     showLess: "הצגה מקוצרת",
     personaBlank: "הפרסונה נשמרה בלי טקסט.",
@@ -382,7 +381,7 @@ export const he = {
           : team === 0
             ? `${total} רעיונות של המלווה`
             : `${total} רעיונות, ${team} מהם שלכם`,
-    ideasCountStaff: (total: number, team: number) =>
+    ideasCountAdmin: (total: number, team: number) =>
       total === 1 ? "רעיון אחד" : `${total} רעיונות, ${team} של הצוות`,
     ideaNumber: (n: number) => `רעיון ${n}`,
     teamIdea: "רעיון של הצוות",
@@ -507,8 +506,6 @@ export const he = {
     statusError: "לא הצלחנו לעדכן את הסדנה. נסו שוב.",
     emptyTitle: "עוד אין סדנאות",
     emptyAdmin: "פתחו סדנה ראשונה ושתפו את קוד ההצטרפות עם הסטודנטים.",
-    emptyStaff: "כשמנהל יפתח סדנה, היא תופיע כאן.",
-    readOnly: "יש לכם הרשאת צפייה. פתיחה, סגירה וייצוא נעשים בחשבון מנהל.",
     loadError: "לא הצלחנו לטעון את הסדנאות.",
     workshopError: "לא הצלחנו לטעון את הסדנה.",
     teamError: "לא הצלחנו לטעון את הצוות.",
@@ -602,7 +599,6 @@ export const he = {
   dev: {
     adminTitle: "תצוגת ניהול",
     view: "תצוגה",
-    role: "תפקיד",
     views: { list: "סדנאות", workshop: "סדנה", team: "צוות", denied: "סטודנט (404)" },
     staleBanner: "רענון נכשל",
     title: "מעבדת גיימיפיקציה",

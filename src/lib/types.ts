@@ -22,8 +22,8 @@ export const BADGE_IDS = [
 ] as const;
 export type BadgeId = (typeof BADGE_IDS)[number];
 
-/** Set by the server from ADMIN_EMAILS / STAFF_EMAILS; the client can never write it. */
-export type UserRole = "student" | "staff" | "admin";
+/** Set by the server from ADMIN_EMAILS; the client can never write it. */
+export type UserRole = "student" | "admin";
 
 /** The student's research choice (docs/phase-3-contract.md). Written by POST /api/consent only. */
 export interface ResearchConsent {
@@ -342,7 +342,7 @@ export type LoadStatus = "loading" | "ready" | "error";
 
 /** useAuth().user: the profile with the EFFECTIVE role (see SessionResult) + the real one. */
 export interface AuthUser extends UserProfile {
-  /** The real (stored) role; differs from `role` only while an admin views as staff/student. */
+  /** The real (stored) role; differs from `role` only while an admin views as a student. */
   realRole: UserRole;
 }
 
@@ -433,7 +433,7 @@ export type TeamActionResult = FlowResult<{ teamId: string; projectId: string }>
 
 export interface UseStudentFlowResult {
   status: LoadStatus;
-  /** The next screen the student must complete; "ready" = the app is open. Staff and admin are always "ready". */
+  /** The next screen the student must complete; "ready" = the app is open. Admins are always "ready". */
   step: FlowStep;
 }
 
@@ -507,7 +507,7 @@ export interface UseAdminResult<T> {
 }
 
 export interface UseAdminActionsResult {
-  /** admin only; staff get { ok: false, code: "not_found" } */
+  /** admin only; everyone else gets { ok: false, code: "not_found" } */
   createWorkshop: (name: string) => Promise<AdminResult<{ workshop: AdminWorkshopSummary }>>;
   setWorkshopStatus: (id: string, status: WorkshopStatus) => Promise<AdminResult>;
   /** Fetches the CSV with the ID token and saves it through the browser (admin only). */

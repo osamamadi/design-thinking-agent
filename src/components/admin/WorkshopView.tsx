@@ -18,8 +18,7 @@ export interface WorkshopViewProps {
   error: AdminErrorCode | null;
   data: AdminWorkshopDetail | null;
   refreshing: RefreshControlProps;
-  /** null for staff: no export controls at all. */
-  exports: ExportPanelProps | null;
+  exports: ExportPanelProps;
   onRetry: () => void;
 }
 
@@ -97,7 +96,7 @@ export function WorkshopView({
             )}
           </section>
 
-          {exports && <ExportPanel {...exports} />}
+          <ExportPanel {...exports} />
         </>
       )}
     </AdminPage>

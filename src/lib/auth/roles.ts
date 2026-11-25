@@ -1,11 +1,10 @@
-// Role assignment from server env vars (pure). ADMIN_EMAILS / STAFF_EMAILS are comma-separated,
-// case-insensitive and trimmed; admin wins over staff; everyone else is a student. The client can
+// Role assignment from a server env var (pure). ADMIN_EMAILS is comma-separated,
+// case-insensitive and trimmed; everyone else is a student. The client can
 // never choose its role: only the server writes users/{uid}.role (src/lib/auth/session.ts).
 import type { UserRole } from "@/lib/types";
 
 export interface RoleEnv {
   ADMIN_EMAILS?: string;
-  STAFF_EMAILS?: string;
 }
 
 /** The subset of a decoded Firebase ID token that decides the role. */
@@ -28,11 +27,10 @@ export function roleForEmail(email: string | null | undefined, env: RoleEnv): Us
   const normalized = (email ?? "").trim().toLowerCase();
   if (!normalized) return "student";
   if (parseEmailList(env.ADMIN_EMAILS).has(normalized)) return "admin";
-  if (parseEmailList(env.STAFF_EMAILS).has(normalized)) return "staff";
   return "student";
 }
 
-/** Only a VERIFIED email can grant admin/staff; anything else is a student. */
+/** Only a VERIFIED email can grant admin; anything else is a student. */
 export function roleForToken(token: RoleToken, env: RoleEnv): UserRole {
   return token.email_verified === true ? roleForEmail(token.email, env) : "student";
 }

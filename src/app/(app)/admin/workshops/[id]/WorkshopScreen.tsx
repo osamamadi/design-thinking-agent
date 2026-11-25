@@ -11,10 +11,14 @@ import { AdminGate, AdminNotFound } from "../../AdminGate";
 
 export function WorkshopScreen() {
   const { id } = useParams<{ id: string }>();
-  return <AdminGate>{(canManage) => <Workshop id={id} canManage={canManage} />}</AdminGate>;
+  return (
+    <AdminGate>
+      <Workshop id={id} />
+    </AdminGate>
+  );
 }
 
-function Workshop({ id, canManage }: { id: string; canManage: boolean }) {
+function Workshop({ id }: { id: string }) {
   const { status, error, data, refresh } = useAdminWorkshop(id);
   const { downloadExport } = useAdminActions();
   const tracker = useRefreshTracker(data, error, refresh);
@@ -38,11 +42,7 @@ function Workshop({ id, canManage }: { id: string; canManage: boolean }) {
       data={data}
       refreshing={tracker}
       onRetry={refresh}
-      exports={
-        canManage
-          ? { pending: exporting, error: exportError, onExport: (f) => void onExport(f) }
-          : null
-      }
+      exports={{ pending: exporting, error: exportError, onExport: (f) => void onExport(f) }}
     />
   );
 }

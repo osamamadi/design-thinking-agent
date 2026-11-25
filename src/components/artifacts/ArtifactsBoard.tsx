@@ -11,14 +11,14 @@ import { RatingsBody } from "./RatingsBody";
 import { Section } from "./Section";
 import { ideaCounts, ideaNumbers, presentKeys, type ArtifactKey } from "./logic";
 
-export type BoardAudience = "team" | "staff";
+export type BoardAudience = "team" | "admin";
 
 export interface ArtifactsBoardProps {
   status: LoadStatus;
   artifacts: Artifacts | null | undefined;
   /** Sections to mark "updated" (from useArtifactUpdates). */
   updated?: ReadonlySet<ArtifactKey>;
-  /** "team" = the chat panel (talk-to-the-companion copy); "staff" = the admin team view. */
+  /** "team" = the chat panel (talk-to-the-companion copy); "admin" = the admin team view. */
   audience?: BoardAudience;
   onRetry?: () => void;
   /** Admin page width: the ideas board gets more columns. */
@@ -101,7 +101,7 @@ export function ArtifactsBoard(props: ArtifactsBoardProps) {
           meta={
             audience === "team"
               ? a.ideasCount(counts.total, counts.team)
-              : a.ideasCountStaff(counts.total, counts.team)
+              : a.ideasCountAdmin(counts.total, counts.team)
           }
           updated={updated.has("ideas")}
         >
@@ -127,7 +127,7 @@ export function ArtifactsBoard(props: ArtifactsBoardProps) {
         <Section
           {...common}
           kind="chosenIdea"
-          title={audience === "staff" ? a.staffSections.chosenIdea : a.sections.chosenIdea}
+          title={audience === "admin" ? a.adminSections.chosenIdea : a.sections.chosenIdea}
           updated={updated.has("chosenIdea")}
         >
           <ChosenIdeaBody
@@ -158,7 +158,7 @@ function BoardEmpty({ audience }: { audience: BoardAudience }) {
           <p className="text-sm text-muted text-balance">{a.emptyBody}</p>
         </div>
       ) : (
-        <p className="text-sm text-muted">{a.staffEmpty}</p>
+        <p className="text-sm text-muted">{a.adminEmpty}</p>
       )}
     </div>
   );

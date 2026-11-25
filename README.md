@@ -122,7 +122,11 @@ are listed below. Get the values from the project owner; do not paste them in ch
 | `GEMINI_API_KEY`        | Google AI Studio key (https://aistudio.google.com/apikey)                                       |
 | `GEMINI_MODEL`          | Model id, read from here and never hardcoded; use any model your key can access                 |
 | `ADMIN_EMAILS`          | Comma-separated emails that get the `admin` role (case-insensitive, verified Google email only) |
-| `STAFF_EMAILS`          | Comma-separated emails that get the read-only `staff` role (admin wins if listed in both)       |
+
+There are exactly two roles: `admin` (from `ADMIN_EMAILS`) and `student` (everyone else). The former `staff` role and
+its `STAFF_EMAILS` variable were removed on 2026-11-25: the variable is no longer read (it can be deleted from
+`.env.local` and Vercel), and a stored `users/{uid}.role` of `"staff"` is read as `student` and rewritten on the next
+sign-in.
 
 The same names must be set in the Vercel project (Production) for the deployed site. Two Vercel-only settings are also
 needed, otherwise `/api/chat` answers 500 (`firebase-admin` loads the ES-only `jose` package through `require()`):
@@ -155,17 +159,17 @@ The first sign-in shows the onboarding slider; later sign-ins skip it.
 ### Admin API
 
 The `/admin` pages read everything through these routes (ID token in `Authorization: Bearer <token>`, `Cache-Control: no-store`).
-A missing or invalid token answers 401; a signed-in user whose role is too low answers 404 `{ ok: false, code: "not_found" }`.
-Roles come from `ADMIN_EMAILS` / `STAFF_EMAILS` (above).
+A missing or invalid token answers 401; a signed-in user who is not an admin answers 404 `{ ok: false, code: "not_found" }`.
+The admin role comes from `ADMIN_EMAILS` (above).
 
-| Route                                                                  | Method | Role         |
-| ---------------------------------------------------------------------- | ------ | ------------ |
-| `/api/admin/workshops`                                                 | GET    | admin, staff |
-| `/api/admin/workshops` `{ name }` (1-80 characters)                    | POST   | admin        |
-| `/api/admin/workshops/[id]`                                            | GET    | admin, staff |
-| `/api/admin/workshops/[id]` `{ status: "open" \| "closed" }`           | PATCH  | admin        |
-| `/api/admin/teams/[id]`                                                | GET    | admin, staff |
-| `/api/admin/workshops/[id]/export?file=messages\|events\|participants` | GET    | admin        |
+| Route                                                                  | Method | Role  |
+| ---------------------------------------------------------------------- | ------ | ----- |
+| `/api/admin/workshops`                                                 | GET    | admin |
+| `/api/admin/workshops` `{ name }` (1-80 characters)                    | POST   | admin |
+| `/api/admin/workshops/[id]`                                            | GET    | admin |
+| `/api/admin/workshops/[id]` `{ status: "open" \| "closed" }`           | PATCH  | admin |
+| `/api/admin/teams/[id]`                                                | GET    | admin |
+| `/api/admin/workshops/[id]/export?file=messages\|events\|participants` | GET    | admin |
 
 The exports are UTF-8 CSV files with a BOM (Excel shows Hebrew correctly). They contain only students who agreed to the
 research, with stable codes (`P001`, `T01`) instead of names, emails and ids. Message text is exported as written: a
@@ -173,16 +177,17 @@ name a student typed inside a message is not removed.
 
 ### View as (admin testing)
 
-A real admin (from `ADMIN_EMAILS`) can look at the app as staff or as a student with his own Google account: the
-"צפייה כ…" control at the bottom of the sidebar (also in the mobile menu) switches between Admin / Staff / Student, and an
+A real admin (from `ADMIN_EMAILS`) can look at the app as a student with his own Google account: the
+"צפייה כ…" control at the bottom of the sidebar (also in the mobile menu) switches between Admin / Student, and an
 amber "צופה כ: …" strip stays on every screen while the view is not Admin (one click goes back). The choice is kept per
 browser (`localStorage` key `dt-view-as`) and is cleared on sign-out.
 
 - It only LOWERS privileges. Every API call sends the header `x-view-as`; the server honours it only when the caller's
-  real role is admin and uses the lower of the two roles for every check. Staff and students sending it get nothing.
+  real role is admin and uses the lower of the two roles for every check. Students sending it get nothing.
+  Only `admin` and `student` are valid views; anything else (including a leftover `staff` from before 2026-11-25, in the
+  header or in `dt-view-as`) is ignored, and the client removes such a stored value.
   `users/{uid}.role` always stores the real role. `POST /api/session` answers `{ role, realRole }` (effective + real).
-- Staff view: the admin pages are read-only; creating/closing workshops and exports answer 404.
-  Student view: every admin route answers 404, and the student flow (consent, join, team, chat) works as for a student.
+- Student view: every admin route answers 404, and the student flow (consent, join, team, chat) works as for a student.
 - Data created in student view is REAL: the consent choice, the workshop and team membership, and the chat messages are
   saved on the admin's own account and show up in the workshop (and in the exports, if he agreed to the research).
 

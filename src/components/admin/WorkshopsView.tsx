@@ -1,6 +1,5 @@
 "use client";
 
-import { Eye } from "lucide-react";
 import { he } from "@/i18n/he";
 import type { AdminErrorCode } from "@/lib/types";
 import { AdminPage, RefreshControl, StaleBanner, type RefreshControlProps } from "./AdminPage";
@@ -11,11 +10,10 @@ export interface WorkshopsViewProps {
   list: WorkshopListProps;
   error: AdminErrorCode | null;
   refreshing: RefreshControlProps;
-  /** null for staff: no create form, a read-only note instead. */
-  create: CreateWorkshopProps | null;
+  create: CreateWorkshopProps;
 }
 
-/** /admin: create (admin), then every workshop, newest first. */
+/** /admin: create, then every workshop, newest first. */
 export function WorkshopsView({ list, error, refreshing, create }: WorkshopsViewProps) {
   return (
     <AdminPage barTitle={he.admin.title} width="md">
@@ -24,14 +22,7 @@ export function WorkshopsView({ list, error, refreshing, create }: WorkshopsView
         {list.status === "ready" && <RefreshControl {...refreshing} />}
       </header>
 
-      {create ? (
-        <CreateWorkshop {...create} />
-      ) : (
-        <p className="flex items-start gap-2 text-sm text-muted">
-          <Eye aria-hidden className="mt-0.5 size-4 shrink-0" />
-          {he.admin.readOnly}
-        </p>
-      )}
+      <CreateWorkshop {...create} />
 
       <StaleBanner error={list.status === "ready" ? error : null} />
       <WorkshopList {...list} />

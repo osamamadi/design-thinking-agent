@@ -27,10 +27,16 @@ export function requestHeaders(token: string): Record<string, string> {
   return authHeaders(token, current);
 }
 
-/** The stored view, or null (none / unreadable storage). */
+/**
+ * The stored view, or null (none / unreadable storage). A stored value that is not a valid
+ * override (e.g. the removed "staff" view, or garbage) is removed so it never comes back.
+ */
 export function readStoredViewAs(): ViewAs | null {
   try {
-    return viewAsOverride(parseViewAs(localStorage.getItem(VIEW_AS_STORAGE_KEY)));
+    const raw = localStorage.getItem(VIEW_AS_STORAGE_KEY);
+    const view = viewAsOverride(parseViewAs(raw));
+    if (raw !== null && !view) localStorage.removeItem(VIEW_AS_STORAGE_KEY);
+    return view;
   } catch {
     return null;
   }
