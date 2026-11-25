@@ -4,3 +4,4 @@ export { useMyTeam, useProject } from "./team";
 export { useChat } from "./chat";
 export { useStageActions } from "./stage";
 export { useFlowActions, useStudentFlow } from "./flow";
+export { useAdminActions, useAdminTeam, useAdminWorkshop, useAdminWorkshops } from "./admin";

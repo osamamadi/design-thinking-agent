@@ -35,6 +35,8 @@ export interface MessageRepository {
   saveCompanion(ref: ProjectRef, input: CompanionMessageInput): Promise<Message>;
   /** The newest `limit` messages, oldest first (ready to send as model history). */
   listRecent(ref: ProjectRef, limit?: number): Promise<Message[]>;
+  /** Every message of the project, oldest first (admin views and exports). */
+  listAll(ref: ProjectRef): Promise<Message[]>;
 }
 
 export function studentMessageDoc(input: StudentMessageInput) {
@@ -78,6 +80,12 @@ export function createMessageRepository(store: DocStore): MessageRepository {
         limit,
       });
       return rows.map((row) => toMessage(row.id, row.data)).reverse();
+    },
+    async listAll(ref) {
+      const rows = await store.list(paths.messages(ref));
+      return rows
+        .map((row) => toMessage(row.id, row.data))
+        .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
     },
   };
 }

@@ -49,6 +49,8 @@ export interface TeamRepository {
   listForUser(uid: string): Promise<Team[]>;
   /** Teams of a workshop, oldest first. */
   listForWorkshop(workshopId: string): Promise<Team[]>;
+  /** Every team (admin: team counts per workshop), oldest first. */
+  listAll(): Promise<Team[]>;
 }
 
 const byCreated = (a: Team, b: Team) => a.createdAt - b.createdAt || a.id.localeCompare(b.id);
@@ -185,6 +187,10 @@ export function createTeamRepository(
       const rows = await store.list(paths.teams(), {
         where: [{ field: "workshopId", op: "==", value: workshopId }],
       });
+      return rows.map((row) => toTeam(row.id, row.data)).sort(byCreated);
+    },
+    async listAll() {
+      const rows = await store.list(paths.teams());
       return rows.map((row) => toTeam(row.id, row.data)).sort(byCreated);
     },
   };

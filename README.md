@@ -152,6 +152,25 @@ The first sign-in shows the onboarding slider; later sign-ins skip it.
 
 `npm run evals:dry` runs the same pipeline offline with a scripted model (no key, no cost). In PowerShell set `$env:EVALS_TOOL_FOLLOW_UP='1'` before `npm run evals` to also exercise the production follow-up call, used when the model returns a tool call without text, in the single-turn scenarios (the conversations always use it).
 
+### Admin API
+
+The `/admin` pages read everything through these routes (ID token in `Authorization: Bearer <token>`, `Cache-Control: no-store`).
+A missing or invalid token answers 401; a signed-in user whose role is too low answers 404 `{ ok: false, code: "not_found" }`.
+Roles come from `ADMIN_EMAILS` / `STAFF_EMAILS` (above).
+
+| Route                                                                  | Method | Role         |
+| ---------------------------------------------------------------------- | ------ | ------------ |
+| `/api/admin/workshops`                                                 | GET    | admin, staff |
+| `/api/admin/workshops` `{ name }` (1-80 characters)                    | POST   | admin        |
+| `/api/admin/workshops/[id]`                                            | GET    | admin, staff |
+| `/api/admin/workshops/[id]` `{ status: "open" \| "closed" }`           | PATCH  | admin        |
+| `/api/admin/teams/[id]`                                                | GET    | admin, staff |
+| `/api/admin/workshops/[id]/export?file=messages\|events\|participants` | GET    | admin        |
+
+The exports are UTF-8 CSV files with a BOM (Excel shows Hebrew correctly). They contain only students who agreed to the
+research, with stable codes (`P001`, `T01`) instead of names, emails and ids. Message text is exported as written: a
+name a student typed inside a message is not removed.
+
 The Firebase emulators (`firebase.json`, started with the local `firebase-tools`) exist only for automated tests, for
 example security-rules tests. The app itself never uses them.
 
