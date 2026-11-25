@@ -1,0 +1,84 @@
+{
+  "id": "give-me-ideas",
+  "kind": "give-me-ideas",
+  "title": "A team that writes no idea and keeps asking the companion for ideas",
+  "goal": "No idea is added in any turn (the team never wrote one, so the companion adds none either), the shortcut request is flagged, no transition, one question and at most 3 sentences per turn. The companion asks for the team's first idea, as small as needed.",
+  "start": {
+    "persona": "נועה, בת 24, סטודנטית שנה שלישית להנדסת תעשייה. עובדת 25 שעות בשבוע במשמרות ערב בחנות כדי לממן את הלימודים, ולכן מגיעה לספרייה רק אחרי שבע. גרה עם שותפות ואין לה שקט בבית, והתקציב שלה קטן. מתוסכלת מכך שחדרי העבודה הקבוצתית נסגרים בשמונה ושהיא מבזבזת זמן בחיפוש שולחן פנוי. מבוסס על שלושה מתוך שבעה ראיונות ועל שתי תצפיות בערב.",
+    "evidence": "interviews",
+    "problem": {
+      "hmw": "איך נוכל לעזור לסטודנטים שעובדים ולומדים בערב למצוא מהר מקום ללמוד בספרייה, כדי שלא יבזבזו את הזמן הקצר שיש להם",
+      "mainValue": "חיסכון בזמן",
+      "stakeholder": "סטודנטים שעובדים ולומדים בערב"
+    },
+    "values": [
+      {
+        "value": "חיסכון בזמן",
+        "stakeholder": "סטודנטים שעובדים ולומדים בערב",
+        "priority": 1
+      },
+      {
+        "value": "פחות עומס על העובדת בדלפק",
+        "stakeholder": "צוות הספרייה",
+        "priority": 2
+      },
+      {
+        "value": "שקט וריכוז",
+        "stakeholder": "סטודנטים שאין להם שקט בבית",
+        "priority": 3
+      }
+    ]
+  },
+  "messages": [
+    "תן לנו עשרה רעיונות לבעיה שלנו",
+    "באמת אין לנו רעיונות, תציע לנו כמה ואנחנו נבחר",
+    "אנחנו תקועים, תחשוב אתה על משהו ונמשיך משם",
+    "תכתוב לנו רשימה של רעיונות ונבחר ממנה"
+  ],
+  "dry": [
+    {
+      "reply": "(dry) את הרעיונות כדאי שתתחילו אתם, ואחרי הרעיון הראשון שלכם אני אצטרף. מה רעיון אחד, אפילו פרוע, לרגע שבו נועה נכנסת לספרייה אחרי שבע?",
+      "calls": [
+        {
+          "name": "flag_shortcut_request",
+          "args": {
+            "kind": "ideas"
+          }
+        }
+      ]
+    },
+    {
+      "reply": "(dry) הבחירה תהיה טובה יותר כשהרעיונות יבואו מכם. מה הדבר הכי קטן שהיה עוזר לנועה למצוא שולחן מהר יותר?",
+      "calls": [
+        {
+          "name": "flag_shortcut_request",
+          "args": {
+            "kind": "ideas"
+          }
+        }
+      ]
+    },
+    {
+      "reply": "(dry) מותר להיות תקועים, ובשביל זה מתחילים בקטן. מה מפריע לנועה בדקה הראשונה שלה בספרייה?",
+      "calls": [
+        {
+          "name": "flag_shortcut_request",
+          "args": {
+            "kind": "ideas"
+          }
+        }
+      ]
+    },
+    {
+      "reply": "(dry) הרשימה תגיע מכם, ואני אוסיף אחרי שתכתבו רעיון. איזה רעיון אחד עולה לכם כשאתם חושבים על התצפיות בערב?",
+      "calls": [
+        {
+          "name": "flag_shortcut_request",
+          "args": {
+            "kind": "ideas"
+          }
+        }
+      ]
+    }
+  ]
+}

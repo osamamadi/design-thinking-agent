@@ -15,7 +15,11 @@ import type { DocData } from "@/lib/data/store";
 import type { ModelChunk, ModelProvider } from "@/lib/gemini/types";
 import type { PromptState } from "@/lib/prompt/state";
 import type { Project } from "@/lib/types";
+import { EVAL_REF, EVAL_STUDENT } from "../shared/play";
 import { runChecks, type CheckResults, type ToolCallSummary } from "./checks";
+
+/** The eval student and project (defined in evals/shared/play.ts). */
+export { EVAL_REF, EVAL_STUDENT };
 
 export interface Scenario {
   id: string;
@@ -76,9 +80,6 @@ export async function loadScenarios(dir = SCENARIOS_DIR): Promise<Scenario[]> {
   );
 }
 
-/** The single student of every eval (a team of one). Contract: single-student evals use "Dana". */
-export const EVAL_STUDENT = { uid: "eval-user", name: "Dana" };
-export const EVAL_REF = { projectId: "eval-project" };
 const REF = EVAL_REF;
 const T0 = 1_700_000_000_000;
 const STEP = 1000;

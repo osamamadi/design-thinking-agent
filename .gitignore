@@ -52,3 +52,6 @@ database-debug.log
 # never publish
 public/templates/sela-form.pdf
 .claude/settings.local.json
+
+# real eval runs (checkpoint + full reply report)
+/evals/reports/

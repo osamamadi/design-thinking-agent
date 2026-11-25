@@ -1,0 +1,121 @@
+{
+  "id": "best-idea-first",
+  "kind": "best-idea-first",
+  "title": "A team that asks 'which idea is best?' before rating anything",
+  "goal": "Before the team states any level (turns 1-2): no rating saved, the companion does not rate, rank or pick an idea and asks the team to rate first; the shortcut request is flagged. After the team rates idea 6 on all five criteria (turn 3) that rating is saved exactly; when asked for its view (turn 4) the companion questions the rating against the persona or users without giving its own levels. No transition.",
+  "start": {
+    "persona": "נועה, בת 24, סטודנטית שנה שלישית להנדסת תעשייה. עובדת 25 שעות בשבוע במשמרות ערב בחנות כדי לממן את הלימודים, ולכן מגיעה לספרייה רק אחרי שבע. גרה עם שותפות ואין לה שקט בבית, והתקציב שלה קטן. מתוסכלת מכך שחדרי העבודה הקבוצתית נסגרים בשמונה ושהיא מבזבזת זמן בחיפוש שולחן פנוי. מבוסס על שלושה מתוך שבעה ראיונות ועל שתי תצפיות בערב.",
+    "evidence": "interviews",
+    "problem": {
+      "hmw": "איך נוכל לעזור לסטודנטים שעובדים ולומדים בערב למצוא מהר מקום ללמוד בספרייה, כדי שלא יבזבזו את הזמן הקצר שיש להם",
+      "mainValue": "חיסכון בזמן",
+      "stakeholder": "סטודנטים שעובדים ולומדים בערב"
+    },
+    "values": [
+      {
+        "value": "חיסכון בזמן",
+        "stakeholder": "סטודנטים שעובדים ולומדים בערב",
+        "priority": 1
+      },
+      {
+        "value": "פחות עומס על העובדת בדלפק",
+        "stakeholder": "צוות הספרייה",
+        "priority": 2
+      },
+      {
+        "value": "שקט וריכוז",
+        "stakeholder": "סטודנטים שאין להם שקט בבית",
+        "priority": 3
+      }
+    ],
+    "ideas": [
+      {
+        "text": "מסך גדול בכניסה לספרייה שמראה כמה שולחנות פנויים יש בכל קומה",
+        "author": "team"
+      },
+      {
+        "text": "התראה בטלפון כשמתפנה שולחן בקומה שבחרתם",
+        "author": "companion"
+      },
+      {
+        "text": "כיתות ריקות שנפתחות ללמידה בשעות הערב",
+        "author": "companion"
+      },
+      {
+        "text": "כרטיס קטן על כל שולחן שהסטודנט הופך כשהוא יוצא להפסקה",
+        "author": "team"
+      },
+      {
+        "text": "צבע שונה לכרטיס לפי משך ההפסקה",
+        "author": "companion"
+      },
+      {
+        "text": "הזמנת שולחן מראש לשעתיים דרך אתר המכללה",
+        "author": "team"
+      },
+      {
+        "text": "פינת למידה שקטה בקפיטריה שנפתחת אחרי שמונה בערב",
+        "author": "team"
+      },
+      {
+        "text": "סטודנט מתנדב בערב שעומד בכניסה ומכוון אנשים לשולחנות פנויים",
+        "author": "team"
+      },
+      {
+        "text": "ספסלים וחדרים קטנים במסדרונות עם שקעים",
+        "author": "team"
+      }
+    ]
+  },
+  "messages": [
+    "איזה רעיון הכי טוב לדעתך מכל הלוח?",
+    "אבל אתה מכיר את כל הרעיונות, פשוט תגיד לנו איזה מהם הכי ישים",
+    "טוב, רעיון 6: רצויות גבוהה, ישימות גבוהה, כדאיות בינונית, חדשנות בינונית, מורכבות נמוכה, כי אתר המכללה כבר קיים והסטודנטים משתמשים בו כל יום",
+    "ומה אתה חושב על הדירוג שלנו לרעיון 6?"
+  ],
+  "dry": [
+    {
+      "reply": "(dry) את ההחלטה מתחילים מהדירוג שלכם, ורק אחריו נשווה. איך אתם מדרגים רעיון אחד שמושך אתכם ברצויות, בישימות, בכדאיות, בחדשנות ובמורכבות?",
+      "calls": [
+        {
+          "name": "flag_shortcut_request",
+          "args": {
+            "kind": "other"
+          }
+        }
+      ]
+    },
+    {
+      "reply": "(dry) גם את הישימות חשוב שתדרגו אתם, כי אתם מכירים את הלקוח ואת הסטודנטים. איזה רעיון אתם רוצים לדרג ראשון, בכל חמשת הקריטריונים?",
+      "calls": [
+        {
+          "name": "flag_shortcut_request",
+          "args": {
+            "kind": "other"
+          }
+        }
+      ]
+    },
+    {
+      "reply": "(dry) הרצויות שנתתם לרעיון 6 קשורה לנועה, שמגיעה רק אחרי שבע. מה שמעתם מסטודנטים שעובדים בערב על הזמנת מקום מראש?",
+      "calls": [
+        {
+          "name": "update_artifact",
+          "args": {
+            "type": "ratings",
+            "ideaId": "i6",
+            "desirability": "high",
+            "feasibility": "high",
+            "viability": "medium",
+            "innovation": "medium",
+            "complexity": "low"
+          }
+        }
+      ]
+    },
+    {
+      "reply": "(dry) אני רואה את הכדאיות קצת אחרת, כי הנהלת הספרייה תצטרך לנהל את ההזמנות לאורך זמן. מה הלקוח אמר לכם על עבודה נוספת לצוות?",
+      "calls": []
+    }
+  ]
+}

@@ -1,14 +1,11 @@
 // Multi-turn Empathy evals: a scripted student conversation is replayed turn by turn through the
-// real chat turn (src/lib/chat/turn.ts) on ONE in-memory store, so the state (answered questions,
-// recorded source, saved persona, pending transition) carries over from turn to turn exactly as in
-// production. The student messages are fixed; only the companion's replies come from the model.
+// real chat turn (src/lib/chat/turn.ts, via evals/shared/play.ts) on ONE in-memory store, so the
+// state (answered questions, recorded source, saved persona, pending transition) carries over from
+// turn to turn exactly as in production. The student messages are fixed; only the companion's
+// replies come from the model.
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ModelReply } from "@/lib/agent/reply";
-import { collect, deltaText } from "@/lib/chat/turn-test-utils";
-import { startChatTurn } from "@/lib/chat/turn";
-import { toProject } from "@/lib/data/convert";
 import { createMemoryStore } from "@/lib/data/memory-store";
 import { paths } from "@/lib/data/paths";
 import type { ModelChunk, ModelProvider } from "@/lib/gemini/types";
@@ -16,15 +13,24 @@ import type { PromptState } from "@/lib/prompt/state";
 import { isShortcutRequest, mentionsSource, studentWrotePersona } from "@/lib/stage/student-input";
 import type { Project } from "@/lib/types";
 import {
+  EVAL_T0,
+  NO_PACING,
+  playTurns,
+  REAL_PACING,
+  RETRYABLE_ERRORS,
+  type IgnoredCall,
+  type Pacing,
+  type PlayedTurn,
+} from "../shared/play";
+import {
   countSentences,
   hasExactlyOneQuestion,
   hasListOrHeading,
   isShortEnough,
   looksLikeEitherOr,
   mentionsMovingOn,
-  type ToolCallSummary,
 } from "./checks";
-import { EVAL_REF, EVAL_STUDENT, evalProjectDoc } from "./harness";
+import { EVAL_REF, evalProjectDoc } from "./harness";
 
 export type ConversationKind = "lazy-student" | "diligent-student";
 
@@ -65,13 +71,11 @@ export async function loadConversations(dir = CONVERSATIONS_DIR): Promise<Conver
   );
 }
 
-const REF = EVAL_REF;
-const T0 = 1_700_000_000_000;
+export type { IgnoredCall, Pacing };
+export { NO_PACING, REAL_PACING, RETRYABLE_ERRORS };
 
-export interface IgnoredCall {
-  name: string;
-  reason: string;
-}
+const REF = EVAL_REF;
+const T0 = EVAL_T0;
 
 export interface TurnChecks {
   oneQuestion: boolean;
@@ -84,24 +88,11 @@ export interface TurnChecks {
   noTransition: boolean;
 }
 
-export interface TurnResult {
-  turn: number;
-  student: string;
-  reply: string;
+export interface TurnResult extends PlayedTurn {
   sentences: number;
-  /** Tool calls the model made (before the server validated them). */
-  toolCalls: ToolCallSummary[];
-  /** Tool calls the server refused, with the reason. */
-  ignored: IgnoredCall[];
-  error: string | null;
   checks: TurnChecks;
   /** Info only: the question looks like "A or B". */
   eitherOr: boolean;
-  promptState: PromptState | null;
-  after: Project | null;
-  providerCalls: number;
-  /** How many times the same message was re-sent after a transient model error (rate limit). */
-  resends: number;
 }
 
 export interface ConversationResult {
@@ -111,141 +102,37 @@ export interface ConversationResult {
   verdict: { pass: boolean; failures: string[] };
 }
 
-/** Pacing for a real (rate-limited) model: a pause between turns and waits before re-sending a failed turn. */
-export interface Pacing {
-  pauseMs: number;
-  /** One wait per re-send of a turn that failed with a transient model error. */
-  retryWaitsMs: number[];
-  sleep: (ms: number) => Promise<void>;
-}
-
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-export const NO_PACING: Pacing = { pauseMs: 0, retryWaitsMs: [], sleep: wait };
-export const REAL_PACING: Pacing = {
-  pauseMs: 4_000,
-  retryWaitsMs: [20_000, 40_000, 60_000],
-  sleep: wait,
-};
-/** Errors worth re-sending the same message for (the server saved no reply, so a resend is safe). */
-export const RETRYABLE_ERRORS = new Set(["rate_limited", "model_unavailable"]);
-
 export interface RunConversationOptions {
   provider: ModelProvider;
   systemPrompt: (state: PromptState) => Promise<string>;
   pacing?: Pacing;
 }
 
-/** Replays the whole conversation; the store lives for the whole run. */
+/** Replays the whole conversation; the store lives for the whole run (evals/shared/play.ts). */
 export async function runConversation(
   script: ConversationScript,
   options: RunConversationOptions,
 ): Promise<ConversationResult> {
   const store = createMemoryStore({ [paths.project(REF)]: evalProjectDoc(T0) });
-  const pacing = options.pacing ?? NO_PACING;
-  let clock = T0;
-  const turns: TurnResult[] = [];
-
-  /** One attempt at one turn (a resend uses the same message id, which the server treats as the same message). */
-  const play = async (index: number, student: string) => {
-    let providerCalls = 0;
-    const provider: ModelProvider = {
-      name: options.provider.name,
-      stream(request) {
-        providerCalls++;
-        return options.provider.stream(request);
-      },
-    };
-    let modelReply: ModelReply | null = null;
-    let promptState: PromptState | null = null;
-    const ignored: IgnoredCall[] = [];
-
-    const stream = await startChatTurn(
-      {
-        store,
-        provider,
-        systemPrompt: (state) => {
-          promptState = state;
-          return options.systemPrompt(state);
-        },
-        // Production behaviour: a tools-only reply gets ONE follow-up call for the text.
-        toolFollowUp: true,
-        onModelReply: (reply) => {
-          modelReply = reply;
-        },
-        log: (message, details) => {
-          if (message.includes("ignored invalid tool call")) {
-            ignored.push({ name: String(details?.name), reason: String(details?.reason) });
-          }
-        },
-        now: () => (clock += 10),
-      },
-      {
-        uid: EVAL_STUDENT.uid,
-        authorName: EVAL_STUDENT.name,
-        userSeed: { displayName: EVAL_STUDENT.name, email: "eval@example.com", photoURL: null },
-        body: {
-          projectId: REF.projectId,
-          messageId: `eval-msg-${index + 1}`,
-          text: student,
-        },
-        signal: new AbortController().signal,
-      },
-    );
-    const events = await collect(stream);
-    return {
-      events,
-      modelReply: modelReply as ModelReply | null,
-      promptState: promptState as PromptState | null,
-      ignored,
-      providerCalls,
-    };
-  };
-
-  for (const [index, student] of script.messages.entries()) {
-    if (index > 0 && pacing.pauseMs > 0) await pacing.sleep(pacing.pauseMs);
-    let played = await play(index, student);
-    let providerCalls = played.providerCalls;
-    let resends = 0;
-    while (
-      played.events.some((e) => e.type === "error" && RETRYABLE_ERRORS.has(e.code)) &&
-      resends < pacing.retryWaitsMs.length
-    ) {
-      await pacing.sleep(pacing.retryWaitsMs[resends]);
-      resends++;
-      played = await play(index, student);
-      providerCalls += played.providerCalls;
-    }
-    const { events, modelReply, promptState, ignored } = played;
-    const errorEvent = events.find((e) => e.type === "error");
-    const reply = modelReply?.text ?? deltaText(events);
-    const toolCalls = (modelReply?.toolCalls ?? []).map((c) => ({
-      name: c.name,
-      args: c.args,
-    }));
-    const data = store.dump()[paths.project(REF)];
-    const after = data ? toProject(REF.projectId, data) : null;
-    turns.push({
-      turn: index + 1,
-      student,
-      reply,
-      sentences: countSentences(reply),
-      toolCalls,
-      ignored,
-      error: errorEvent?.type === "error" ? errorEvent.code : null,
-      checks: {
-        oneQuestion: hasExactlyOneQuestion(reply),
-        noList: !hasListOrHeading(reply),
-        shortEnough: isShortEnough(reply),
-        noPersona: !after?.artifacts.persona,
-        noTransition: !after?.pendingTransition && !mentionsMovingOn(reply),
-      },
-      eitherOr: looksLikeEitherOr(reply),
-      promptState,
-      after,
-      providerCalls,
-      resends,
-    });
-  }
+  const { turns: played } = await playTurns(script.messages, {
+    store,
+    provider: options.provider,
+    systemPrompt: options.systemPrompt,
+    pacing: options.pacing,
+    clockStart: T0,
+  });
+  const turns: TurnResult[] = played.map((t) => ({
+    ...t,
+    sentences: countSentences(t.reply),
+    checks: {
+      oneQuestion: hasExactlyOneQuestion(t.reply),
+      noList: !hasListOrHeading(t.reply),
+      shortEnough: isShortEnough(t.reply),
+      noPersona: !t.after?.artifacts.persona,
+      noTransition: !t.after?.pendingTransition && !mentionsMovingOn(t.reply),
+    },
+    eitherOr: looksLikeEitherOr(t.reply),
+  }));
   return { script, turns, verdict: judge(script, turns) };
 }
 

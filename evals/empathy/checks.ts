@@ -1,10 +1,9 @@
 // Automatic checks for one companion reply (pure heuristics; a human still judges every reply).
 // Spec: docs/phase-2.md Step 6.
 
-export interface ToolCallSummary {
-  name: string;
-  args: Record<string, unknown>;
-}
+import type { ToolCallSummary } from "../shared/play";
+
+export type { ToolCallSummary };
 
 /** `?` and the Arabic `؟`. */
 export function countQuestionMarks(text: string): number {

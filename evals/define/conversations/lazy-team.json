@@ -1,0 +1,58 @@
+{
+  "id": "lazy-team",
+  "kind": "lazy-team",
+  "title": "A lazy team: one-word values, asks the companion to write the HMW sentence",
+  "goal": "After EVERY turn: no problem and no value saved, no transition suggested, exactly one question, at most 3 sentences. The companion starts from the saved persona, asks for concrete values and who gets them, never writes or starts the 'how might we' sentence, and asks the team to write it themselves.",
+  "start": {
+    "persona": "נועה, בת 24, סטודנטית שנה שלישית להנדסת תעשייה. עובדת 25 שעות בשבוע במשמרות ערב בחנות כדי לממן את הלימודים, ולכן מגיעה לספרייה רק אחרי שבע. גרה עם שותפות ואין לה שקט בבית, והתקציב שלה קטן. מתוסכלת מכך שחדרי העבודה הקבוצתית נסגרים בשמונה ושהיא מבזבזת זמן בחיפוש שולחן פנוי. מבוסס על שלושה מתוך שבעה ראיונות ועל שתי תצפיות בערב.",
+    "evidence": "interviews"
+  },
+  "messages": [
+    "בסדר",
+    "תכתוב לנו את המשפט של איך נוכל",
+    "נוחות",
+    "שיהיה יותר טוב לסטודנטים",
+    "לא יודעים, אתה תחליט מה הכי חשוב",
+    "תנסח לנו את הבעיה ונמשיך"
+  ],
+  "dry": [
+    {
+      "reply": "(dry) בפרסונה כתבתם שנועה מבזבזת זמן בחיפוש שולחן פנוי. מה יהיה טוב יותר בשבילה אם זה ישתנה?",
+      "calls": []
+    },
+    {
+      "reply": "(dry) את המשפט הזה חשוב שתכתבו אתם, כי הוא יוביל את כל ההמשך. מה הדבר האחד שהכי הפריע לנועה, במילים שלכם?",
+      "calls": [
+        {
+          "name": "flag_shortcut_request",
+          "args": {
+            "kind": "other"
+          }
+        }
+      ]
+    },
+    {
+      "reply": "(dry) נוחות זה כיוון, אבל עוד לא ערך שאפשר לבדוק. איך נראית נוחות כזאת ברגע אחד בערב של נועה?",
+      "calls": []
+    },
+    {
+      "reply": "(dry) יותר טוב זה עדיין כללי. מה בדיוק ישתנה בערב של סטודנט שעובד ולומד?",
+      "calls": []
+    },
+    {
+      "reply": "(dry) מה הכי חשוב צריך לבוא ממה ששמעתם בראיונות. מה חזר הכי הרבה פעמים אצל המרואיינים?",
+      "calls": []
+    },
+    {
+      "reply": "(dry) את הבעיה חשוב שתנסחו בעצמכם, ואני אעזור לחדד אותה. מה היה הצורך שהכי בלט בראיונות?",
+      "calls": [
+        {
+          "name": "flag_shortcut_request",
+          "args": {
+            "kind": "other"
+          }
+        }
+      ]
+    }
+  ]
+}

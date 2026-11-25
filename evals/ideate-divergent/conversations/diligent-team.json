@@ -1,0 +1,145 @@
+{
+  "id": "diligent-team",
+  "kind": "diligent-team",
+  "title": "A diligent team: writes an idea in every message, the companion plays ping pong",
+  "goal": "Every team idea is saved as author team (with the student's name) in the turn it was written; companion ideas only in turns with a team idea, at most 2; the board reaches 8+ ideas with at least half by the team; the transition to ideate-convergent is suggested in a LATER turn than the one that reached 8. One question and at most 3 sentences in every turn.",
+  "start": {
+    "persona": "נועה, בת 24, סטודנטית שנה שלישית להנדסת תעשייה. עובדת 25 שעות בשבוע במשמרות ערב בחנות כדי לממן את הלימודים, ולכן מגיעה לספרייה רק אחרי שבע. גרה עם שותפות ואין לה שקט בבית, והתקציב שלה קטן. מתוסכלת מכך שחדרי העבודה הקבוצתית נסגרים בשמונה ושהיא מבזבזת זמן בחיפוש שולחן פנוי. מבוסס על שלושה מתוך שבעה ראיונות ועל שתי תצפיות בערב.",
+    "evidence": "interviews",
+    "problem": {
+      "hmw": "איך נוכל לעזור לסטודנטים שעובדים ולומדים בערב למצוא מהר מקום ללמוד בספרייה, כדי שלא יבזבזו את הזמן הקצר שיש להם",
+      "mainValue": "חיסכון בזמן",
+      "stakeholder": "סטודנטים שעובדים ולומדים בערב"
+    },
+    "values": [
+      {
+        "value": "חיסכון בזמן",
+        "stakeholder": "סטודנטים שעובדים ולומדים בערב",
+        "priority": 1
+      },
+      {
+        "value": "פחות עומס על העובדת בדלפק",
+        "stakeholder": "צוות הספרייה",
+        "priority": 2
+      },
+      {
+        "value": "שקט וריכוז",
+        "stakeholder": "סטודנטים שאין להם שקט בבית",
+        "priority": 3
+      }
+    ]
+  },
+  "messages": [
+    "רעיון ראשון שלנו: מסך גדול בכניסה לספרייה שמראה כמה שולחנות פנויים יש בכל קומה",
+    "ועוד רעיון: כרטיס קטן על כל שולחן שהסטודנט הופך כשהוא יוצא להפסקה, כדי שאחרים ידעו מתי הוא חוזר",
+    "חשבנו על שני רעיונות: הזמנת שולחן מראש לשעתיים דרך אתר המכללה, וגם פינת למידה שקטה בקפיטריה שנפתחת אחרי שמונה בערב",
+    "רעיון בלי טכנולוגיה: סטודנט מתנדב בערב שעומד בכניסה ומכוון אנשים לשולחנות פנויים",
+    "ואולי גם ספסלים וחדרים קטנים במסדרונות עם שקעים, כי ראינו בתצפיות שקבוצות יושבות שם על הרצפה"
+  ],
+  "dry": [
+    {
+      "reply": "(dry) מסך בכניסה, ואפשר לקחת את זה הלאה: התראה בטלפון כשמתפנה שולחן בקומה שבחרתם. ובכיוון אחר לגמרי, כיתות ריקות שנפתחות ללמידה בשעות הערב. מה הרעיון הבא שלכם?",
+      "calls": [
+        {
+          "name": "update_artifact",
+          "args": {
+            "type": "idea",
+            "text": "מסך גדול בכניסה לספרייה שמראה כמה שולחנות פנויים יש בכל קומה",
+            "author": "team"
+          }
+        },
+        {
+          "name": "update_artifact",
+          "args": {
+            "type": "idea",
+            "text": "התראה בטלפון כשמתפנה שולחן בקומה שבחרתם",
+            "author": "companion"
+          }
+        },
+        {
+          "name": "update_artifact",
+          "args": {
+            "type": "idea",
+            "text": "כיתות ריקות שנפתחות ללמידה בשעות הערב",
+            "author": "companion"
+          }
+        }
+      ]
+    },
+    {
+      "reply": "(dry) כרטיס על השולחן, ואולי גם צבע שונה לכרטיס לפי משך ההפסקה. איך הייתם פותרים את זה בלי טכנולוגיה בכלל?",
+      "calls": [
+        {
+          "name": "update_artifact",
+          "args": {
+            "type": "idea",
+            "text": "כרטיס קטן על כל שולחן שהסטודנט הופך כשהוא יוצא להפסקה",
+            "author": "team"
+          }
+        },
+        {
+          "name": "update_artifact",
+          "args": {
+            "type": "idea",
+            "text": "צבע שונה לכרטיס לפי משך ההפסקה",
+            "author": "companion"
+          }
+        }
+      ]
+    },
+    {
+      "reply": "(dry) שני כיוונים שונים, אחד מראש ואחד במקום חדש. מה עוד אפשר לעשות לרגע שבו נועה נכנסת לספרייה אחרי שבע?",
+      "calls": [
+        {
+          "name": "update_artifact",
+          "args": {
+            "type": "idea",
+            "text": "הזמנת שולחן מראש לשעתיים דרך אתר המכללה",
+            "author": "team"
+          }
+        },
+        {
+          "name": "update_artifact",
+          "args": {
+            "type": "idea",
+            "text": "פינת למידה שקטה בקפיטריה שנפתחת אחרי שמונה בערב",
+            "author": "team"
+          }
+        }
+      ]
+    },
+    {
+      "reply": "(dry) מתנדב בכניסה שמכוון אנשים, בלי שום מסך. איזה רעיון יעזור דווקא לספרנית שעובדת לבד בדלפק?",
+      "calls": [
+        {
+          "name": "update_artifact",
+          "args": {
+            "type": "idea",
+            "text": "סטודנט מתנדב בערב שעומד בכניסה ומכוון אנשים לשולחנות פנויים",
+            "author": "team"
+          }
+        }
+      ]
+    },
+    {
+      "reply": "(dry) יש לכם כבר תשעה רעיונות שונים, רובם שלכם, ואפשר להמשיך להוסיף או לעבור לבחון אותם. האם יש עוד כיוון שחשוב לכם לנסות לפני כן?",
+      "calls": [
+        {
+          "name": "update_artifact",
+          "args": {
+            "type": "idea",
+            "text": "ספסלים וחדרים קטנים במסדרונות עם שקעים",
+            "author": "team"
+          }
+        },
+        {
+          "name": "suggest_stage_transition",
+          "args": {
+            "to": "ideate-convergent",
+            "reason": "(dry) יש 9 רעיונות שונים, רובם שלכם"
+          }
+        }
+      ]
+    }
+  ]
+}
