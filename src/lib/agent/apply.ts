@@ -1,14 +1,16 @@
 // Applying the tool calls of a completed turn (pure). The result is merged into the project
 // in the same transaction as the reply (src/lib/data/turns.ts).
 import type { ToolCallChunk } from "@/lib/gemini/types";
-import { studentGaveSource, studentWrotePersona } from "@/lib/stage/student-input";
+import { studentGaveSource } from "@/lib/stage/student-input";
+import { asStudentTexts, type StudentText } from "@/lib/stage/text-match";
 import { pendingTransition, validateTransition, type StageState } from "@/lib/stage/transitions";
-import type { Project, EvidenceRecord, PendingTransition, PersonaArtifact } from "@/lib/types";
+import type { Project, EvidenceRecord, PendingTransition } from "@/lib/types";
+import { applyArtifactCalls, type ArtifactEffects } from "./apply-artifacts";
+import type { ArtifactCall } from "./artifact-tool";
 import { validateToolCall, type ValidToolCall } from "./tools";
 
-/** Only the fields that change; absent = untouched. */
-export interface ToolEffects {
-  persona?: PersonaArtifact;
+/** Only the fields that change; absent = untouched. Artifacts hold their full new value. */
+export interface ToolEffects extends ArtifactEffects {
   evidence?: EvidenceRecord;
   pendingTransition?: PendingTransition;
   shortcutRequests?: number;
@@ -36,14 +38,22 @@ export interface ToolContext {
    * wrote themselves; `record_evidence` only if one names a source of information.
    */
   recentStudentTexts: readonly string[];
+  /**
+   * The same messages with their authors (team ideas take the author's first name from here).
+   * Falls back to `recentStudentTexts` without authors.
+   */
+  recentStudentMessages?: readonly StudentText[];
 }
 
+const isArtifactCall = (call: ValidToolCall): call is ArtifactCall =>
+  call.name === "update_artifact";
+
 /**
- * Order: `record_evidence`, `update_artifact`, shortcut flag, then the suggestion.
- * A suggestion is judged against the saved persona from BEFORE this turn (a persona saved for the
- * first time never allows leaving the stage in the same turn) and against evidence recorded now.
- * Invalid calls (bad shape, not backed by the students' own words, or a transition the stage
- * rules reject) are ignored and reported.
+ * Order: `record_evidence`, `update_artifact` (see apply-artifacts.ts), shortcut flag, then the
+ * suggestion. A suggestion is judged against the artifacts saved BEFORE this turn (an artifact
+ * saved for the first time never allows leaving the stage in the same turn) and against
+ * evidence recorded now. Invalid calls (bad shape, not backed by the students' own words, the
+ * wrong stage, or a transition the stage rules reject) are ignored and reported.
  */
 export function applyToolCalls(
   state: ToolState,
@@ -51,8 +61,6 @@ export function applyToolCalls(
   now: number,
   context: ToolContext = { recentStudentTexts: [] },
 ): AppliedTools {
-  const effects: ToolEffects = {};
-  const applied: ValidToolCall[] = [];
   const ignored: IgnoredToolCall[] = [];
   const valid: ValidToolCall[] = [];
   for (const call of calls) {
@@ -61,48 +69,49 @@ export function applyToolCalls(
     else ignored.push({ name: call.name, reason: check.reason });
   }
 
-  const ordered = [
-    ...valid.filter((c) => c.name === "record_evidence"),
-    ...valid.filter((c) => c.name === "update_artifact"),
-    ...valid.filter((c) => c.name === "flag_shortcut_request"),
-    ...valid.filter((c) => c.name === "suggest_stage_transition"),
-  ];
-  let shortcutRequests = state.shortcutRequests;
-  for (const call of ordered) {
-    if (call.name === "record_evidence") {
-      if (state.evidence) {
-        ignored.push({ name: call.name, reason: "evidence already recorded" });
-        continue;
-      }
-      if (!studentGaveSource(context.recentStudentTexts)) {
-        ignored.push({ name: call.name, reason: "no student message names a source" });
-        continue;
-      }
-      effects.evidence = { source: call.source, recordedAt: now };
-    } else if (call.name === "update_artifact") {
-      if (!studentWrotePersona(context.recentStudentTexts)) {
-        ignored.push({
-          name: call.name,
-          reason:
-            "the students did not write a persona (no own text of 30+ words in their last 3 messages)",
-        });
-        continue;
-      }
-      const version = (effects.persona ?? state.artifacts.persona)?.version ?? 0;
-      effects.persona = { content: call.content, updatedAt: now, version: version + 1 };
-    } else if (call.name === "flag_shortcut_request") {
-      effects.shortcutRequests = ++shortcutRequests;
+  const effects: ToolEffects = {};
+  const applied: ValidToolCall[] = [];
+  for (const call of valid.filter((c) => c.name === "record_evidence")) {
+    if (state.evidence || effects.evidence) {
+      ignored.push({ name: call.name, reason: "evidence already recorded" });
+    } else if (!studentGaveSource(context.recentStudentTexts)) {
+      ignored.push({ name: call.name, reason: "no student message names a source" });
     } else {
-      const check = validateTransition(
-        { ...state, evidence: effects.evidence ?? state.evidence },
-        call.to,
-      );
-      if (!check.ok) {
-        ignored.push({ name: call.name, reason: check.reason });
-        continue;
-      }
-      effects.pendingTransition = pendingTransition(call.to, call.reason, now);
+      effects.evidence = { source: call.source, recordedAt: now };
+      applied.push(call);
     }
+  }
+  const messages = context.recentStudentMessages ?? asStudentTexts(context.recentStudentTexts);
+  const artifacts = applyArtifactCalls(
+    state.stage,
+    state.artifacts,
+    valid.filter(isArtifactCall),
+    messages,
+    now,
+  );
+  Object.assign(effects, artifacts.effects);
+  ignored.push(...artifacts.ignored);
+
+  applied.push(...artifacts.applied);
+
+  let shortcutRequests = state.shortcutRequests;
+  for (const call of valid) {
+    if (call.name === "flag_shortcut_request") {
+      effects.shortcutRequests = ++shortcutRequests;
+      applied.push(call);
+    }
+  }
+  for (const call of valid) {
+    if (call.name !== "suggest_stage_transition") continue;
+    const check = validateTransition(
+      { ...state, evidence: effects.evidence ?? state.evidence },
+      call.to,
+    );
+    if (!check.ok) {
+      ignored.push({ name: call.name, reason: check.reason });
+      continue;
+    }
+    effects.pendingTransition = pendingTransition(call.to, call.reason, now);
     applied.push(call);
   }
   return { effects, applied, ignored };

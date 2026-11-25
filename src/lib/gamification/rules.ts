@@ -1,6 +1,9 @@
-// Phase 1 placeholder rules. Phase 2 replaces XP with reflection quality and adds stage badges.
+// XP placeholder rules and badge rules. Message badges count the student's messages; artifact
+// badges reward the team's thinking (what it saved), not volume, and unlock for each member on
+// their next turn once the project has it (no leaderboards, no per-message race).
 // Pure functions: the server applies them inside a transaction after a turn.
-import type { BadgeId, UserProfile } from "@/lib/types";
+import { enoughIdeas } from "@/lib/stage/ideate-guards";
+import type { BadgeId, Project, UserProfile } from "@/lib/types";
 
 export const XP_LONG_MESSAGE = 10;
 export const XP_SHORT_MESSAGE = 3;
@@ -36,6 +39,31 @@ export function newlyUnlockedBadges(
   const result: BadgeId[] = [];
   for (const [id, threshold] of Object.entries(BADGE_THRESHOLDS) as [BadgeId, number][]) {
     if (studentMessages >= threshold && !unlocked[id]) result.push(id);
+  }
+  return result;
+}
+
+/** Badges earned by the team's saved work (docs/phase-4-contract.md "Gamification"). */
+export const ARTIFACT_BADGE_RULES: Partial<
+  Record<BadgeId, (project: Pick<Project, "artifacts" | "evidence">) => boolean>
+> = {
+  "empathy-explorer": (p) => Boolean(p.artifacts.persona?.content.trim()) && p.evidence !== null,
+  "problem-defined": (p) => Boolean(p.artifacts.problem?.hmw.trim()),
+  "idea-storm": (p) => enoughIdeas(p.artifacts.ideas),
+  "reasoned-decision": (p) => Boolean(p.artifacts.chosenIdea?.justification.trim()),
+};
+
+/** Artifact badges the project now earns that this student has not unlocked yet. */
+export function newlyUnlockedArtifactBadges(
+  project: Pick<Project, "artifacts" | "evidence">,
+  unlocked: UserProfile["badges"],
+): BadgeId[] {
+  const result: BadgeId[] = [];
+  for (const [id, rule] of Object.entries(ARTIFACT_BADGE_RULES) as [
+    BadgeId,
+    (p: Pick<Project, "artifacts" | "evidence">) => boolean,
+  ][]) {
+    if (!unlocked[id] && rule(project)) result.push(id);
   }
   return result;
 }

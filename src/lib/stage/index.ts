@@ -26,11 +26,17 @@ export {
   canGoBack,
   MIN_QUESTIONS_TO_ADVANCE,
   pendingTransition,
-  REQUIRED_ARTIFACT,
+  REQUIRED_ARTIFACTS,
   STAGES_REQUIRING_EVIDENCE,
   transitionConditionsMet,
   validateTransition,
+  type ArtifactRequirement,
   type StageChange,
   type StageState,
   type TransitionCheck,
 } from "./transitions";
+export * from "./convergent-guards";
+export * from "./define-guards";
+export * from "./ideate-guards";
+export * from "./levels";
+export * from "./text-match";

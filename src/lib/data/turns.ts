@@ -7,8 +7,13 @@ import { applyToolCalls, type AppliedTools } from "@/lib/agent/apply";
 import { nextDailyReplies } from "@/lib/chat/daily-limit";
 import { ownsLock } from "@/lib/chat/reply-lock";
 import type { ToolCallChunk } from "@/lib/gemini/types";
-import type { BadgeId, PersistedMessageStatus, StageId } from "@/lib/types";
-import { newlyUnlockedBadges, nextConversationXp } from "@/lib/gamification";
+import type { StudentText } from "@/lib/stage/text-match";
+import type { Artifacts, BadgeId, PersistedMessageStatus, StageId } from "@/lib/types";
+import {
+  newlyUnlockedArtifactBadges,
+  newlyUnlockedBadges,
+  nextConversationXp,
+} from "@/lib/gamification";
 import { companionMessageId } from "@/lib/ids";
 import { toProject, toUserProfile } from "./convert";
 import { toTeam } from "./convert-team";
@@ -17,6 +22,8 @@ import { companionMessageDoc } from "./messages";
 import { paths, type ProjectRef } from "./paths";
 import type { DocData, DocStore, StoreTransaction } from "./store";
 import { newUserDoc, type UserSeed } from "./users";
+
+const ARTIFACT_KEYS = ["persona", "problem", "values", "ideas", "ratings", "chosenIdea"] as const;
 
 export interface CompleteTurnInput {
   ref: ProjectRef;
@@ -35,6 +42,8 @@ export interface CompleteTurnInput {
   toolCalls?: Pick<ToolCallChunk, "name" | "args">[];
   /** Student messages, oldest first, the current one last: what the tool guards check. */
   recentStudentTexts?: readonly string[];
+  /** The same messages with their authors (team ideas get the author's first name). */
+  recentStudentMessages?: readonly StudentText[];
 }
 
 export interface CompleteTurnResult {
@@ -79,8 +88,31 @@ export async function completeTurn(
 
     const user = toUserProfile(input.uid, userData ?? {});
     const studentMessages = user.stats.studentMessages + 1;
-    const unlockedBadges = newlyUnlockedBadges(studentMessages, user.badges);
     const xp = nextConversationXp(project.xp, input.studentText);
+
+    const calls = input.status === "complete" ? (input.toolCalls ?? []) : [];
+    // A turn the model flagged as a shortcut request ("write me a persona") answers nothing.
+    const shortcut = calls.some((call) => call.name === "flag_shortcut_request");
+    const questionsAnsweredInStage =
+      project.questionsAnsweredInStage + (input.questionAnswered && !shortcut ? 1 : 0);
+    const messagesInStage = project.messagesInStage + 2;
+    const tools =
+      calls.length > 0
+        ? applyToolCalls({ ...project, questionsAnsweredInStage, messagesInStage }, calls, now, {
+            recentStudentTexts: input.recentStudentTexts ?? [input.studentText],
+            recentStudentMessages: input.recentStudentMessages,
+          })
+        : undefined;
+    const effects = tools?.effects ?? {};
+    // Artifact badges: every member unlocks them on their next turn once the team's work is there.
+    const artifacts: Artifacts = { ...project.artifacts, ...savedArtifacts(effects) };
+    const unlockedBadges = [
+      ...newlyUnlockedBadges(studentMessages, user.badges),
+      ...newlyUnlockedArtifactBadges(
+        { artifacts, evidence: effects.evidence ?? project.evidence },
+        user.badges,
+      ),
+    ];
 
     tx.set(
       paths.message(ref, replyId),
@@ -99,19 +131,6 @@ export async function completeTurn(
     }
     tx.set(userPath, userUpdate, { merge: true });
 
-    const calls = input.status === "complete" ? (input.toolCalls ?? []) : [];
-    // A turn the model flagged as a shortcut request ("write me a persona") answers nothing.
-    const shortcut = calls.some((call) => call.name === "flag_shortcut_request");
-    const questionsAnsweredInStage =
-      project.questionsAnsweredInStage + (input.questionAnswered && !shortcut ? 1 : 0);
-    const messagesInStage = project.messagesInStage + 2;
-    const tools =
-      calls.length > 0
-        ? applyToolCalls({ ...project, questionsAnsweredInStage, messagesInStage }, calls, now, {
-            recentStudentTexts: input.recentStudentTexts ?? [input.studentText],
-          })
-        : undefined;
-
     const projectUpdate: DocData = {
       ...releaseLock,
       xp,
@@ -121,8 +140,8 @@ export async function completeTurn(
       messagesInStage,
     };
     // Write only non-empty maps (a merge with {} would replace the saved artifacts).
-    const effects = tools?.effects ?? {};
-    if (effects.persona) projectUpdate.artifacts = { persona: effects.persona };
+    const changed = savedArtifacts(effects);
+    if (Object.keys(changed).length > 0) projectUpdate.artifacts = changed;
     if (effects.evidence) projectUpdate.evidence = effects.evidence;
     if (effects.pendingTransition) projectUpdate.pendingTransition = effects.pendingTransition;
     if (effects.shortcutRequests !== undefined) {
@@ -168,12 +187,26 @@ function writeToolEvents(
       data: { kind: shortcut?.name === "flag_shortcut_request" ? shortcut.kind : "unknown", stage },
     });
   }
-  if (effects.persona) {
-    writeEvent(tx, ref, eventIds.artifactSaved(replyId), {
+  const saved = savedArtifacts(effects);
+  for (const type of ARTIFACT_KEYS) {
+    const artifact = saved[type];
+    if (!artifact) continue;
+    writeEvent(tx, ref, eventIds.artifactSaved(replyId, type), {
       type: "artifact_saved",
       at: now,
       authorUid: uid,
-      data: { type: "persona", version: effects.persona.version },
+      data: { type, version: artifact.version },
     });
   }
+}
+
+/** The artifacts a turn saved (only the artifact keys of the effects). */
+function savedArtifacts(effects: AppliedTools["effects"]): Artifacts {
+  const { persona, problem, values, ideas, ratings, chosenIdea } = effects;
+  const all: Artifacts = { persona, problem, values, ideas, ratings, chosenIdea };
+  const out: Artifacts = {};
+  for (const key of ARTIFACT_KEYS) {
+    if (all[key]) Object.assign(out, { [key]: all[key] });
+  }
+  return out;
 }

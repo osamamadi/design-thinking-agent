@@ -3,7 +3,9 @@
 // happen once per message have deterministic ids, so a retried transaction or a resend never
 // duplicates them; the others get a fresh id.
 import { newId } from "@/lib/ids";
-import type { EventType, EventValue, ProjectEvent } from "@/lib/types";
+import type { Artifacts, EventType, EventValue, ProjectEvent } from "@/lib/types";
+
+type ArtifactKey = keyof Artifacts;
 import { toProjectEvent } from "./convert";
 import { paths, type ProjectRef } from "./paths";
 import type { DocStore, StoreTransaction } from "./store";
@@ -21,7 +23,11 @@ export const eventIds = {
   sessionStart: (studentMessageId: string) => `session_start-${studentMessageId}`,
   shortcutRequest: (studentMessageId: string) => `shortcut_request-${studentMessageId}`,
   transitionSuggested: (replyMessageId: string) => `transition_suggested-${replyMessageId}`,
-  artifactSaved: (replyMessageId: string) => `artifact_saved-${replyMessageId}`,
+  /** One per artifact type per reply; the persona keeps its Phase 3 id. */
+  artifactSaved: (replyMessageId: string, type: ArtifactKey = "persona") =>
+    type === "persona"
+      ? `artifact_saved-${replyMessageId}`
+      : `artifact_saved-${type}-${replyMessageId}`,
   /** stage_transition / transition_declined: one per action, no natural key. */
   auto: () => newId(),
 };

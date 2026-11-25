@@ -11,6 +11,7 @@ export {
   type PromptFileReader,
 } from "./build";
 export { createCachedReader, readPromptFile } from "./files";
+export { savedArtifactsBlock } from "./artifacts-block";
 export { artifactsBlock, promptStateFor, stateBlock, type PromptState } from "./state";
 
 /** The layered system prompt for `state`, from the cached `prompts/**` files. */

@@ -129,6 +129,51 @@ describe("admin team detail", () => {
     });
   });
 
+  it("carries every saved artifact, read-only, as the team sees it", async () => {
+    const w = await createWorld();
+    await w.addStudent("u1", "Dana", 1);
+    const team = await w.team("Lions", "u1", 100);
+    const artifacts = {
+      persona: { content: "Noa", updatedAt: 1, version: 1 },
+      problem: {
+        hmw: "איך נוכל",
+        mainValue: "שקט",
+        stakeholder: "סטודנטים",
+        updatedAt: 2,
+        version: 1,
+      },
+      values: {
+        items: [{ value: "שקט", stakeholder: "סטודנטים", priority: 1 }],
+        updatedAt: 3,
+        version: 1,
+      },
+      ideas: {
+        items: [{ id: "i1", text: "לוח מודעות", author: "team", authorName: "Dana", createdAt: 4 }],
+        updatedAt: 4,
+        version: 1,
+      },
+      ratings: {
+        items: [
+          {
+            ideaId: "i1",
+            desirability: "high",
+            feasibility: "high",
+            viability: "medium",
+            innovation: "low",
+            complexity: "low",
+            ratedBy: "team",
+          },
+        ],
+        updatedAt: 5,
+        version: 1,
+      },
+      chosenIdea: { ideaId: "i1", justification: "כי", updatedAt: 6, version: 1 },
+    };
+    await w.store.set(projectPath(team), { artifacts }, { merge: true });
+    const detail = await buildTeamDetail(w.store, team.id);
+    expect(detail?.project.artifacts).toEqual(artifacts);
+  });
+
   it("returns null for an unknown team", async () => {
     const w = await createWorld();
     expect(await buildTeamDetail(w.store, "nope")).toBeNull();

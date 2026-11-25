@@ -6,7 +6,6 @@ import {
   EVENT_TYPES,
   EVIDENCE_SOURCES,
   type ActiveWorkshop,
-  type Artifacts,
   type EventType,
   type EventValue,
   type EvidenceRecord,
@@ -21,6 +20,7 @@ import {
   type UserProfile,
   type UserRole,
 } from "@/lib/types";
+import { toArtifacts } from "./convert-artifacts";
 import type { DocData } from "./store";
 
 /** Anything with toMillis() (client or Admin Timestamp), a Date, or epoch ms. */
@@ -55,20 +55,6 @@ function toHistoryEntry(value: unknown): StageHistoryEntry[] {
       messagesInStage: num(value.messagesInStage),
     },
   ];
-}
-
-function toArtifacts(value: unknown): Artifacts {
-  const artifacts: Artifacts = {};
-  const persona = isRecord(value) ? value.persona : undefined;
-  if (isRecord(persona) && typeof persona.content === "string") {
-    artifacts.persona = {
-      content: persona.content,
-      updatedAt: toMillis(persona.updatedAt),
-      // Phase 2 personas have no version: they count as the first save.
-      version: Math.max(1, num(persona.version)),
-    };
-  }
-  return artifacts;
 }
 
 function toEvidence(value: unknown): EvidenceRecord | null {

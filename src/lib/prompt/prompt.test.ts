@@ -25,6 +25,10 @@ const baseState: PromptState = {
   persona: null,
   evidenceRecorded: false,
   studentsWrotePersona: false,
+  artifacts: {},
+  studentsWroteHmw: false,
+  studentsRated: false,
+  missingArtifact: null,
 };
 
 describe("buildSystemPrompt", () => {
@@ -93,6 +97,10 @@ describe("promptStateFor", () => {
       persona: "Noa",
       evidenceRecorded: true,
       studentsWrotePersona: false,
+      artifacts: conv.artifacts,
+      studentsWroteHmw: false,
+      studentsRated: false,
+      missingArtifact: null,
     });
     expect(promptStateFor(conv, false)).toMatchObject({
       intensity: "HIGH",
@@ -140,5 +148,86 @@ describe("createCachedReader", () => {
 
   it("refuses paths outside prompts/", async () => {
     await expect(readPromptFile("../package.json")).rejects.toThrow();
+  });
+});
+
+describe("Phase 4 state and artifacts", () => {
+  const HMW = "איך נוכל לעזור לסטודנטים שעובדים בערב למצוא מקום שקט ללמוד בקמפוס אחרי שמונה?";
+  const conv = {
+    stage: "define" as const,
+    stageHistory: [],
+    completedStages: [],
+    questionsAnsweredInStage: 3,
+    messagesInStage: 6,
+    artifacts: {},
+    evidence: null,
+  };
+
+  it("define: whether the students wrote their HMW, what is missing to move on", () => {
+    const state = promptStateFor(conv, true, [{ text: HMW }]);
+    expect(state).toMatchObject({ studentsWroteHmw: true, transitionReady: false });
+    expect(state.missingArtifact).toMatch(/problem/);
+    const block = stateBlock(state);
+    expect(block).toContain(`"how might we" sentence (8+ words, in their last 3 messages): yes`);
+    expect(block).toContain("Still missing: problem");
+    expect(stateBlock(promptStateFor(conv, true, ["לא יודעים"]))).toContain(
+      "never write the sentence for them",
+    );
+  });
+
+  it("divergent: counts ideas by author; convergent: ratings, choice, never rate first", () => {
+    const items = [
+      { id: "i1", text: "לוח מודעות", author: "team" as const, authorName: "Dana", createdAt: 1 },
+      { id: "i2", text: "רובוט קפה", author: "companion" as const, createdAt: 2 },
+    ];
+    const ideas = { items, updatedAt: 1, version: 1 };
+    const divergent = stateBlock(
+      promptStateFor({ ...conv, stage: "ideate-divergent", artifacts: { ideas } }, false),
+    );
+    expect(divergent).toContain("Ideas saved: 2 (team 1, companion 1)");
+    expect(divergent).toContain("at most 2 per turn");
+    const convergent = promptStateFor(
+      { ...conv, stage: "ideate-convergent", artifacts: { ideas } },
+      false,
+      ["איזה רעיון הכי טוב?"],
+    );
+    expect(stateBlock(convergent)).toContain("Rated ideas: 0 of 2");
+    expect(stateBlock(convergent)).toContain("Never rate an idea first");
+  });
+
+  it("the artifacts block lists the saved work with idea ids and authors", async () => {
+    const artifacts = {
+      problem: { hmw: HMW, mainValue: "שקט", stakeholder: "סטודנטים", updatedAt: 1, version: 1 },
+      values: {
+        items: [{ value: "שקט", stakeholder: "סטודנטים", priority: 1 }],
+        updatedAt: 1,
+        version: 1,
+      },
+      ideas: {
+        items: [
+          {
+            id: "i1",
+            text: "לוח מודעות",
+            author: "team" as const,
+            authorName: "Dana",
+            createdAt: 1,
+          },
+        ],
+        updatedAt: 1,
+        version: 1,
+      },
+      chosenIdea: { ideaId: "i1", justification: "כי ככה", updatedAt: 1, version: 1 },
+    };
+    const prompt = await buildSystemPrompt(
+      { ...baseState, stage: "ideate-divergent", artifacts },
+      fakeReader,
+    );
+    const layers = prompt.split(LAYER_SEPARATOR);
+    expect(layers[3]).toContain("# Saved artifacts");
+    expect(layers[3]).toContain(`Problem (the team's HMW): ${HMW}`);
+    expect(layers[3]).toContain("- 1. שקט (for סטודנטים)");
+    expect(layers[3]).toContain("- i1 (team, Dana): לוח מודעות");
+    expect(layers[3]).toContain("Chosen idea: i1");
+    expect(layers[3]).not.toContain("PERSONA");
   });
 });

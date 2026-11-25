@@ -17,3 +17,14 @@ export {
   type ToolCallCheck,
   type ValidToolCall,
 } from "./tools";
+export { ARTIFACT_STAGE, applyArtifactCalls, type ArtifactEffects } from "./apply-artifacts";
+export {
+  ARTIFACT_TYPES,
+  MAX_SENTENCE_CHARS,
+  MAX_SHORT_CHARS,
+  MAX_VALUE_PRIORITY,
+  UPDATE_ARTIFACT_DECLARATION,
+  validateArtifactCall,
+  type ArtifactCall,
+  type ArtifactCallType,
+} from "./artifact-tool";

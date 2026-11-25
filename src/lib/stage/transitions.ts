@@ -8,17 +8,43 @@ import {
   type StageId,
   type StageInitiator,
 } from "@/lib/types";
+import { convergentDone, MIN_RATED_IDEAS } from "./convergent-guards";
+import { enoughIdeas, MIN_IDEAS_TO_CONVERGE } from "./ideate-guards";
 import { isEarlier, nextStage } from "./order";
 
 /** Server minimum of answered questions before leaving a stage. */
 export const MIN_QUESTIONS_TO_ADVANCE = 2;
 
+/** What a stage must have saved before the team can leave it (checked on the saved artifacts). */
+export interface ArtifactRequirement {
+  /** Short description for the server log and the prompt's state block. */
+  describe: string;
+  met: (artifacts: Artifacts) => boolean;
+}
+
 /**
- * Artifact a stage must have before the team can leave it. Extension point: later phases add
- * entries here (e.g. define -> problem statement) together with the artifact type.
+ * Artifacts a stage must have before the team can leave it (docs/phase-4-contract.md).
+ * Extension point: later stages add entries here together with their artifact types.
  */
-export const REQUIRED_ARTIFACT: Partial<Record<StageId, keyof Artifacts>> = {
-  empathy: "persona",
+export const REQUIRED_ARTIFACTS: Partial<Record<StageId, ArtifactRequirement>> = {
+  empathy: {
+    describe: "persona",
+    met: (a) => Boolean(a.persona?.content.trim()),
+  },
+  define: {
+    describe: "problem (HMW) and at least one value tied to a stakeholder",
+    met: (a) =>
+      Boolean(a.problem?.hmw.trim()) &&
+      (a.values?.items ?? []).some((v) => v.value.trim() && v.stakeholder.trim()),
+  },
+  "ideate-divergent": {
+    describe: `${MIN_IDEAS_TO_CONVERGE}+ ideas, at least half by the team`,
+    met: (a) => enoughIdeas(a.ideas),
+  },
+  "ideate-convergent": {
+    describe: `${MIN_RATED_IDEAS}+ rated ideas and a chosen idea with a justification`,
+    met: (a) => convergentDone(a),
+  },
 };
 
 /**
@@ -41,16 +67,16 @@ export type StageState = Pick<
   | "evidence"
 >;
 
-/** Forward move only: exactly the next stage, enough answered questions, the required artifact. */
+/** Forward move only: exactly the next stage, enough answered questions, the required artifacts. */
 export function validateTransition(state: StageState, to: StageId): TransitionCheck {
   const next = nextStage(state.stage);
   if (!next || to !== next) return { ok: false, reason: `not the next stage (next: ${next})` };
   if (state.questionsAnsweredInStage < MIN_QUESTIONS_TO_ADVANCE) {
     return { ok: false, reason: `only ${state.questionsAnsweredInStage} questions answered` };
   }
-  const required = REQUIRED_ARTIFACT[state.stage];
-  if (required && !state.artifacts[required]?.content.trim()) {
-    return { ok: false, reason: `missing artifact: ${required}` };
+  const required = REQUIRED_ARTIFACTS[state.stage];
+  if (required && !required.met(state.artifacts)) {
+    return { ok: false, reason: `missing artifact: ${required.describe}` };
   }
   if (STAGES_REQUIRING_EVIDENCE.includes(state.stage) && !state.evidence) {
     return { ok: false, reason: "no source of information recorded" };

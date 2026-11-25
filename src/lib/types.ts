@@ -15,8 +15,10 @@ export type StageId = (typeof STAGES)[number];
 export const BADGE_IDS = [
   "first-answer", // unlocks: first student message sent
   "ten-messages", // unlocks: 10 student messages sent (placeholder rule)
-  "empathy-explorer", // locked until stage logic exists (later phase)
-  "idea-storm", // locked until stage logic exists (later phase)
+  "empathy-explorer", // unlocks: persona saved + the team named its source of information
+  "problem-defined", // unlocks: the team's own problem (HMW) saved
+  "idea-storm", // unlocks: 8+ ideas, at least half by the team
+  "reasoned-decision", // unlocks: chosen idea with the team's justification
 ] as const;
 export type BadgeId = (typeof BADGE_IDS)[number];
 
@@ -75,9 +77,72 @@ export interface PersonaArtifact {
   version: number;
 }
 
-/** Accumulated outputs of the stages. Only `persona` exists in Phase 2. */
+/** Three-step scale the team uses to rate an idea (docs/phase-4-contract.md). */
+export type Level = "low" | "medium" | "high";
+
+interface ArtifactVersion {
+  updatedAt: number;
+  /** 1 for the first save, +1 for every later save. */
+  version: number;
+}
+
+/** The team's problem definition: its own How-Might-We sentence, main value and stakeholder. */
+export interface ProblemArtifact extends ArtifactVersion {
+  hmw: string;
+  mainValue: string;
+  stakeholder: string;
+}
+
+export interface ValueItem {
+  value: string;
+  stakeholder: string;
+  /** 1 = most important. */
+  priority: number;
+}
+export interface ValuesArtifact extends ArtifactVersion {
+  items: ValueItem[];
+}
+
+export interface IdeaItem {
+  /** Server generated and stable ("i1", "i2", ...). */
+  id: string;
+  text: string;
+  author: "team" | "companion";
+  /** First name of the student who wrote it (team ideas). */
+  authorName?: string;
+  createdAt: number;
+}
+export interface IdeasArtifact extends ArtifactVersion {
+  items: IdeaItem[];
+}
+
+export interface IdeaRating {
+  ideaId: string;
+  desirability: Level;
+  feasibility: Level;
+  viability: Level;
+  innovation: Level;
+  complexity: Level;
+  ratedBy: "team";
+}
+/** One entry per idea; rating an idea again replaces its entry. */
+export interface RatingsArtifact extends ArtifactVersion {
+  items: IdeaRating[];
+}
+
+export interface ChosenIdeaArtifact extends ArtifactVersion {
+  ideaId: string;
+  justification: string;
+}
+
+/** Accumulated outputs of the stages (server-written only). */
 export interface Artifacts {
   persona?: PersonaArtifact;
+  problem?: ProblemArtifact;
+  values?: ValuesArtifact;
+  ideas?: IdeasArtifact;
+  ratings?: RatingsArtifact;
+  chosenIdea?: ChosenIdeaArtifact;
 }
 
 /** Where the team's information about its users comes from. */

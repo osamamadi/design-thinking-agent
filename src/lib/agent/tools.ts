@@ -3,28 +3,19 @@
 import type { ToolCallChunk, ToolDeclaration } from "@/lib/gemini/types";
 import { isStageId } from "@/lib/stage/order";
 import { EVIDENCE_SOURCES, type EvidenceSource, type StageId } from "@/lib/types";
+import {
+  UPDATE_ARTIFACT_DECLARATION,
+  validateArtifactCall,
+  type ArtifactCall,
+} from "./artifact-tool";
 
-export const MAX_ARTIFACT_CHARS = 4000;
+export { MAX_ARTIFACT_CHARS } from "./artifact-tool";
 export const MAX_REASON_CHARS = 300;
 export const SHORTCUT_KINDS = ["persona", "ideas", "report", "other"] as const;
 export type ShortcutKind = (typeof SHORTCUT_KINDS)[number];
 
 export const TOOL_DECLARATIONS: ToolDeclaration[] = [
-  {
-    name: "update_artifact",
-    description:
-      "Save the team's persona exactly as the students wrote it (a faithful summary of THEIR words, no invented details). Only when the students themselves wrote a persona in their own sentences; the server ignores the call otherwise.",
-    parameters: {
-      properties: {
-        type: { type: "string", description: "Artifact type.", enum: ["persona"] },
-        content: {
-          type: "string",
-          description: "The persona, summarised from the students' text.",
-        },
-      },
-      required: ["type", "content"],
-    },
-  },
+  UPDATE_ARTIFACT_DECLARATION,
   {
     name: "record_evidence",
     description:
@@ -66,7 +57,7 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
 ];
 
 export type ValidToolCall =
-  | { name: "update_artifact"; type: "persona"; content: string }
+  | ArtifactCall
   | { name: "record_evidence"; source: EvidenceSource }
   | { name: "suggest_stage_transition"; to: StageId; reason: string }
   | { name: "flag_shortcut_request"; kind: ShortcutKind };
@@ -79,13 +70,8 @@ const length = (text: string) => Array.from(text).length;
 export function validateToolCall(call: Pick<ToolCallChunk, "name" | "args">): ToolCallCheck {
   const args = call.args;
   switch (call.name) {
-    case "update_artifact": {
-      if (args.type !== "persona") return { ok: false, reason: "unsupported artifact type" };
-      const content = typeof args.content === "string" ? args.content.trim() : "";
-      if (!content) return { ok: false, reason: "empty content" };
-      if (length(content) > MAX_ARTIFACT_CHARS) return { ok: false, reason: "content too long" };
-      return { ok: true, call: { name: "update_artifact", type: "persona", content } };
-    }
+    case "update_artifact":
+      return validateArtifactCall(args);
     case "record_evidence": {
       const source = (EVIDENCE_SOURCES as readonly unknown[]).includes(args.source)
         ? (args.source as EvidenceSource)

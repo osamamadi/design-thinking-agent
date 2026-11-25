@@ -120,9 +120,9 @@ describe("validateTransition", () => {
   });
 
   it("stages without a required artifact only need the answers", () => {
-    expect(
-      validateTransition(empathy({ stage: "define", artifacts: {} }), "ideate-divergent"),
-    ).toEqual({ ok: true });
+    expect(validateTransition(empathy({ stage: "prototype", artifacts: {} }), "test")).toEqual({
+      ok: true,
+    });
     expect(validateTransition(empathy({ stage: "test" }), "test").ok).toBe(false);
   });
 });

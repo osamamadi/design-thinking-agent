@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { countWords, newlyUnlockedBadges, nextConversationXp, xpForMessage } from "./rules";
+import {
+  countWords,
+  newlyUnlockedArtifactBadges,
+  newlyUnlockedBadges,
+  nextConversationXp,
+  xpForMessage,
+} from "./rules";
 
 describe("XP placeholder rule", () => {
   const twelveWords = "אחת שתיים שלוש ארבע חמש שש שבע שמונה תשע עשר אחת-עשרה שתים-עשרה";
@@ -47,5 +53,65 @@ describe("badge rules", () => {
   it("never unlocks stage badges in this phase", () => {
     expect(newlyUnlockedBadges(1000, {})).not.toContain("empathy-explorer");
     expect(newlyUnlockedBadges(1000, {})).not.toContain("idea-storm");
+  });
+});
+
+describe("artifact badges (reward the team's thinking, not volume)", () => {
+  const idea = (id: number, author: "team" | "companion") => ({
+    id: `i${id}`,
+    text: `idea ${id}`,
+    author,
+    createdAt: 1,
+  });
+  const ideas = (team: number, companion: number) => ({
+    items: [
+      ...Array.from({ length: team }, (_, i) => idea(i + 1, "team")),
+      ...Array.from({ length: companion }, (_, i) => idea(team + i + 1, "companion")),
+    ],
+    updatedAt: 1,
+    version: 1,
+  });
+  const none = { artifacts: {}, evidence: null };
+
+  it("unlocks nothing for an empty project, however many messages", () => {
+    expect(newlyUnlockedArtifactBadges(none, {})).toEqual([]);
+  });
+
+  it("empathy-explorer needs a persona AND a named source", () => {
+    const persona = { content: "Noa", updatedAt: 1, version: 1 };
+    expect(newlyUnlockedArtifactBadges({ artifacts: { persona }, evidence: null }, {})).toEqual([]);
+    expect(
+      newlyUnlockedArtifactBadges(
+        { artifacts: { persona }, evidence: { source: "interviews", recordedAt: 1 } },
+        {},
+      ),
+    ).toEqual(["empathy-explorer"]);
+  });
+
+  it("problem-defined, idea-storm (8+, half by the team), reasoned-decision", () => {
+    const problem = { hmw: "איך נוכל", mainValue: "v", stakeholder: "s", updatedAt: 1, version: 1 };
+    const chosenIdea = { ideaId: "i1", justification: "כי", updatedAt: 1, version: 1 };
+    expect(
+      newlyUnlockedArtifactBadges(
+        { artifacts: { problem, ideas: ideas(4, 4), chosenIdea }, evidence: null },
+        {},
+      ),
+    ).toEqual(["problem-defined", "idea-storm", "reasoned-decision"]);
+    expect(
+      newlyUnlockedArtifactBadges({ artifacts: { ideas: ideas(3, 9) }, evidence: null }, {}),
+    ).toEqual([]);
+    expect(
+      newlyUnlockedArtifactBadges({ artifacts: { ideas: ideas(7, 0) }, evidence: null }, {}),
+    ).toEqual([]);
+  });
+
+  it("never unlocks a badge twice", () => {
+    const problem = { hmw: "איך נוכל", mainValue: "v", stakeholder: "s", updatedAt: 1, version: 1 };
+    expect(
+      newlyUnlockedArtifactBadges(
+        { artifacts: { problem }, evidence: null },
+        { "problem-defined": { unlockedAt: 1 } },
+      ),
+    ).toEqual([]);
   });
 });
