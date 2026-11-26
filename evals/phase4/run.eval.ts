@@ -6,6 +6,7 @@
 // resumes from it with the same command; writes the full report to evals/reports/phase4-gemini.txt.
 // Only picked up by vitest.evals.config.ts, never by `npm test`.
 import { expect, it } from "vitest";
+import { withCircuitBreaker } from "@/lib/gemini/breaker";
 import { createGeminiProvider } from "@/lib/gemini/gemini";
 import { buildSystemPrompt } from "@/lib/prompt";
 import { wait } from "../shared/play";
@@ -47,7 +48,10 @@ it("phase 4 stage conversation evals", async () => {
   if (!process.env.GEMINI_API_KEY || !process.env.GEMINI_MODEL) {
     throw new Error("GEMINI_API_KEY and GEMINI_MODEL must be set (in .env.local) to run evals.");
   }
-  const gemini = throttled(createGeminiProvider(), {
+  // The runner already stops at the first quota error; the breaker is a second guard so no call
+  // can follow a 429 within 30 minutes even if a turn is retried.
+  const guarded = withCircuitBreaker(createGeminiProvider(), { openMs: 30 * 60_000 });
+  const gemini = throttled(guarded, {
     gapMs: CALL_GAP_MS,
     now: Date.now,
     sleep: wait,

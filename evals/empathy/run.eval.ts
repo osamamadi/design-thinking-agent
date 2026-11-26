@@ -5,6 +5,7 @@
 // `npm run evals:dry` uses a scripted provider instead (no network, no key needed).
 // Only picked up by vitest.evals.config.ts, never by `npm test`.
 import { expect, it } from "vitest";
+import { withCircuitBreaker } from "@/lib/gemini/breaker";
 import { createGeminiProvider } from "@/lib/gemini/gemini";
 import type { ModelProvider } from "@/lib/gemini/types";
 import { buildSystemPrompt } from "@/lib/prompt";
@@ -30,7 +31,13 @@ function geminiOrNull(): ModelProvider | null {
   if (!process.env.GEMINI_API_KEY || !process.env.GEMINI_MODEL) {
     throw new Error("GEMINI_API_KEY and GEMINI_MODEL must be set (in .env.local) to run evals.");
   }
-  return createGeminiProvider();
+  // After the first 429 nothing more is sent to Gemini for the rest of the run (30 min window).
+  return withCircuitBreaker(createGeminiProvider(), {
+    openMs: 30 * 60_000,
+    log: (message, details) => {
+      process.stderr.write(`${message} ${JSON.stringify(details ?? {})}\n`);
+    },
+  });
 }
 
 it("empathy evals", async () => {

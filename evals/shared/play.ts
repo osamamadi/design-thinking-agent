@@ -60,8 +60,12 @@ export const REAL_PACING: Pacing = {
   retryWaitsMs: [20_000, 40_000, 60_000],
   sleep: wait,
 };
-/** Errors worth re-sending the same message for (the server saved no reply, so a resend is safe). */
-export const RETRYABLE_ERRORS = new Set(["rate_limited", "model_unavailable"]);
+/**
+ * Errors worth re-sending the same message for (the server saved no reply, so a resend is safe).
+ * NOT `rate_limited`: a quota error is final for the run. Re-sending it made every failed turn cost
+ * about 8 Gemini calls (1 + 3 resends, 2 calls each), all of them 429s that count on the usage page.
+ */
+export const RETRYABLE_ERRORS = new Set(["model_unavailable"]);
 
 export interface PlayOptions {
   store: MemoryStore;

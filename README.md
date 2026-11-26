@@ -194,6 +194,16 @@ browser (`localStorage` key `dt-view-as`) and is cleared on sign-out.
 The Firebase emulators (`firebase.json`, started with the local `firebase-tools`) exist only for automated tests, for
 example security-rules tests. The app itself never uses them.
 
+### Gemini quota safety net
+
+Every call to Gemini goes through one circuit breaker per server instance (`src/lib/gemini/breaker.ts`).
+The first HTTP 429 (quota / rate limit) is never retried, and for the next 60 seconds that instance
+sends **no** call to Gemini: chat requests in that window fail at once with the "companion is busy"
+message (the student message stays saved; the retry button works after a minute). The server log
+shows `[gemini] 429 received ...` and `[gemini] call refused ...` lines with counts only.
+The real eval runners use the same breaker (30 minute window) and never re-send a rate-limited turn.
+Why: every 429 still counts as a request on the Gemini usage page.
+
 ### Troubleshooting
 
 - `/api/chat` answers 500: a server variable is missing; the server log names the missing ones (never their values).
