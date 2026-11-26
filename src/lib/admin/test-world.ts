@@ -54,7 +54,13 @@ export async function createWorld(workshopName = "Spring Workshop"): Promise<Wor
       if (!created.ok) throw new Error(created.code);
       let team = created.team;
       for (const uid of others) {
-        const joined = await teams.join({ teamCode: team.teamCode, member: member(uid) });
+        const joined = await teams.join({
+          workshopId: workshop.id,
+          teamId: team.id,
+          teamCode: team.teamCode,
+          member: member(uid),
+          now,
+        });
         if (!joined.ok) throw new Error(joined.code);
         team = joined.team;
       }

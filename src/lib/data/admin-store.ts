@@ -71,6 +71,9 @@ export function createAdminStore(db: Firestore): DocStore {
         throw error;
       }
     },
+    async delete(path) {
+      await db.doc(path).delete();
+    },
     async list(collectionPath, options) {
       const snap = await buildQuery(db, collectionPath, options).get();
       return toSnapshots(snap.docs);
@@ -88,6 +91,9 @@ export function createAdminStore(db: Firestore): DocStore {
           },
           set(path, data, options) {
             t.set(db.doc(path), toFirestoreData(data), setOptions(options));
+          },
+          delete(path) {
+            t.delete(db.doc(path));
           },
         }),
       );

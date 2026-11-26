@@ -70,6 +70,7 @@ async function teamRow(store: DocStore, team: Team): Promise<AdminTeamRow> {
     name: team.name,
     teamCode: team.teamCode,
     memberNames: team.members.map((m) => m.name),
+    members: team.members.map((m) => ({ uid: m.uid, name: m.name })),
     stage: project?.stage ?? "empathy",
     // Counted from the messages themselves: project.messageCount only counts finished turns.
     messageCount: messages.length,

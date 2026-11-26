@@ -1,9 +1,10 @@
 rules_version = '2';
 
-// Firestore security rules (Phase 3: workshops, teams, projects; docs/phase-3-contract.md).
+// Firestore security rules (Phase 3: workshops, teams, projects; docs/phase-3-contract.md;
+// rooms: docs/rooms-contract.md).
 // Every write except two goes through the server (Admin SDK, bypasses these rules): workshops,
-// join/team codes, teams, projects, messages, events, roles, consent, the active workshop, stats
-// and badges. The browser may only:
+// join codes, teams (rooms and their 4-digit codes), room summaries, throttles, projects, messages,
+// events, roles, consent, the active workshop, stats and badges. The browser may only:
 //   - read its own user doc, create it in its initial shape (newUserDoc in src/lib/data/users.ts)
 //     and set onboardingCompleted;
 //   - read the team docs it is a member of, and that team's project, messages and events.
@@ -54,7 +55,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    match /teamCodes/{code} {
+    // Room list of a workshop (no codes) and the wrong-code throttle: server only.
+    match /roomSummaries/{workshopId} {
+      allow read, write: if false;
+    }
+
+    match /throttles/{key} {
       allow read, write: if false;
     }
 

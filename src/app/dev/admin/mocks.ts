@@ -22,7 +22,7 @@ export function workshops(long: boolean): AdminWorkshopSummary[] {
     {
       id: "w1",
       name: long ? LONG_WORKSHOP : "סדנת חדשנות, סמסטר א׳",
-      joinCode: "H7KQ2M",
+      joinCode: "482913",
       status: "open",
       createdAt: day(2),
       teamCount: 6,
@@ -30,7 +30,7 @@ export function workshops(long: boolean): AdminWorkshopSummary[] {
     {
       id: "w2",
       name: "Design Thinking Bootcamp",
-      joinCode: "RX9PTA",
+      joinCode: "071562",
       status: "open",
       createdAt: day(9),
       teamCount: 1,
@@ -38,7 +38,7 @@ export function workshops(long: boolean): AdminWorkshopSummary[] {
     {
       id: "w3",
       name: "פיילוט קיץ 2026",
-      joinCode: "BNW3EV",
+      joinCode: "930417",
       status: "closed",
       createdAt: day(140),
       teamCount: 0,
@@ -59,8 +59,9 @@ const row = (
   teamId,
   projectId: `p-${teamId}`,
   name,
-  teamCode: "K7QPM",
+  teamCode: String(4000 + Number(teamId.slice(1)) * 137).slice(-4),
   memberNames,
+  members: memberNames.map((n, i) => ({ uid: `${teamId}-u${i}`, name: n })),
   stage,
   messageCount,
   shortcutRequests,
@@ -217,7 +218,7 @@ export function teamDetail(long: boolean, empty: boolean): AdminTeamDetail {
       id: "t1",
       workshopId: "w1",
       name: long ? LONG_TEAM : "הנווטים",
-      teamCode: "K7QPM",
+      teamCode: "4137",
       members,
     },
     project: {

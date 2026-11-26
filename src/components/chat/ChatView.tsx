@@ -35,6 +35,8 @@ export interface ChatViewProps {
   stageActions?: UseStageActionsResult;
   /** The project listener failed (the work panel shows its error state). */
   projectError?: boolean;
+  /** "Leave room" in the header's team panel: null = out, or the Hebrew error. */
+  onLeave?: () => Promise<string | null>;
 }
 
 /**
@@ -79,6 +81,7 @@ export function ChatView(props: ChatViewProps) {
           myUid={myUid}
           loading={loading || !!headerLoading}
           actions={actions}
+          onLeave={props.onLeave}
           stripEnd={
             showWork && (
               <WorkToggle id={ids.toggle} panel={work} sideId={ids.side} sheetId={ids.sheet} />

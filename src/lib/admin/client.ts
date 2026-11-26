@@ -11,6 +11,8 @@ export const adminPaths = {
   workshops: () => "/api/admin/workshops",
   workshop: (id: string) => `/api/admin/workshops/${encodeURIComponent(id)}`,
   team: (id: string) => `/api/admin/teams/${encodeURIComponent(id)}`,
+  /** POST { action: "remove", uid } | { action: "move", uid, toTeamId } */
+  members: (teamId: string) => `${adminPaths.team(teamId)}/members`,
   export: (workshopId: string, file: ExportFile) =>
     `${adminPaths.workshop(workshopId)}/export?file=${file}`,
 };
@@ -130,6 +132,9 @@ export const acceptAdmin = {
       : null,
   workshopDetail: <D>(d: Record<string, unknown>) =>
     isRecord(d.workshop) && Array.isArray(d.teams) ? (strip(d) as D) : null,
+  /** Admin move / remove: whether the source room was auto-deleted. */
+  deleted: (d: Record<string, unknown>) =>
+    typeof d.deleted === "boolean" ? { deleted: d.deleted } : null,
   teamDetail: <D>(d: Record<string, unknown>) =>
     isRecord(d.team) && isRecord(d.project) && Array.isArray(d.messages) && Array.isArray(d.events)
       ? (strip(d) as D)

@@ -22,7 +22,7 @@ export interface CreateWorkshopInput {
 export interface WorkshopRepository {
   create(input: CreateWorkshopInput): Promise<Workshop>;
   get(id: string): Promise<Workshop | null>;
-  /** Case-insensitive, ignores spaces and dashes. Null for a wrong code. */
+  /** Ignores spaces and dashes, accepts Arabic-Indic digits. Null for a wrong / malformed code. */
   findByJoinCode(input: string): Promise<Workshop | null>;
   /** Newest first. */
   list(): Promise<Workshop[]>;

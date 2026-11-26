@@ -75,6 +75,43 @@ describe("admin client", () => {
   });
 });
 
+describe("admin member move / remove (client)", () => {
+  const post = { method: "POST", body: { action: "remove", uid: "u1" } } as const;
+
+  it("posts to the team's members route and returns `deleted`", async () => {
+    let path = "";
+    let seen: RequestInit | undefined;
+    const result = await adminRequest(
+      adminPaths.members("t 1"),
+      { method: "POST", body: { action: "move", uid: "u1", toTeamId: "t2" } },
+      token,
+      acceptAdmin.deleted,
+      (p, init) => {
+        path = p;
+        seen = init;
+        return json(200, { ok: true, deleted: true });
+      },
+    );
+    expect(result).toEqual({ ok: true, deleted: true });
+    expect(path).toBe("/api/admin/teams/t%201/members");
+    expect(seen?.body).toBe('{"action":"move","uid":"u1","toTeamId":"t2"}');
+  });
+
+  it("maps room-full and odd answers", async () => {
+    const path = adminPaths.members("t1");
+    const full = () => json(409, { ok: false, code: "team_full" });
+    expect(await adminRequest(path, post, token, acceptAdmin.deleted, full)).toEqual({
+      ok: false,
+      code: "team_full",
+    });
+    const odd = () => json(200, { ok: true });
+    expect(await adminRequest(path, post, token, acceptAdmin.deleted, odd)).toEqual({
+      ok: false,
+      code: "unknown",
+    });
+  });
+});
+
 describe("admin bodies", () => {
   it("validates workshop names and status", () => {
     expect(parseCreateWorkshopBody({ name: "  Spring   2026 " })).toEqual({ name: "Spring 2026" });

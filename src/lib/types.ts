@@ -169,7 +169,7 @@ export type WorkshopStatus = "open" | "closed";
 export interface Workshop {
   id: string;
   name: string;
-  /** 6 characters, unambiguous letters/digits (no 0/O/1/I/L). Unique across workshops. */
+  /** 6 digits, numbers only (leading zeros allowed). Unique across workshops. */
   joinCode: string;
   status: WorkshopStatus;
   createdBy: string;
@@ -187,7 +187,7 @@ export interface Team {
   id: string;
   workshopId: string;
   name: string;
-  /** 5 characters, same alphabet as join codes. Unique across teams. */
+  /** The room's lock: 4 digits, numbers only (leading zeros allowed). Unique within its workshop. */
   teamCode: string;
   /** 1-4 (the server refuses a 5th). The target is 2-4; a team of one is allowed. */
   memberIds: string[];
@@ -406,7 +406,10 @@ export type FlowErrorCode =
   | "unauthorized"
   | "invalid_request"
   | "forbidden" // role not allowed
-  | "not_found" // wrong join / team code
+  | "not_found" // wrong workshop join code, or a room / workshop that does not exist
+  | "wrong_code" // wrong 4-digit room code
+  | "too_many_attempts" // throttled after repeated wrong codes; see `retryAfterSec`
+  | "not_in_team" // leaving a room the caller is not in
   | "workshop_closed"
   | "no_workshop" // creating/joining a team before joining a workshop
   | "team_full" // 4 members already
@@ -414,7 +417,7 @@ export type FlowErrorCode =
   | "unknown";
 
 export type FlowResult<T extends object = object> =
-  ({ ok: true } & T) | { ok: false; code: FlowErrorCode };
+  ({ ok: true } & T) | { ok: false; code: FlowErrorCode; retryAfterSec?: number };
 
 /**
  * POST /api/session -> the server's view of the caller (and it sets users/{uid}.role).
@@ -426,10 +429,32 @@ export type SessionResult = FlowResult<{ role: UserRole; realRole: UserRole }>;
 export type ConsentResult = FlowResult;
 /** POST /api/workshop/join { joinCode } */
 export type JoinWorkshopResult = FlowResult<{ workshop: ActiveWorkshop }>;
-/** POST /api/team { action: "create", name } or { action: "join", teamCode } */
+/**
+ * POST /api/team (docs/rooms-contract.md). `create` also returns the new room's code (shown once to
+ * the creator; members can read it again on the team doc). `leave` reports whether the room was
+ * auto-deleted (no messages and no members left).
+ */
 export type TeamActionBody =
-  { action: "create"; name: string } | { action: "join"; teamCode: string };
-export type TeamActionResult = FlowResult<{ teamId: string; projectId: string }>;
+  | { action: "create"; name: string }
+  | { action: "join"; teamId: string; teamCode: string }
+  | { action: "leave" };
+export type TeamActionResult = FlowResult<{
+  teamId: string;
+  projectId: string;
+  teamCode: string;
+  deleted?: boolean;
+}>;
+
+/** One row of the room list. Never carries the code. */
+export interface RoomSummary {
+  id: string;
+  name: string;
+  /** First names of the members, join order. */
+  firstNames: string[];
+  memberCount: number;
+}
+/** GET /api/rooms: the caller's active workshop rooms, oldest first (one summary doc read). */
+export type RoomsResult = FlowResult<{ rooms: RoomSummary[]; updatedAt: number }>;
 
 export interface UseStudentFlowResult {
   status: LoadStatus;
@@ -442,7 +467,20 @@ export interface UseFlowActionsResult {
   saveConsent: (agreed: boolean) => Promise<ConsentResult>;
   joinWorkshop: (joinCode: string) => Promise<JoinWorkshopResult>;
   createTeam: (name: string) => Promise<TeamActionResult>;
-  joinTeam: (teamCode: string) => Promise<TeamActionResult>;
+  /** The room is chosen from the list, then its 4-digit code is typed. */
+  joinTeam: (teamId: string, teamCode: string) => Promise<TeamActionResult>;
+  leaveTeam: () => Promise<TeamActionResult>;
+}
+
+/**
+ * Room list hook (import from "@/lib/hooks"). It polls GET /api/rooms ONLY while `enabled`
+ * (the room-list screen is open and the student is not in a room) and the tab is visible.
+ */
+export interface UseRoomsResult {
+  status: LoadStatus;
+  rooms: RoomSummary[];
+  error: FlowErrorCode | null;
+  refresh: () => void;
 }
 
 // ---- Admin (Step 7): every /api/admin/* route checks the role on the server; others get 404 ----
@@ -462,6 +500,8 @@ export interface AdminTeamRow {
   name: string;
   teamCode: string;
   memberNames: string[];
+  /** For the admin move / remove controls. */
+  members: { uid: string; name: string }[];
   stage: StageId;
   messageCount: number;
   shortcutRequests: number;
@@ -491,7 +531,13 @@ export interface AdminTeamDetail {
   events: ProjectEvent[]; // oldest first
 }
 
-export type AdminErrorCode = "unauthorized" | "not_found" | "invalid_request" | "unknown";
+export type AdminErrorCode =
+  | "unauthorized"
+  | "not_found"
+  | "invalid_request"
+  | "team_full" // moving a student into a room that already has 4
+  | "already_in_team" // moving a student who already is in the target room
+  | "unknown";
 export type AdminResult<T extends object = object> =
   ({ ok: true } & T) | { ok: false; code: AdminErrorCode };
 
@@ -510,6 +556,10 @@ export interface UseAdminActionsResult {
   /** admin only; everyone else gets { ok: false, code: "not_found" } */
   createWorkshop: (name: string) => Promise<AdminResult<{ workshop: AdminWorkshopSummary }>>;
   setWorkshopStatus: (id: string, status: WorkshopStatus) => Promise<AdminResult>;
+  /** Moves a student to another room of the same workshop (limit 4 still applies). */
+  moveMember: (teamId: string, uid: string, toTeamId: string) => Promise<AdminResult<{ deleted: boolean }>>;
+  /** Removes a student from a room; `deleted` = the room was auto-deleted (empty, no messages). */
+  removeMember: (teamId: string, uid: string) => Promise<AdminResult<{ deleted: boolean }>>;
   /** Fetches the CSV with the ID token and saves it through the browser (admin only). */
   downloadExport: (workshopId: string, file: ExportFile) => Promise<AdminResult>;
 }

@@ -13,15 +13,17 @@ export interface CodeInputProps {
   disabled?: boolean;
   describedBy?: string;
   autoFocus?: boolean;
+  /** md: the room code inside a list row. lg (default): a screen's main field. */
+  size?: "md" | "lg";
 }
 
 /**
- * One text field for a short code: upper-cased as you type, and a pasted "abc-12 3" becomes
- * "ABC123" (no maxLength, so a pasted code with dashes is never cut before it is cleaned).
- * The ticks under it fill as characters arrive.
+ * One field for a digit code (workshop 6, room 4): a pasted "482-913" or Arabic-Indic digits
+ * become "482913" (no maxLength, so a pasted code with dashes is never cut before it is cleaned).
+ * Numeric keypad on phones, always LTR. The ticks under it fill as digits arrive.
  */
 export const CodeInput = forwardRef<HTMLInputElement, CodeInputProps>(function CodeInput(
-  { id, length, value, onChange, invalid, disabled, describedBy, autoFocus },
+  { id, length, value, onChange, invalid, disabled, describedBy, autoFocus, size = "lg" },
   ref,
 ) {
   return (
@@ -31,10 +33,10 @@ export const CodeInput = forwardRef<HTMLInputElement, CodeInputProps>(function C
         id={id}
         dir="ltr"
         type="text"
-        inputMode="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
         autoComplete="off"
         autoCorrect="off"
-        autoCapitalize="characters"
         spellCheck={false}
         enterKeyHint="go"
         autoFocus={autoFocus}
@@ -45,7 +47,8 @@ export const CodeInput = forwardRef<HTMLInputElement, CodeInputProps>(function C
         placeholder={"•".repeat(length)}
         onChange={(e) => onChange(normalizeCode(e.target.value, length))}
         className={cx(
-          "h-16 w-full rounded-md border-2 bg-paper text-center text-3xl font-bold tabular-nums text-ink",
+          "w-full rounded-md border-2 bg-paper text-center font-bold tabular-nums text-ink",
+          size === "lg" ? "h-16 text-3xl" : "h-14 text-2xl",
           "tracking-[0.4em] [padding-inline-start:0.4em] placeholder:text-faint/60",
           "transition-colors focus:border-primary focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/20",
           "disabled:opacity-60",

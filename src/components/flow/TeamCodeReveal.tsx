@@ -10,12 +10,12 @@ import { TeamCodeNote } from "@/components/team/TeamCodeNote";
 
 export interface TeamCodeRevealProps {
   teamName: string;
-  /** null until the new team arrives through the listener. */
+  /** The 4-digit room code; null until it is known (POST answer or the team listener). */
   code: string | null;
   onContinue: () => void;
 }
 
-/** Right after "open team": the code, big and copyable, then on to the project. */
+/** Right after "open room": the 4-digit code, big and copyable, then on to the chat. */
 export function TeamCodeReveal({ teamName, code, onContinue }: TeamCodeRevealProps) {
   return (
     <div className="flex flex-col items-center gap-6 text-center">
@@ -29,9 +29,9 @@ export function TeamCodeReveal({ teamName, code, onContinue }: TeamCodeRevealPro
         </p>
       </div>
       <motion.div variants={pop} initial="hidden" animate="show" className="w-full max-w-xs">
-        <TeamCodeNote code={code} size="lg" />
+        <TeamCodeNote code={code} size="lg" caption={he.team.createdBody} />
       </motion.div>
-      <p className="max-w-sm text-muted text-balance">{he.team.createdBody}</p>
+      <p className="max-w-sm text-sm text-muted text-balance">{he.team.createdHow}</p>
       <Button size="lg" onClick={onContinue} disabled={!code} className="w-full sm:w-auto">
         {he.team.continue}
         <ArrowLeft aria-hidden className="size-5 ltr:-scale-x-100" />

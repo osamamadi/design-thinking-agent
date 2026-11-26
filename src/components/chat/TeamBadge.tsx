@@ -10,19 +10,23 @@ import { CopyButton } from "@/components/ui/CopyButton";
 import { Popover } from "@/components/ui/Popover";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { textDir } from "@/components/ui/bidi";
+import { LeaveRoom } from "@/components/team/LeaveRoom";
 import { MemberStack } from "@/components/team/MemberStack";
 
 export interface TeamBadgeProps {
   team: Team | null;
   loading?: boolean;
   myUid: string | null;
+  /** "Leave room" (POST /api/team leave): null = out, or the Hebrew error. Hidden when absent. */
+  onLeave?: () => Promise<string | null>;
 }
 
 /**
- * Chat header identity: overlapping avatars + team name. Opens a panel with every member's name
- * and the team code (works on touch, unlike hover tooltips). Anchored to the header bar.
+ * Chat header identity: overlapping avatars + team name. Opens a panel with every member's name,
+ * the 4-digit room code (copy) and "leave room" (works on touch, unlike hover tooltips).
+ * Anchored to the header bar.
  */
-export function TeamBadge({ team, loading, myUid }: TeamBadgeProps) {
+export function TeamBadge({ team, loading, myUid, onLeave }: TeamBadgeProps) {
   const [open, setOpen] = useState(false);
   const titleId = useId();
   if (loading || !team) {
@@ -83,7 +87,10 @@ export function TeamBadge({ team, loading, myUid }: TeamBadgeProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
         <p className="flex flex-col">
           <span className="text-xs text-muted">{he.team.codeCaption}</span>
-          <span dir="ltr" className="text-start text-lg font-bold tracking-[0.2em] text-ink">
+          <span
+            dir="ltr"
+            className="select-all text-start text-2xl font-bold tabular-nums tracking-[0.25em] text-ink"
+          >
             {team.teamCode}
           </span>
         </p>
@@ -95,6 +102,11 @@ export function TeamBadge({ team, loading, myUid }: TeamBadgeProps) {
         />
         <p className="w-full text-xs text-faint">{full ? he.team.fullNote : he.team.inviteNote}</p>
       </div>
+      {onLeave && (
+        <div className="border-t border-line px-4 py-2">
+          <LeaveRoom onLeave={onLeave} />
+        </div>
+      )}
     </Popover>
   );
 }

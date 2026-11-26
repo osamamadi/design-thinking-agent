@@ -1,5 +1,6 @@
-// POST /api/team { action: "create", name } | { action: "join", teamCode }: students only.
-// Creating a team creates its project; joining adds the student to team + project.
+// POST /api/team { action: "create", name } | { action: "join", teamId, teamCode } |
+// { action: "leave" }: students only (docs/rooms-contract.md). Creating a room creates its project
+// and returns its 4-digit code; joining needs that code (throttled); leaving may auto-delete it.
 // POST route handlers are never cached.
 import { runTeamAction } from "@/lib/flow/actions";
 import { parseTeamActionBody } from "@/lib/flow/body";

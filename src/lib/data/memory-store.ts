@@ -94,11 +94,15 @@ export function createMemoryStore(initial: Record<string, DocData> = {}): Memory
       write(path, data);
       return true;
     },
+    async delete(path) {
+      docs.delete(path);
+    },
     async list(collectionPath, options) {
       return list(collectionPath, options);
     },
     async transaction<T>(fn: (tx: StoreTransaction) => Promise<T>): Promise<T> {
-      const pending: [string, DocData, SetOptions | undefined][] = [];
+      /** data null = delete. */
+      const pending: [string, DocData | null, SetOptions | undefined][] = [];
       const tx: StoreTransaction = {
         async get(path) {
           if (pending.length > 0) throw new Error("Transaction reads must come before writes");
@@ -112,9 +116,15 @@ export function createMemoryStore(initial: Record<string, DocData> = {}): Memory
         set(path, data, options) {
           pending.push([path, data, options]);
         },
+        delete(path) {
+          pending.push([path, null, undefined]);
+        },
       };
       const result = await fn(tx);
-      for (const [path, data, options] of pending) write(path, data, options);
+      for (const [path, data, options] of pending) {
+        if (data) write(path, data, options);
+        else docs.delete(path);
+      }
       return result;
     },
     dump() {

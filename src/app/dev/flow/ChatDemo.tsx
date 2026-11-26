@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { ChatErrorCode, ChatMessage, UseChatResult, UseStageActionsResult } from "@/lib/types";
+import { he } from "@/i18n/he";
 import { ChatView } from "@/components/chat/ChatView";
 import { ME, MEMBERS, MESSAGES, mockProject, mockTeam } from "./mocks";
 
@@ -10,12 +11,14 @@ export interface ChatDemoProps {
   answering: boolean;
   error: ChatErrorCode | null;
   longNames: boolean;
+  /** The fake "leave room" answers with an error. Success keeps the spinner (a real leave navigates). */
+  leaveFails?: boolean;
 }
 
 const noop = async () => {};
 
 /** ChatView on fake hook results: sends append locally, nothing reaches the server. */
-export function ChatDemo({ mode, answering, error, longNames }: ChatDemoProps) {
+export function ChatDemo({ mode, answering, error, longNames, leaveFails }: ChatDemoProps) {
   const [sent, setSent] = useState<ChatMessage[]>([]);
   const team = useMemo(() => mockTeam(MEMBERS, longNames), [longNames]);
   const project = useMemo(() => mockProject(answering ? "u-yoav" : null), [answering]);
@@ -61,6 +64,11 @@ export function ChatDemo({ mode, answering, error, longNames }: ChatDemoProps) {
         myUid={ME}
         headerLoading={mode === "loading"}
         stageActions={stageActions}
+        onLeave={() =>
+          new Promise<string | null>((resolve) =>
+            window.setTimeout(() => resolve(leaveFails ? he.team.leaveError : null), 700),
+          )
+        }
       />
     </div>
   );

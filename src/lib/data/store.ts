@@ -43,6 +43,8 @@ export interface StoreTransaction {
   /** A query read inside the transaction (e.g. "is this user already in a team?"). */
   list(collectionPath: string, options?: ListOptions): Promise<DocSnapshot[]>;
   set(path: string, data: DocData, options?: SetOptions): void;
+  /** Deletes one document (never its subcollections: list and delete those explicitly). */
+  delete(path: string): void;
 }
 
 export interface DocStore {
@@ -50,6 +52,8 @@ export interface DocStore {
   set(path: string, data: DocData, options?: SetOptions): Promise<void>;
   /** Creates the document only if it does not exist. Resolves false when it already existed. */
   create(path: string, data: DocData): Promise<boolean>;
+  /** Deletes one document (a missing one is fine). Subcollections are NOT deleted. */
+  delete(path: string): Promise<void>;
   list(collectionPath: string, options?: ListOptions): Promise<DocSnapshot[]>;
   transaction<T>(fn: (tx: StoreTransaction) => Promise<T>): Promise<T>;
 }

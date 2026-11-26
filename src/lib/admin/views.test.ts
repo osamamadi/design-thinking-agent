@@ -71,6 +71,10 @@ describe("admin workshop detail", () => {
       name: "Busy",
       teamCode: busy.teamCode,
       memberNames: ["Omer", "Noa"],
+      members: [
+        { uid: busy.members[0].uid, name: "Omer" },
+        { uid: busy.members[1].uid, name: "Noa" },
+      ],
       stage: "define",
       messageCount: 3,
       shortcutRequests: 2,

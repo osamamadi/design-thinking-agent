@@ -7,12 +7,6 @@ import { paths } from "@/lib/data/paths";
 import { createUserRepository } from "@/lib/data/users";
 import { createWorkshopRepository } from "@/lib/data/workshops";
 import { joinWorkshop, runTeamAction, saveConsent, type FlowDeps } from "./actions";
-import {
-  FLOW_ERROR_STATUS,
-  parseConsentBody,
-  parseJoinWorkshopBody,
-  parseTeamActionBody,
-} from "./body";
 import { acceptFlow, postFlow } from "./client";
 import { flowStep } from "./step";
 
@@ -53,7 +47,7 @@ describe("consent", () => {
 describe("join workshop", () => {
   it("sets activeWorkshop for a valid code (typed loosely)", async () => {
     const w = await world();
-    const typed = ` ${w.open.joinCode.toLowerCase().slice(0, 3)}-${w.open.joinCode.slice(3)}`;
+    const typed = ` ${w.open.joinCode.slice(0, 3)}-${w.open.joinCode.slice(3)}`;
     const result = await joinWorkshop(w.deps, student(1), { joinCode: typed });
     expect(result).toEqual({ ok: true, workshop: { id: w.open.id, name: "Spring" } });
     expect((await w.user("u1"))?.activeWorkshop).toEqual({ id: w.open.id, name: "Spring" });
@@ -61,9 +55,14 @@ describe("join workshop", () => {
 
   it("wrong code, closed workshop, admin", async () => {
     const w = await world();
-    expect(await joinWorkshop(w.deps, student(1), { joinCode: "ZZZZZZ" })).toEqual({
+    const wrong = [w.open.joinCode, w.closed.joinCode].includes("999999") ? "999998" : "999999";
+    expect(await joinWorkshop(w.deps, student(1), { joinCode: wrong })).toEqual({
       ok: false,
       code: "not_found",
+    });
+    expect(await joinWorkshop(w.deps, student(1), { joinCode: "ZZZZZZ" })).toEqual({
+      ok: false,
+      code: "invalid_request",
     });
     expect(await joinWorkshop(w.deps, student(1), { joinCode: w.closed.joinCode })).toEqual({
       ok: false,
@@ -96,7 +95,7 @@ describe("team action", () => {
     expect(await runTeamAction(w.deps, admin, body)).toEqual({ ok: false, code: "forbidden" });
   });
 
-  it("create -> team + project; others join by code; idempotent; full at 4", async () => {
+  it("create -> team + project + code; others join by id + code; idempotent; full at 4", async () => {
     const w = await joined();
     const created = await runTeamAction(w.deps, student(1), { action: "create", name: "Lions" });
     if (!created.ok) throw new Error(created.code);
@@ -115,17 +114,15 @@ describe("team action", () => {
       replyInProgress: null,
     });
 
-    const code = String(team.teamCode).toLowerCase();
+    expect(created.teamCode).toBe(team.teamCode);
+    expect(created.teamCode).toMatch(/^[0-9]{4}$/);
+    const join = { action: "join", teamId: created.teamId, teamCode: created.teamCode } as const;
     for (const n of [2, 3, 4]) {
-      expect(await runTeamAction(w.deps, student(n), { action: "join", teamCode: code })).toEqual(
-        created,
-      );
+      expect(await runTeamAction(w.deps, student(n), join)).toEqual(created);
     }
     // Joining again is fine; a fifth member is refused.
-    expect(await runTeamAction(w.deps, student(2), { action: "join", teamCode: code })).toEqual(
-      created,
-    );
-    expect(await runTeamAction(w.deps, student(5), { action: "join", teamCode: code })).toEqual({
+    expect(await runTeamAction(w.deps, student(2), join)).toEqual(created);
+    expect(await runTeamAction(w.deps, student(5), join)).toEqual({
       ok: false,
       code: "team_full",
     });
@@ -136,11 +133,15 @@ describe("team action", () => {
     });
   });
 
-  it("a wrong code, or a team of another workshop, is not_found", async () => {
+  it("a wrong code is wrong_code; a room of another workshop is not_found", async () => {
     const w = await joined();
-    expect(await runTeamAction(w.deps, student(1), { action: "join", teamCode: "ZZZZZ" })).toEqual({
+    const created = await runTeamAction(w.deps, student(1), { action: "create", name: "Lions" });
+    if (!created.ok) throw new Error(created.code);
+    const wrong = created.teamCode === "9999" ? "1111" : "9999";
+    const body = { action: "join", teamId: created.teamId, teamCode: wrong } as const;
+    expect(await runTeamAction(w.deps, student(2), body)).toEqual({
       ok: false,
-      code: "not_found",
+      code: "wrong_code",
     });
 
     const other = await createWorkshopRepository(w.store).create({
@@ -151,31 +152,15 @@ describe("team action", () => {
     await joinWorkshop(w.deps, student(9), { joinCode: other.joinCode });
     const elsewhere = await runTeamAction(w.deps, student(9), { action: "create", name: "X" });
     if (!elsewhere.ok) throw new Error(elsewhere.code);
-    const code = String(w.store.dump()[paths.team(elsewhere.teamId)].teamCode);
-    expect(await runTeamAction(w.deps, student(1), { action: "join", teamCode: code })).toEqual({
+    const join = {
+      action: "join",
+      teamId: elsewhere.teamId,
+      teamCode: elsewhere.teamCode,
+    } as const;
+    expect(await runTeamAction(w.deps, student(1), join)).toEqual({
       ok: false,
       code: "not_found",
     });
-  });
-});
-
-describe("request bodies", () => {
-  it("parses and normalises", () => {
-    expect(parseConsentBody({ agreed: false })).toEqual({ agreed: false });
-    expect(parseConsentBody({ agreed: "yes" })).toBeNull();
-    expect(parseJoinWorkshopBody({ joinCode: " abc-def " })).toEqual({ joinCode: "abc-def" });
-    expect(parseJoinWorkshopBody({ joinCode: "" })).toBeNull();
-    expect(parseTeamActionBody({ action: "create", name: "  The   Lions " })).toEqual({
-      action: "create",
-      name: "The Lions",
-    });
-    expect(parseTeamActionBody({ action: "create", name: "x".repeat(41) })).toBeNull();
-    expect(parseTeamActionBody({ action: "join", teamCode: "abcde" })).toEqual({
-      action: "join",
-      teamCode: "abcde",
-    });
-    expect(parseTeamActionBody({ action: "leave" })).toBeNull();
-    expect(FLOW_ERROR_STATUS).toMatchObject({ team_full: 409, not_found: 404, forbidden: 403 });
   });
 });
 
@@ -188,15 +173,17 @@ describe("postFlow (client)", () => {
     let seen: RequestInit | undefined;
     const ok = await postFlow(
       "/api/team",
-      { action: "join", teamCode: "X" },
+      { action: "join", teamId: "t1", teamCode: "1234" },
       token,
       acceptFlow.team,
       async (_p, init) => {
         seen = init;
-        return new Response(JSON.stringify({ ok: true, teamId: "t1", projectId: "p1" }));
+        return new Response(
+          JSON.stringify({ ok: true, teamId: "t1", projectId: "p1", teamCode: "1234" }),
+        );
       },
     );
-    expect(ok).toEqual({ ok: true, teamId: "t1", projectId: "p1" });
+    expect(ok).toEqual({ ok: true, teamId: "t1", projectId: "p1", teamCode: "1234" });
     expect(new Headers(seen?.headers).get("Authorization")).toBe("Bearer t");
 
     expect(

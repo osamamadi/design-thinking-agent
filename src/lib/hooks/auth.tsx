@@ -20,6 +20,7 @@ import { newUserDoc } from "@/lib/data/users";
 import { toUserProfile } from "@/lib/data/convert";
 import { getClientAuth } from "@/lib/firebase/client";
 import { acceptFlow, postFlow } from "@/lib/flow/client";
+import { clearPendingJoin } from "@/lib/flow/pending-join";
 import type { AuthUser, UseAuthResult, UserProfile, UserRole } from "@/lib/types";
 import { useViewAsState } from "./view-as";
 
@@ -127,6 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     setView("admin");
+    clearPendingJoin(); // a join link never outlives the session that opened it
     await firebaseSignOut(getClientAuth());
   }, [setView]);
 

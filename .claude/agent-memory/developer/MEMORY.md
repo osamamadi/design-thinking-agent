@@ -6,3 +6,4 @@
 - [Local ports](local-ports.md) — other projects hold 3000/4000; how to run the emulators + next on free ports for e2e
 - [View-as + quota](view-as-and-quota-gotchas.md) — 2 roles only (staff removed); checks use caller.role; requestHeaders() on every fetch; quota=rate_limited; testing routes w/ mocked admin
 - [Hebrew text guards](hebrew-text-guards-gotchas.md) — final letters break prefixes; compare all prefix forms; level word order; vitest hides console.log
+- [Rooms gotchas](rooms-gotchas.md) — no unicode escapes via tooling; pure code-format.ts; throttle up-front; pending join via flowStep; Suspense for [code]

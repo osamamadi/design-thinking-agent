@@ -1,4 +1,5 @@
-// POST /api/workshop/join { joinCode }: students only; sets users/{uid}.activeWorkshop.
+// POST /api/workshop/join { joinCode (6 digits) }: students only; sets users/{uid}.activeWorkshop.
+// Wrong codes are throttled per student (too_many_attempts + retryAfterSec).
 // POST route handlers are never cached.
 import { joinWorkshop } from "@/lib/flow/actions";
 import { parseJoinWorkshopBody } from "@/lib/flow/body";

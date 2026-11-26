@@ -1,5 +1,5 @@
 // Dev-only mock data for /dev/flow. Not UI copy (names and messages are fake content).
-import type { ChatMessage, Project, Team, TeamMember } from "@/lib/types";
+import type { ChatMessage, Project, RoomSummary, Team, TeamMember } from "@/lib/types";
 
 // Fixed times: Date.now() during render breaks prerendering (cacheComponents).
 const T0 = Date.UTC(2026, 10, 25, 8, 0);
@@ -19,7 +19,7 @@ export function mockTeam(members = MEMBERS, longName = false): Team {
     id: "t1",
     workshopId: "w1",
     name: longName ? "הצוות של מחלקת הנדסת תעשייה וניהול, קבוצה ב׳ (Design Squad)" : "הנווטים",
-    teamCode: "K7QPM",
+    teamCode: "0482",
     memberIds: members.map((m) => m.uid),
     members,
     projectId: "p1",
@@ -98,3 +98,27 @@ export const MESSAGES: ChatMessage[] = [
   ),
   student("m7", "u-mika", "הן צריכות אדם אמיתי שזמין ברגע של לחץ, לא עוד ערוץ מידע.", 10),
 ];
+
+const LONG_ROOM = "הצוות של מחלקת הנדסת תעשייה וניהול, קבוצה ב׳ (Design Squad)";
+
+/** The room list on /team: free, full, empty, long names. */
+export function mockRooms(longNames = false): RoomSummary[] {
+  return [
+    {
+      id: "r1",
+      name: longNames ? LONG_ROOM : "הנווטים",
+      firstNames: ["דנה", "Yoav"],
+      memberCount: 2,
+    },
+    {
+      id: "r2",
+      name: "Team Phoenix",
+      firstNames: longNames
+        ? ["מיקה", "אלכסנדרה", "Bartholomew", "עבד אל־רחמן"]
+        : ["Lior", "רואן", "עדי", "תום"],
+      memberCount: 4,
+    },
+    { id: "r3", name: "מחפשי הקפה", firstNames: ["נור", "אמיר", "Maya"], memberCount: 3 },
+    { id: "r4", name: "בלי שם עדיין", firstNames: [], memberCount: 0 },
+  ];
+}
