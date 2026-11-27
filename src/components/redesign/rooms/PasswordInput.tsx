@@ -13,6 +13,9 @@ export interface PasswordInputProps {
   hints?: string[];
   error?: string | null;
   disabled?: boolean;
+  /** Controlled show / hide (e.g. a generated password is shown). Uncontrolled when omitted. */
+  visible?: boolean;
+  onVisibleChange?: (v: boolean) => void;
 }
 
 /**
@@ -20,8 +23,13 @@ export interface PasswordInputProps {
  * TODO(developer): Phase B keeps PasswordField's rules (passwordMessage, checkShort).
  */
 export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
-  function PasswordInput({ id, label, value, onChange, hints = [], error, disabled }, ref) {
-    const [shown, setShown] = useState(false);
+  function PasswordInput(
+    { id, label, value, onChange, hints = [], error, disabled, visible, onVisibleChange },
+    ref,
+  ) {
+    const [own, setOwn] = useState(false);
+    const shown = visible ?? own;
+    const setShown = (v: boolean) => (onVisibleChange ? onVisibleChange(v) : setOwn(v));
     const describedBy = [...hints.map((_, i) => `${id}-h${i}`), `${id}-err`].join(" ");
     return (
       <div className="flex flex-col gap-2">
@@ -50,7 +58,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             aria-controls={id}
             aria-label={shown ? he.password.hide : he.password.show}
             title={shown ? he.password.hide : he.password.show}
-            onClick={() => setShown((s) => !s)}
+            onClick={() => setShown(!shown)}
             className="absolute inset-y-0 end-1 my-auto grid size-12 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-ink"
           >
             {shown ? (

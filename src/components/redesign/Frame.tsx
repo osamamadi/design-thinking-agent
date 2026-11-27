@@ -3,17 +3,17 @@
 import { motion } from "framer-motion";
 import { he } from "@/i18n/he";
 import { page } from "@/components/motion";
-import { AnimatedBackground } from "@/components/auth/AnimatedBackground";
+import { WallNotes } from "./WallNotes";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { Logo } from "@/components/ui/Logo";
 import { cx } from "@/components/ui/cx";
 
 /**
- * The wall behind every screen. `notes`: the login page's drifting sticky notes (student flow
- * screens). Without it only the dot grid, so working screens (chat, admin) stay calm.
+ * The wall behind every screen. `notes`: a few small, faint post-its in the side margins (student
+ * flow screens, lg+ only). Without it only the dot grid, so working screens (chat, admin) stay calm.
  */
 export function Wall({ notes = false, className }: { notes?: boolean; className?: string }) {
-  if (notes) return <AnimatedBackground className={className} />;
+  if (notes) return <WallNotes className={className} />;
   return (
     <div
       aria-hidden

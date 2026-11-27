@@ -8,7 +8,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { textDir } from "@/components/ui/bidi";
 import { cx } from "@/components/ui/cx";
-import { StageChip, StageTicks } from "../StageTicks";
+import { StageJourney } from "./StageJourney";
 
 export interface ChatTopProps {
   teamName: string;
@@ -21,12 +21,11 @@ export interface ChatTopProps {
 }
 
 /**
- * Two calm rows. 1: who we are (avatars + team name) and "our work". 2: where we are (stage chip
- * + six tiny notes). The progress ring and the big journey bar are gone: one stage signal.
+ * Two calm rows. 1: who we are (avatars + team name) and "our work". 2: where we are in the
+ * journey: all six stages by their Hebrew name, the current one highlighted (StageJourney).
  */
 export function ChatTop(props: ChatTopProps) {
   const { teamName, members, stage, loading, workOpen, workUnread, onToggleWork } = props;
-  const n = STAGES.indexOf(stage) + 1;
   return (
     <header className="shrink-0 border-b border-line bg-surface/90 backdrop-blur">
       <div className="mx-auto flex w-full max-w-[46rem] items-center gap-3 px-4 pt-3">
@@ -39,16 +38,16 @@ export function ChatTop(props: ChatTopProps) {
             // TODO(developer): opens the members popover (TeamBadge: leave room, change password).
             className="-ms-2 flex min-h-12 min-w-0 items-center gap-3 rounded-md px-2 hover:bg-surface-2"
           >
-            <span aria-hidden className="flex shrink-0 -space-x-2">
+            {/* Side by side, never overlapping: every initial stays fully readable. */}
+            <span aria-hidden className="flex shrink-0 items-center gap-1">
               {members.slice(0, 3).map((m) => (
-                <Avatar
-                  key={m.uid}
-                  name={m.name}
-                  seed={m.uid}
-                  size="sm"
-                  className="ring-2 ring-surface"
-                />
+                <Avatar key={m.uid} name={m.name} seed={m.uid} size="sm" />
               ))}
+              {members.length > 3 && (
+                <span className="grid size-8 place-items-center rounded-full border border-line text-xs font-semibold text-muted">
+                  +{members.length - 3}
+                </span>
+              )}
             </span>
             <span dir={textDir(teamName)} className="truncate text-lg font-bold text-ink">
               {teamName}
@@ -82,22 +81,16 @@ export function ChatTop(props: ChatTopProps) {
           <ThemeToggle />
         </span>
       </div>
-      <div
-        role="group"
-        aria-label={he.stage.stripLabel}
-        className="mx-auto flex w-full max-w-[46rem] flex-wrap items-center gap-x-4 gap-y-2 px-4 pb-3 pt-2"
-      >
+      {/* A bit wider than the conversation on laptops, so all six stages fit without scrolling. */}
+      <div className="mx-auto w-full max-w-[46rem] pb-2.5 pt-2 lg:max-w-[54rem]">
         {loading ? (
-          <Skeleton className="h-9 w-40" />
+          <span className="flex gap-2 px-4">
+            {STAGES.map((s) => (
+              <Skeleton key={s} className="h-10 w-20 shrink-0 rounded-md" />
+            ))}
+          </span>
         ) : (
-          <>
-            <StageChip stage={stage} />
-            <span className="sr-only">{he.gamification.stepOf(n, STAGES.length)}</span>
-            <StageTicks stage={stage} />
-            <span aria-hidden className="text-sm text-muted">
-              {he.gamification.stepOf(n, STAGES.length)}
-            </span>
-          </>
+          <StageJourney stage={stage} />
         )}
       </div>
     </header>

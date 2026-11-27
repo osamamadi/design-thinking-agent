@@ -10,8 +10,9 @@ import { BackLink, ExportList, WorkshopHead } from "@/components/redesign/admin/
 import { BrandBar, Wall } from "@/components/redesign/Frame";
 import { RdEmpty, RdError, RdLoading } from "@/components/redesign/States";
 import { DevBar, stateChoice, type ViewState } from "../DevBar";
-import { ADMIN_TEAMS, JOIN_CODE, MOCK_NOW, WORKSHOP_CREATED, WORKSHOP_NAME } from "../mocks";
+import { JOIN_CODE, MOCK_NOW, WORKSHOP_CREATED, WORKSHOP_NAME } from "../mocks";
 import { dev } from "../strings";
+import { useMockRoomActions } from "./useMockRoomActions";
 
 type Tab = "teams" | "join" | "export";
 
@@ -32,7 +33,9 @@ export function AdminMock() {
   const [state, setState] = useState<ViewState>("default");
   const [tab, setTab] = useState<Tab>("teams");
   const now = useClientNow();
-  const teams = state === "empty" ? [] : ADMIN_TEAMS;
+  const [outcome, setOutcome] = useState<"ok" | "fail">("ok");
+  const mock = useMockRoomActions(outcome === "fail");
+  const teams = state === "empty" ? [] : mock.teams;
   const labels: Record<Tab, string> = {
     teams: he.admin.teamsTitle,
     join: he.admin.joinPanel.title,
@@ -48,6 +51,15 @@ export function AdminMock() {
           value: tab,
           onChange: setTab,
           options: (Object.keys(labels) as Tab[]).map((k) => ({ key: k, label: labels[k] })),
+        }}
+        extra2={{
+          label: dev.outcome,
+          value: outcome,
+          onChange: setOutcome,
+          options: [
+            { key: "ok", label: dev.outcomes.ok },
+            { key: "fail", label: dev.outcomes.fail },
+          ],
         }}
       />
       <main className="relative flex-1 overflow-hidden">
@@ -89,7 +101,26 @@ export function AdminMock() {
                       className="px-6 py-12"
                     />
                   ) : (
-                    <TeamList teams={teams} now={now} />
+                    <>
+                      <p
+                        role="status"
+                        className={
+                          mock.notice
+                            ? "border-b border-line px-6 py-3 text-base font-medium text-stage-converge-ink"
+                            : "sr-only"
+                        }
+                      >
+                        {mock.notice}
+                      </p>
+                      <TeamList
+                        teams={teams}
+                        now={now}
+                        controls={{
+                          memberActions: mock.memberActions,
+                          onResetPassword: mock.onResetPassword,
+                        }}
+                      />
+                    </>
                   )
                 ) : tab === "join" ? (
                   <JoinSlab

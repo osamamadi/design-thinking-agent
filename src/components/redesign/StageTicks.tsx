@@ -45,14 +45,17 @@ const RINGS: Record<StageId, string> = {
 };
 const ringFor = (s: StageId) => RINGS[s];
 
-/** Stage label as a soft chip: dot + Hebrew label (+ English name from sm). */
+/**
+ * ADMIN ONLY: stage label as a soft chip, dot + Hebrew label + the English stage name (lecturers
+ * use both). Student screens show the Hebrew name only (see chat/StageJourney).
+ */
 export function StageChip({ stage, className }: { stage: StageId; className?: string }) {
   const tone = stageTone[stage];
   const t = he.stages[stage];
   return (
     <span
       className={cx(
-        "inline-flex min-h-9 items-center gap-2 rounded-sm px-3 text-base font-semibold",
+        "inline-flex min-h-9 items-center gap-2 whitespace-nowrap rounded-sm px-3 text-base font-semibold",
         tone.soft,
         tone.ink,
         className,
@@ -60,7 +63,7 @@ export function StageChip({ stage, className }: { stage: StageId; className?: st
     >
       <span aria-hidden className={cx("size-2.5 shrink-0 rounded-full", tone.fill)} />
       {t.label}
-      <bdi className="hidden text-sm font-normal sm:inline">{t.name}</bdi>
+      <bdi className="text-sm font-normal">{t.name}</bdi>
     </span>
   );
 }

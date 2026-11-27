@@ -6,6 +6,8 @@ import { he } from "@/i18n/he";
 import { textDir } from "@/components/ui/bidi";
 import { cx } from "@/components/ui/cx";
 
+const k = he.redesign.chat;
+
 /**
  * A wide sheet of paper to write on, one send button. Big text, nothing else around it.
  * TODO(developer): Phase B keeps Composer's logic (Enter / Shift+Enter, length limit, stop, answering-for).
@@ -52,8 +54,17 @@ export function Composer({ disabled }: { disabled?: boolean }) {
           <SendHorizontal aria-hidden className="size-6 rtl:-scale-x-100" />
         </button>
       </div>
-      <p id={`${id}-hint`} className="mt-1.5 hidden px-2 text-xs text-faint md:block">
-        <bdi>{he.chat.composerHint}</bdi>
+      {/* Each key combo is an LTR isolate, so the Hebrew words keep their RTL order around it:
+          reads "Enter לשליחה, Shift+Enter לשורה חדשה" from the right. */}
+      <p id={`${id}-hint`} className="mt-2 hidden px-2 text-xs text-muted md:block">
+        <bdi dir="ltr">
+          <kbd className="rd-kbd">{k.keyEnter}</kbd>
+        </bdi>{" "}
+        {k.hintSend}{" "}
+        <bdi dir="ltr">
+          <kbd className="rd-kbd">{k.keyShift}</kbd>+<kbd className="rd-kbd">{k.keyEnter}</kbd>
+        </bdi>{" "}
+        {k.hintNewLine}
       </p>
     </form>
   );

@@ -20,8 +20,8 @@ export interface RoomsBoardProps {
 }
 
 /**
- * /team: title + one line about the workshop, then the rooms as big rows on the sheet, and
- * "new room" as an empty dashed note slot at the end of the list (where a new room will appear).
+ * /team: title + one line about the workshop, "new room" right under it (visible without
+ * scrolling on a laptop and a phone), then the rooms as big rows on the sheet.
  */
 export function RoomsBoard(props: RoomsBoardProps) {
   const { workshopName, status, rooms, openId, onOpen, joinError, onNewRoom, onRefresh } = props;
@@ -31,6 +31,16 @@ export function RoomsBoard(props: RoomsBoardProps) {
       <Title>{he.team.title}</Title>
       {/* he.team.body wraps the name in Unicode isolates, so the quote mark stays in place. */}
       <Lede>{he.team.body(workshopName)}</Lede>
+    </div>
+  );
+
+  // "New room" sits right under the title, above the list, so it is on screen without scrolling.
+  const newRoom = (
+    <div className="px-6 pt-5 sm:px-10">
+      <BigButton variant="secondary" onClick={onNewRoom} className="w-full sm:w-auto">
+        <Plus aria-hidden />
+        {he.team.newRoom}
+      </BigButton>
     </div>
   );
 
@@ -68,9 +78,10 @@ export function RoomsBoard(props: RoomsBoardProps) {
   return (
     <>
       {head}
+      {newRoom}
       <ul
         aria-label={he.team.roomsLabel}
-        className="mt-8 divide-y divide-line border-y border-line"
+        className="mt-6 divide-y divide-line border-y border-line"
       >
         {rooms.map((room) => (
           <RoomItem
@@ -82,11 +93,7 @@ export function RoomsBoard(props: RoomsBoardProps) {
           />
         ))}
       </ul>
-      <div className="flex flex-col gap-4 px-6 pb-6 pt-6 sm:px-10 sm:pb-8">
-        <BigButton variant="dashed" onClick={onNewRoom} className="w-full">
-          <Plus aria-hidden />
-          {he.team.newRoom}
-        </BigButton>
+      <div className="flex flex-col gap-4 px-6 pb-5 pt-3 sm:px-10 sm:pb-6">
         <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
           <p role="status" className="text-muted">
             {he.team.autoRefresh}
