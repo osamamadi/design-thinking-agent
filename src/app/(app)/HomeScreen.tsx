@@ -1,21 +1,30 @@
 "use client";
 
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { he } from "@/i18n/he";
 import type { LoadStatus } from "@/lib/types";
 import { useAuth, useMyTeam, useProject } from "@/lib/hooks";
 import { page } from "@/components/motion";
 import { TopBar } from "@/components/shell/TopBar";
-import { AdminCard } from "@/components/home/AdminCard";
 import { Greeting } from "@/components/home/Greeting";
 import { ProgressSummary } from "@/components/home/ProgressSummary";
 import { TeamProjectCard } from "@/components/home/TeamProjectCard";
-import { MAX_TEAM_SIZE_UI } from "@/components/team/limits";
-import { TeamCodeNote } from "@/components/team/TeamCodeNote";
+import { InviteNote } from "@/components/team/InviteNote";
 
+/** Students only: an admin opening `/` is replaced to /admin (the admin has no home page). */
 export function HomeScreen() {
   const { user } = useAuth();
+  const router = useRouter();
   const admin = user?.role === "admin";
+  // Until the role is known (or while an admin is being sent away) only the loading state shows.
+  const student = !!user && !admin;
+
+  useEffect(() => {
+    if (admin) router.replace("/admin");
+  }, [admin, router]);
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <TopBar className="lg:hidden" />
@@ -26,12 +35,8 @@ export function HomeScreen() {
           animate="show"
           className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 pb-12 pt-8 sm:px-8 lg:pt-14"
         >
-          <Greeting
-            name={user?.displayName ?? null}
-            loading={!user}
-            sub={admin ? he.home.adminSub : he.home.sub}
-          />
-          {admin ? <AdminCard /> : <StudentHome />}
+          <Greeting name={user?.displayName ?? null} loading={!student} sub={he.home.sub} />
+          {student && <StudentHome />}
         </motion.div>
       </div>
     </div>
@@ -45,7 +50,6 @@ function StudentHome() {
   const reload = () => window.location.reload();
   // No team = nothing more to load; otherwise wait for the project too.
   const status: LoadStatus = teamStatus !== "ready" ? teamStatus : !team ? "ready" : projectStatus;
-  const room = team ? team.members.length < MAX_TEAM_SIZE_UI : false;
 
   return (
     <>
@@ -58,11 +62,7 @@ function StudentHome() {
           onRetry={reload}
         />
         {team && status === "ready" && (
-          <TeamCodeNote
-            code={team.teamCode}
-            caption={room ? he.team.inviteNote : he.team.fullNote}
-            className="mx-auto w-full max-w-64 md:mt-4"
-          />
+          <InviteNote team={team} className="mx-auto w-full max-w-64 md:mt-4" />
         )}
       </div>
       <ProgressSummary user={user} project={project} status={status} onRetry={reload} />

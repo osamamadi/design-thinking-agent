@@ -1,5 +1,5 @@
 // Structure test for firestore.rules (no emulator, no extra dependency): parses the match blocks
-// and their `allow` statements as text and checks them against docs/phase-3-contract.md (Step 3).
+// and their `allow` statements as text and checks them against docs/phase-3-contract.md (Step 3) and docs/rooms-contract.md.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { paths } from "@/lib/data/paths";
@@ -70,7 +70,9 @@ describe("firestore.rules", () => {
         `/${paths.users()}/{uid}`,
         `/${paths.workshops()}/{workshopId}`,
         "/joinCodes/{code}",
-        "/teamCodes/{code}",
+        `/${paths.roomSecret("{teamId}")}`,
+        "/roomSummaries/{workshopId}",
+        "/throttles/{key}",
         `/${paths.teams()}/{teamId}`,
         `/${paths.projects()}/{projectId}`,
       ].sort(),
@@ -102,11 +104,29 @@ describe("firestore.rules", () => {
     }
   });
 
-  it("workshops and the code lookups are closed to the browser", () => {
-    for (const path of ["/workshops/{workshopId}", "/joinCodes/{code}", "/teamCodes/{code}"]) {
+  it("workshops, join codes, room secrets, room summaries and throttles are closed to the browser", () => {
+    const closed = [
+      "/workshops/{workshopId}",
+      "/joinCodes/{code}",
+      `/${paths.roomSecret("{teamId}")}`,
+      `/${paths.roomSummary("{workshopId}")}`,
+      `/${paths.throttle("{key}")}`,
+    ];
+    for (const path of closed) {
       expect(block(path).allows).toEqual(["allow read, write: if false"]);
       expect(block(path).children).toEqual([]);
     }
+  });
+
+  it("the old teamCodes collection is gone completely", () => {
+    expect(RULES).not.toMatch(/teamCodes/);
+    expect(Object.keys(paths)).not.toContain("teamCode");
+  });
+
+  it("no rule anywhere lets a client touch roomSecrets (only the deny-all block names it)", () => {
+    const named = allBlocks(documents ?? root).filter((b) => b.path.includes("roomSecrets"));
+    expect(named.map((b) => b.path)).toEqual(["/roomSecrets/{teamId}"]);
+    expect(RULES.replace(/\/\/.*$/gm, "").match(/roomSecrets/g)).toHaveLength(1);
   });
 
   it("teams and projects: members read, nobody writes", () => {

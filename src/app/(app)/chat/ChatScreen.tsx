@@ -2,12 +2,20 @@
 
 import Link from "next/link";
 import { he } from "@/i18n/he";
-import { useAuth, useChat, useMyTeam, useProject, useStageActions } from "@/lib/hooks";
+import {
+  useAuth,
+  useChat,
+  useFlowActions,
+  useMyTeam,
+  useProject,
+  useStageActions,
+} from "@/lib/hooks";
 import { buttonClasses } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { TopBar } from "@/components/shell/TopBar";
 import { ChatView } from "@/components/chat/ChatView";
+import { passwordSaveText } from "@/components/team/team-errors";
 
 /** /chat: the shared project chat of the student's team in the active workshop. */
 export function ChatScreen() {
@@ -17,7 +25,16 @@ export function ChatScreen() {
   const chat = useChat(projectId);
   const stageActions = useStageActions(projectId);
   const { status: projectStatus, project } = useProject(team?.projectId);
+  const { leaveTeam, setRoomPassword } = useFlowActions();
   const reload = () => window.location.reload();
+  // Out of the room: the team listener empties and the flow gate sends the student to /team.
+  // "not_in_team" means they already are out (another tab, or an admin removed them).
+  const leave = async () => {
+    const result = await leaveTeam();
+    return result.ok || result.code === "not_in_team" ? null : he.team.leaveError;
+  };
+  // The new `passwordSet` arrives through the team listener, not this answer.
+  const setPassword = async (password: string) => passwordSaveText(await setRoomPassword(password));
 
   if (user && user.role !== "student") {
     return (
@@ -60,6 +77,8 @@ export function ChatScreen() {
       projectError={projectStatus === "error"}
       onReload={reload}
       stageActions={stageActions}
+      onLeave={leave}
+      onSetPassword={setPassword}
     />
   );
 }

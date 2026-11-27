@@ -8,8 +8,10 @@ import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { textDir } from "@/components/ui/bidi";
 import { longDate } from "@/components/shell/dates";
 import { AdminPage, RefreshControl, StaleBanner, type RefreshControlProps } from "./AdminPage";
-import { CodeWithCopy, StatusBadge } from "./bits";
+import { StatusBadge } from "./bits";
 import { ExportPanel, type ExportPanelProps } from "./ExportPanel";
+import { JoinPanel } from "./JoinPanel";
+import type { MemberActionsProps } from "./RoomMembers";
 import { TeamsTable } from "./TeamsTable";
 
 export interface WorkshopViewProps {
@@ -20,6 +22,12 @@ export interface WorkshopViewProps {
   refreshing: RefreshControlProps;
   exports: ExportPanelProps;
   onRetry: () => void;
+  /** Move / remove students between rooms. */
+  memberActions?: MemberActionsProps;
+  /** Set / reset a room's password: null = saved, or the Hebrew error. */
+  onResetPassword?: (teamId: string, password: string) => Promise<string | null>;
+  /** Result of the last move / remove ("moved", "room deleted"), announced politely. */
+  notice?: string | null;
 }
 
 /** One workshop: who is where, how much they talk to the companion, and the research export. */
@@ -30,6 +38,9 @@ export function WorkshopView({
   refreshing,
   exports,
   onRetry,
+  memberActions,
+  onResetPassword,
+  notice,
 }: WorkshopViewProps) {
   const w = data?.workshop;
   return (
@@ -62,18 +73,15 @@ export function WorkshopView({
                 </h1>
                 <StatusBadge status={w.status} />
               </div>
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted">
-                <span className="flex items-center gap-3">
-                  {he.admin.joinCode}
-                  <CodeWithCopy code={w.joinCode} />
-                </span>
-                <span>{he.admin.createdOn(longDate(w.createdAt))}</span>
-              </div>
+              <p className="text-sm text-muted">{he.admin.createdOn(longDate(w.createdAt))}</p>
             </div>
             <RefreshControl {...refreshing} />
           </header>
 
           <StaleBanner error={error} />
+
+          {/* The join code and the link appear once on this screen: here. */}
+          <JoinPanel joinCode={w.joinCode} status={w.status} workshopName={w.name} />
 
           <section aria-labelledby="teams-title" className="flex flex-col gap-3">
             <h2
@@ -85,6 +93,9 @@ export function WorkshopView({
                 {he.admin.teamCount(data.teams.length)}
               </span>
             </h2>
+            <p role="status" className={notice ? "text-sm text-stage-converge-ink" : "sr-only"}>
+              {notice}
+            </p>
             {data.teams.length === 0 ? (
               <EmptyState
                 title={he.admin.noTeamsTitle}
@@ -92,7 +103,11 @@ export function WorkshopView({
                 className="rounded-lg border-2 border-dashed border-line"
               />
             ) : (
-              <TeamsTable teams={data.teams} />
+              <TeamsTable
+                teams={data.teams}
+                memberActions={memberActions}
+                onResetPassword={onResetPassword}
+              />
             )}
           </section>
 

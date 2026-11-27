@@ -75,6 +75,82 @@ describe("admin client", () => {
   });
 });
 
+describe("admin member move / remove (client)", () => {
+  const post = { method: "POST", body: { action: "remove", uid: "u1" } } as const;
+
+  it("posts to the team's members route and returns `deleted`", async () => {
+    let path = "";
+    let seen: RequestInit | undefined;
+    const result = await adminRequest(
+      adminPaths.members("t 1"),
+      { method: "POST", body: { action: "move", uid: "u1", toTeamId: "t2" } },
+      token,
+      acceptAdmin.deleted,
+      (p, init) => {
+        path = p;
+        seen = init;
+        return json(200, { ok: true, deleted: true });
+      },
+    );
+    expect(result).toEqual({ ok: true, deleted: true });
+    expect(path).toBe("/api/admin/teams/t%201/members");
+    expect(seen?.body).toBe('{"action":"move","uid":"u1","toTeamId":"t2"}');
+  });
+
+  it("maps room-full and odd answers", async () => {
+    const path = adminPaths.members("t1");
+    const full = () => json(409, { ok: false, code: "team_full" });
+    expect(await adminRequest(path, post, token, acceptAdmin.deleted, full)).toEqual({
+      ok: false,
+      code: "team_full",
+    });
+    const odd = () => json(200, { ok: true });
+    expect(await adminRequest(path, post, token, acceptAdmin.deleted, odd)).toEqual({
+      ok: false,
+      code: "unknown",
+    });
+  });
+});
+
+describe("admin room password reset (client)", () => {
+  const reset = (fetchImpl: (path: string, init: RequestInit) => Promise<Response>) =>
+    adminRequest(
+      adminPaths.password("t 1"),
+      { method: "POST", body: { password: "New-pass-1" } },
+      token,
+      acceptAdmin.empty,
+      fetchImpl,
+    );
+
+  it("posts { password } to the team's password route", async () => {
+    let path = "";
+    let seen: RequestInit | undefined;
+    const result = await reset((p, init) => {
+      path = p;
+      seen = init;
+      return json(200, { ok: true });
+    });
+    expect(result).toEqual({ ok: true });
+    expect(path).toBe("/api/admin/teams/t%201/password");
+    expect(seen?.method).toBe("POST");
+    expect(seen?.body).toBe('{"password":"New-pass-1"}');
+    expect((seen?.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+  });
+
+  it("passes invalid_password / not_found through; an HTML 400 is invalid_request", async () => {
+    expect(await reset(() => json(400, { ok: false, code: "invalid_password" }))).toEqual({
+      ok: false,
+      code: "invalid_password",
+    });
+    expect(await reset(() => json(404, { ok: false, code: "not_found" }))).toEqual({
+      ok: false,
+      code: "not_found",
+    });
+    const html = () => Promise.resolve(new Response("<html>", { status: 400 }));
+    expect(await reset(html)).toEqual({ ok: false, code: "invalid_request" });
+  });
+});
+
 describe("admin bodies", () => {
   it("validates workshop names and status", () => {
     expect(parseCreateWorkshopBody({ name: "  Spring   2026 " })).toEqual({ name: "Spring 2026" });

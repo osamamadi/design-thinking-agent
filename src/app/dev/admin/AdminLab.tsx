@@ -11,6 +11,7 @@ import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { NotFoundView } from "@/components/ui/NotFoundView";
 import { Select, Toggle } from "../flow/FlowLab";
 import { teamDetail, workshopDetail, workshops } from "./mocks";
+import { useMockMembers } from "./useMockMembers";
 
 const VIEWS = ["list", "workshop", "team", "denied"] as const;
 type View = (typeof VIEWS)[number];
@@ -32,6 +33,7 @@ export function AdminLab() {
   const [failed, setFailed] = useState(false);
   const [created, setCreated] = useState<AdminWorkshopSummary | null>(null);
   const [statuses, setStatuses] = useState<Record<string, WorkshopStatus>>({});
+  const [closed, setClosed] = useState(false);
 
   const d = he.dev;
   const status: LoadStatus =
@@ -48,6 +50,11 @@ export function AdminLab() {
     [empty, long, statuses],
   );
   const pick = <T,>(v: T) => (status === "ready" ? v : null);
+  const detail = useMemo(() => {
+    const base = workshopDetail(long, empty);
+    return closed ? { ...base, workshop: { ...base.workshop, status: "closed" as const } } : base;
+  }, [long, empty, closed]);
+  const members = useMockMembers(detail, busy, failed);
 
   return (
     <div className="flex h-dvh flex-col bg-paper">
@@ -76,6 +83,9 @@ export function AdminLab() {
           />
         )}
         <Toggle label={d.staleBanner} checked={stale} onChange={setStale} />
+        {view === "workshop" && (
+          <Toggle label={d.closedWorkshop} checked={closed} onChange={setClosed} />
+        )}
         <Toggle label={d.longNames} checked={long} onChange={setLong} />
         <Toggle label={d.busy} checked={busy} onChange={setBusy} />
         <Toggle label={d.serverError} checked={failed} onChange={setFailed} />
@@ -94,7 +104,7 @@ export function AdminLab() {
               error: failed ? he.admin.errors.unknown : null,
               created,
               onCreate: (name) =>
-                setCreated({ ...workshops(long)[0], id: "new", name, joinCode: "Q4ZK8T" }),
+                setCreated({ ...workshops(long)[0], id: "new", name, joinCode: "305861" }),
               onDone: () => setCreated(null),
             }}
             list={{
@@ -110,9 +120,12 @@ export function AdminLab() {
           <WorkshopView
             status={status}
             error={error}
-            data={pick(workshopDetail(long, empty))}
+            data={pick(members.data)}
             refreshing={refreshing}
             onRetry={() => setState("ready")}
+            memberActions={members.actions}
+            onResetPassword={members.resetPassword}
+            notice={members.notice}
             exports={{
               pending: busy ? ("events" satisfies ExportFile) : null,
               error: failed ? he.admin.exportError : null,

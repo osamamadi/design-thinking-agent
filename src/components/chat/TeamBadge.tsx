@@ -6,23 +6,29 @@ import { he } from "@/i18n/he";
 import { MAX_TEAM_SIZE_UI } from "@/components/team/limits";
 import type { Team } from "@/lib/types";
 import { Avatar } from "@/components/ui/Avatar";
-import { CopyButton } from "@/components/ui/CopyButton";
 import { Popover } from "@/components/ui/Popover";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { textDir } from "@/components/ui/bidi";
+import { LeaveRoom } from "@/components/team/LeaveRoom";
 import { MemberStack } from "@/components/team/MemberStack";
+import { RoomPasswordControl } from "@/components/team/RoomPasswordControl";
 
 export interface TeamBadgeProps {
   team: Team | null;
   loading?: boolean;
   myUid: string | null;
+  /** "Leave room" (POST /api/team leave): null = out, or the Hebrew error. Hidden when absent. */
+  onLeave?: () => Promise<string | null>;
+  /** "Change room password" (POST /api/team set_password): null = saved, or the Hebrew error. */
+  onSetPassword?: (password: string) => Promise<string | null>;
 }
 
 /**
- * Chat header identity: overlapping avatars + team name. Opens a panel with every member's name
- * and the team code (works on touch, unlike hover tooltips). Anchored to the header bar.
+ * Chat header identity: overlapping avatars + team name. Opens a panel with every member's name,
+ * how teammates join, "change room password" and "leave room" (works on touch, unlike hover
+ * tooltips). No password or code is ever shown here. Anchored to the header bar.
  */
-export function TeamBadge({ team, loading, myUid }: TeamBadgeProps) {
+export function TeamBadge({ team, loading, myUid, onLeave, onSetPassword }: TeamBadgeProps) {
   const [open, setOpen] = useState(false);
   const titleId = useId();
   if (loading || !team) {
@@ -42,6 +48,8 @@ export function TeamBadge({ team, loading, myUid }: TeamBadgeProps) {
       anchor="container"
       padded={false}
       rootClassName="min-w-0"
+      // The password form can make the panel tall on a phone: it scrolls inside.
+      className="scrollbar-thin max-h-[calc(100dvh-7rem)] overflow-y-auto"
       trigger={(p) => (
         <button
           type="button"
@@ -80,21 +88,21 @@ export function TeamBadge({ team, loading, myUid }: TeamBadgeProps) {
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
-        <p className="flex flex-col">
-          <span className="text-xs text-muted">{he.team.codeCaption}</span>
-          <span dir="ltr" className="text-start text-lg font-bold tracking-[0.2em] text-ink">
-            {team.teamCode}
-          </span>
+      <div className="flex flex-col gap-1 border-t border-line px-4 py-3">
+        <p className="text-xs text-muted">
+          {!team.passwordSet
+            ? he.team.noPasswordNote
+            : full
+              ? he.team.fullNote
+              : he.team.inviteNote}
         </p>
-        <CopyButton
-          value={team.teamCode}
-          label={he.team.copy}
-          copiedLabel={he.team.copied}
-          failedLabel={he.team.copyFailed}
-        />
-        <p className="w-full text-xs text-faint">{full ? he.team.fullNote : he.team.inviteNote}</p>
+        {onSetPassword && <RoomPasswordControl first={!team.passwordSet} onSave={onSetPassword} />}
       </div>
+      {onLeave && (
+        <div className="border-t border-line px-4 py-2">
+          <LeaveRoom onLeave={onLeave} />
+        </div>
+      )}
     </Popover>
   );
 }

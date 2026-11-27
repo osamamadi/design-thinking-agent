@@ -14,4 +14,12 @@ metadata:
 - `Date.now()` (incl. relativeDay() default arg) evaluated during render of a prerendered client page logs "unstable value Date.now()" (cacheComponents). Use fixed mock times; put clock reads in a child that only mounts when shown.
 - Never run `prettier --write` on whole folders here: it rewrites CRLF working copies to LF and dirties every file. Format only the files you changed (if it happens, `git checkout -- <file>` per file; a piped while-loop failed silently once).
 
+- Next 16 allows only ONE `next dev` per project dir: a second one on another port exits ("Another next dev server is already running", prints the PID/port). If a teammate's server for this dir is up, use its port and do not kill it.
+
+- Worktree dev server: a node_modules JUNCTION to the main install breaks Turbopack ("Could not find the Next.js package": realpath outside root), and `--webpack` boots but has NO Tailwind (Tailwind runs only as the `@tailwindcss/turbopack` loader in next.config.ts, no PostCSS config). What worked: `robocopy <main>\node_modules <worktree>\node_modules /E /MT:32` (~1 min, gitignored), then plain `npx next dev -p 3100`.
+- Intl.RelativeTimeFormat("he") words differ between Node and Chrome ("לפני שעתיים (2)") -> hydration mismatch; render relative times only after mount (useSyncExternalStore server snapshot 0).
+
+- sr-only spans (position:absolute) inside an overflow-x scroller escape it when the scroller is not positioned; under a `backdrop-blur` header they widened the whole page (blank 375 screenshot, scrollWidth 775). Give scrollers `relative`.
+- `<bdi dir="ltr"><kbd>` around key names fixes scrambled "Enter ... Shift+Enter" hints in RTL; one Hebrew string with Latin keys does not.
+
 **Why:** cost real time in Phase 1. **How to apply:** check these first when a page errors in dev or screenshots are needed. Related: [[design-tokens-workshop-wall]].

@@ -19,7 +19,7 @@ export interface ExportUser {
 }
 
 export interface ExportTeam {
-  team: Pick<Team, "id" | "name" | "teamCode" | "createdAt" | "memberIds" | "members">;
+  team: Pick<Team, "id" | "name" | "createdAt" | "memberIds" | "members">;
   messages: Message[];
   events: ProjectEvent[];
 }
@@ -142,7 +142,7 @@ export function sanitizeEventData(
 
 export const MESSAGES_HEADER = ["team", "participant", "role", "created_at", "text"] as const;
 export const EVENTS_HEADER = ["team", "participant", "type", "at", "data"] as const;
-export const PARTICIPANTS_HEADER = ["participant", "team", "team_code", "consent_date"] as const;
+export const PARTICIPANTS_HEADER = ["participant", "team", "consent_date"] as const;
 
 export function messagesCsv(input: WorkshopExportInput, p = assignPseudonyms(input)): string {
   const rows = byTeamCreated(input.teams).flatMap((t) =>
@@ -183,12 +183,7 @@ export function participantsCsv(input: WorkshopExportInput, p = assignPseudonyms
     .map(([uid, participant]) => {
       const t = teamOf.get(uid);
       const at = users.get(uid)?.researchConsent?.at ?? 0;
-      return [
-        participant,
-        t ? (p.team.get(t.team.id) ?? "") : "",
-        t?.team.teamCode ?? "",
-        at ? iso(at).slice(0, 10) : "",
-      ];
+      return [participant, t ? (p.team.get(t.team.id) ?? "") : "", at ? iso(at).slice(0, 10) : ""];
     });
   return toCsv(PARTICIPANTS_HEADER, rows);
 }

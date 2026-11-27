@@ -62,7 +62,7 @@ export function teamWorld(project: DocData = {}, team: DocData = {}, extra: DocD
     [paths.team("t1")]: {
       workshopId: "w1",
       name: "T",
-      teamCode: "ABCDE",
+      passwordSet: true,
       memberIds: ["u1", "u2"],
       members: [],
       projectId: "p1",

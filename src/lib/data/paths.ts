@@ -1,4 +1,4 @@
-// Firestore layout (Phase 3, docs/phase-3-contract.md). The single source of document paths:
+// Firestore layout (Phase 3, docs/phase-3-contract.md; rooms: docs/rooms-contract.md). The single source of document paths:
 // only change it here. The old `users/{uid}/conversations/**` tree is no longer read
 // (scripts/delete-old-conversations.mjs removes it).
 
@@ -15,8 +15,12 @@ export const paths = {
   joinCode: (code: string) => `joinCodes/${code}`,
   teams: () => "teams",
   team: (teamId: string) => `teams/${teamId}`,
-  /** `{ teamId }`: uniqueness + lookup of team codes (server only). */
-  teamCode: (code: string) => `teamCodes/${code}`,
+  /** `{ passwordHash, updatedAt }`: a room password hash (server only, deleted with the room). */
+  roomSecret: (teamId: string) => `roomSecrets/${teamId}`,
+  /** `{ rooms: RoomSummary[], updatedAt }`: the room list of a workshop, no secrets (server only). */
+  roomSummary: (workshopId: string) => `roomSummaries/${workshopId}`,
+  /** `{ fails, lockedUntil, updatedAt }`: wrong password / code throttle (server only, src/lib/data/throttle.ts). */
+  throttle: (key: string) => `throttles/${key}`,
   projects: () => "projects",
   project: ({ projectId }: ProjectRef) => `projects/${projectId}`,
   messages: (ref: ProjectRef) => `${paths.project(ref)}/messages`,

@@ -10,16 +10,23 @@ import { longDate } from "@/components/shell/dates";
 import { ConsentControl } from "@/components/settings/ConsentControl";
 import { SettingsSection } from "@/components/settings/SettingsSection";
 import { WorkshopTeamSection } from "@/components/settings/WorkshopTeamSection";
+import { passwordSaveText } from "@/components/team/team-errors";
 
 export function SettingsScreen() {
   const { user } = useAuth();
   const { status: teamStatus, team } = useMyTeam();
-  const { saveConsent } = useFlowActions();
+  const { saveConsent, setRoomPassword, leaveTeam } = useFlowActions();
   const student = user?.role === "student";
   const save = useCallback(
     async (agreed: boolean) => (await saveConsent(agreed)).ok,
     [saveConsent],
   );
+  const setPassword = async (password: string) => passwordSaveText(await setRoomPassword(password));
+  // Out: the team listener empties and the flow gate sends the student to /team.
+  const leave = async () => {
+    const result = await leaveTeam();
+    return result.ok || result.code === "not_in_team" ? null : he.team.leaveError;
+  };
 
   // /settings#consent from the user menu: the page is hidden until the gate opens (for students
   // that waits for the team listener), so the browser's own jump to the anchor can miss.
@@ -66,6 +73,8 @@ export function SettingsScreen() {
                     status={teamStatus}
                     myUid={user.uid}
                     onRetry={() => window.location.reload()}
+                    onSetPassword={setPassword}
+                    onLeave={leave}
                   />
                   <ConsentControl
                     consent={user.researchConsent}

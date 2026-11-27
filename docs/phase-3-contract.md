@@ -31,7 +31,8 @@ users/{uid}                    + role, researchConsent{agreed,at}, activeWorksho
 workshops/{workshopId}         Workshop (server-only)
 joinCodes/{code}               { workshopId }  uniqueness + lookup (server-only, rules deny all)
 teams/{teamId}                 Team (members[], memberIds[], projectId, ...)
-teamCodes/{code}               { teamId }      uniqueness + lookup (server-only, rules deny all)
+roomSummaries/{workshopId}     { rooms[], updatedAt }  room list, no codes (server-only; replaces teamCodes, see docs/rooms-contract.md)
+throttles/{key}                { fails, lockedUntil, updatedAt }  wrong-code throttle (server-only)
 projects/{projectId}           Project (memberIds mirrors team.memberIds; replyInProgress; memberActivity)
 projects/{projectId}/messages/{messageId}   Message (+ authorUid, authorName on student messages)
 projects/{projectId}/events/{eventId}       { type, at, authorUid|null, data{} }
@@ -76,7 +77,7 @@ teams/{teamId}                                read: request.auth.uid in resource
 projects/{projectId}                          read: request.auth.uid in resource.data.memberIds; write: false
 projects/{projectId}/messages/{id}            read: uid in get(projects/$(projectId)).data.memberIds; write: false
 projects/{projectId}/events/{id}              same as messages
-workshops, joinCodes, teamCodes               read, write: false
+workshops, joinCodes, roomSummaries, throttles  read, write: false   (teamCodes removed: docs/rooms-contract.md)
 users/{uid}                                   unchanged (+ comment that role/consent/workshop are server-only)
 ```
 Remove the old `users/{uid}/conversations/**` block. Tests (no emulator, no new dependency): a Vitest file reads

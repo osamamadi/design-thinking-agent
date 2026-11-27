@@ -1,69 +1,37 @@
 import { describe, expect, it } from "vitest";
-import type { TeamMember } from "@/lib/types";
-import { createMemoryStore, type MemoryStore } from "./memory-store";
 import { paths } from "./paths";
-import { createProjectRepository } from "./projects";
-import { createTeamRepository, MAX_TEAM_SIZE } from "./teams";
-import { CodeSpaceExhaustedError, createWorkshopRepository } from "./workshops";
-
-const member = (n: number): TeamMember => ({ uid: `u${n}`, name: `Student ${n}`, photoURL: null });
-
-/** Deterministic ids and a scripted random source (each code uses `length` draws). */
-function setup(randomValues: number[] = []) {
-  const store = createMemoryStore();
-  let next = 0;
-  let draw = 0;
-  const options = {
-    newId: () => `id${++next}`,
-    random: (max: number) =>
-      draw < randomValues.length ? randomValues[draw++] : (draw++ * 7) % max,
-  };
-  return {
-    store,
-    workshops: createWorkshopRepository(store, options),
-    teams: createTeamRepository(store, options),
-    projects: createProjectRepository(store),
-  };
-}
-
-async function workshopIn(ctx: ReturnType<typeof setup>, name = "Spring") {
-  return ctx.workshops.create({ name, createdBy: "admin", now: 100 });
-}
-
-async function teamIn(ctx: ReturnType<typeof setup>, workshopId: string, creator = member(1)) {
-  const result = await ctx.teams.create({ workshopId, name: "Lions", member: creator, now: 200 });
-  if (!result.ok) throw new Error(result.code);
-  return result.team;
-}
+import { member, PASSWORD, setupRooms, teamIn, workshopIn } from "./room-fixture";
+import { CodeSpaceExhaustedError } from "./workshops";
 
 describe("workshop repository", () => {
-  it("creates an open workshop with a unique join code and finds it by that code", async () => {
-    const ctx = setup();
+  it("creates an open workshop with a unique 6-digit join code and finds it by that code", async () => {
+    const ctx = setupRooms();
     const w = await workshopIn(ctx);
     expect(w).toMatchObject({ name: "Spring", status: "open", createdBy: "admin", createdAt: 100 });
-    expect(w.joinCode).toMatch(/^[A-Z2-9]{6}$/);
+    expect(w.joinCode).toMatch(/^[0-9]{6}$/);
     expect(ctx.store.dump()[paths.joinCode(w.joinCode)]).toEqual({ workshopId: w.id });
-    const typed = `${w.joinCode.slice(0, 3).toLowerCase()}-${w.joinCode.slice(3)} `;
+    const typed = ` ${w.joinCode.slice(0, 3)}-${w.joinCode.slice(3)} `;
     expect(await ctx.workshops.findByJoinCode(typed)).toEqual(w);
+    const arabic = Array.from(w.joinCode, (d) => String.fromCodePoint(0x0660 + Number(d)));
+    expect(await ctx.workshops.findByJoinCode(arabic.join(""))).toEqual(w);
     expect(await ctx.workshops.findByJoinCode("ZZZZZZ")).toBeNull();
-    expect(await ctx.workshops.findByJoinCode("nope")).toBeNull();
+    expect(await ctx.workshops.findByJoinCode("12345")).toBeNull();
   });
 
-  it("retries on a code collision and gives up after 10 tries", async () => {
-    const zeros = new Array(6 * 2).fill(0); // two workshops whose first code is AAAAAA
-    const ctx = setup(zeros);
+  it("retries on a code collision (leading zeros are fine) and gives up after 10 tries", async () => {
+    const ctx = setupRooms({ randomValues: new Array(6 * 2).fill(0) });
     const a = await workshopIn(ctx, "A");
     const b = await workshopIn(ctx, "B");
-    expect(a.joinCode).toBe("AAAAAA");
-    expect(b.joinCode).not.toBe("AAAAAA");
+    expect(a.joinCode).toBe("000000");
+    expect(b.joinCode).not.toBe("000000");
 
-    const always = setup(new Array(6 * 20).fill(0));
+    const always = setupRooms({ randomValues: new Array(6 * 20).fill(0) });
     await workshopIn(always);
     await expect(workshopIn(always)).rejects.toBeInstanceOf(CodeSpaceExhaustedError);
   });
 
   it("lists newest first and closes / reopens", async () => {
-    const ctx = setup();
+    const ctx = setupRooms();
     const a = await ctx.workshops.create({ name: "old", createdBy: "x", now: 1 });
     const b = await ctx.workshops.create({ name: "new", createdBy: "x", now: 2 });
     expect((await ctx.workshops.list()).map((w) => w.id)).toEqual([b.id, a.id]);
@@ -73,150 +41,107 @@ describe("workshop repository", () => {
   });
 });
 
-describe("team repository", () => {
-  it("creating a team creates its project in the same write", async () => {
-    const ctx = setup();
+describe("team repository: create (password rooms)", () => {
+  it("writes the room, its project, its secret and its open summary entry together", async () => {
+    const ctx = setupRooms();
     const w = await workshopIn(ctx);
     const team = await teamIn(ctx, w.id);
     expect(team).toMatchObject({
       workshopId: w.id,
       name: "Lions",
+      passwordSet: true,
       memberIds: ["u1"],
       members: [member(1)],
       createdBy: "u1",
       createdAt: 200,
     });
-    expect(team.teamCode).toMatch(/^[A-Z2-9]{5}$/);
-    expect(ctx.store.dump()[paths.teamCode(team.teamCode)]).toEqual({ teamId: team.id });
-    const project = await ctx.projects.get({ projectId: team.projectId });
-    expect(project).toMatchObject({
+    const db = ctx.store.dump();
+    const teamDoc = db[paths.team(team.id)];
+    expect(teamDoc).toMatchObject({ passwordSet: true });
+    expect(Object.keys(teamDoc)).not.toContain("teamCode");
+    expect(JSON.stringify(teamDoc)).not.toContain("scrypt$");
+    expect(db[paths.roomSecret(team.id)]).toEqual({
+      passwordHash: expect.stringMatching(/^scrypt\$/),
+      updatedAt: 200,
+    });
+    expect(Object.keys(db).some((p) => p.startsWith("teamCodes/"))).toBe(false);
+    expect(await ctx.projects.get({ projectId: team.projectId })).toMatchObject({
       teamId: team.id,
       workshopId: w.id,
       memberIds: ["u1"],
       title: "Lions",
       stage: "empathy",
-      replyInProgress: null,
-      memberActivity: {},
     });
-    expect((await ctx.projects.listForTeam(team.id)).map((p) => p.id)).toEqual([team.projectId]);
+    expect(ctx.rooms(w.id)).toEqual({
+      rooms: [{ id: team.id, name: "Lions", firstNames: ["Student1"], memberCount: 1, open: true }],
+      updatedAt: 200,
+    });
+    expect(ctx.calls).toEqual({ hash: 1, verify: 0 });
   });
 
-  it("joins by team code (any case), keeping team and project members in sync", async () => {
-    const ctx = setup();
+  it("passwords may repeat across rooms (no uniqueness) and each room has its own salt", async () => {
+    const ctx = setupRooms({ real: true });
     const w = await workshopIn(ctx);
-    const team = await teamIn(ctx, w.id);
-    const joined = await ctx.teams.join({
-      teamCode: ` ${team.teamCode.toLowerCase()} `,
-      member: member(2),
-    });
-    expect(joined).toMatchObject({ ok: true, team: { memberIds: ["u1", "u2"] } });
-    expect(await ctx.teams.get(team.id)).toMatchObject({
-      memberIds: ["u1", "u2"],
-      members: [member(1), member(2)],
-    });
-    expect((await ctx.projects.get({ projectId: team.projectId }))?.memberIds).toEqual([
-      "u1",
-      "u2",
-    ]);
-    // Idempotent: joining again is ok and adds nothing.
-    expect(await ctx.teams.join({ teamCode: team.teamCode, member: member(2) })).toMatchObject({
-      ok: true,
-    });
-    expect((await ctx.teams.get(team.id))?.memberIds).toEqual(["u1", "u2"]);
+    const a = await teamIn(ctx, w.id, member(1));
+    const b = await teamIn(ctx, w.id, member(2), "Tigers");
+    const db = ctx.store.dump();
+    const hashA = String(db[paths.roomSecret(a.id)].passwordHash);
+    const hashB = String(db[paths.roomSecret(b.id)].passwordHash);
+    expect(hashA).toMatch(/^scrypt\$16384\$8\$1\$/);
+    expect(hashA).not.toBe(hashB);
+    expect(hashA.split("$")[4]).not.toBe(hashB.split("$")[4]);
   });
 
-  it(`refuses a member beyond ${MAX_TEAM_SIZE}`, async () => {
-    const ctx = setup();
+  it("an invalid password is refused before anything is hashed or written", async () => {
+    const ctx = setupRooms();
     const w = await workshopIn(ctx);
-    const team = await teamIn(ctx, w.id);
-    for (let n = 2; n <= MAX_TEAM_SIZE; n++) {
-      expect((await ctx.teams.join({ teamCode: team.teamCode, member: member(n) })).ok).toBe(true);
+    const before = ctx.store.dump();
+    for (const password of ["abc", "   abc   ", "x".repeat(65), ""]) {
+      const input = { workshopId: w.id, name: "x", password, member: member(1), now: 1 };
+      expect(await ctx.teams.create(input)).toEqual({ ok: false, code: "invalid_password" });
     }
-    expect(await ctx.teams.join({ teamCode: team.teamCode, member: member(9) })).toEqual({
+    expect(ctx.store.dump()).toEqual(before);
+    expect(ctx.calls.hash).toBe(0);
+  });
+
+  it("one room per workshop per student (no hashing for that); closed or unknown workshop", async () => {
+    const ctx = setupRooms();
+    const w1 = await workshopIn(ctx, "one");
+    const w2 = await workshopIn(ctx, "two");
+    await teamIn(ctx, w1.id, member(1));
+    const input = { workshopId: w1.id, name: "x", password: PASSWORD, member: member(1), now: 900 };
+    expect(await ctx.teams.create(input)).toEqual({ ok: false, code: "already_in_team" });
+    expect(ctx.calls.hash).toBe(1);
+    expect((await ctx.teams.create({ ...input, workshopId: w2.id })).ok).toBe(true);
+    expect((await ctx.teams.listForUser("u1")).map((t) => t.workshopId)).toEqual([w1.id, w2.id]);
+    await ctx.workshops.setStatus(w1.id, "closed");
+    expect(await ctx.teams.create({ ...input, member: member(5) })).toEqual({
       ok: false,
-      code: "team_full",
+      code: "workshop_closed",
     });
-    expect((await ctx.teams.get(team.id))?.memberIds).toHaveLength(MAX_TEAM_SIZE);
-    expect((await ctx.projects.get({ projectId: team.projectId }))?.memberIds).toHaveLength(
-      MAX_TEAM_SIZE,
+    expect(await ctx.teams.create({ ...input, workshopId: "nope" })).toEqual({
+      ok: false,
+      code: "not_found",
+    });
+    expect(Object.keys(ctx.store.dump()).filter((p) => p.startsWith("roomSecrets/"))).toHaveLength(
+      2,
     );
   });
 
-  it("one team per workshop per student (create and join), but other workshops are fine", async () => {
-    const ctx = setup();
-    const w1 = await workshopIn(ctx, "one");
-    const w2 = await workshopIn(ctx, "two");
-    const lions = await teamIn(ctx, w1.id, member(1));
-    const tigers = await teamIn(ctx, w1.id, member(2));
-    const again = await ctx.teams.create({
-      workshopId: w1.id,
-      name: "x",
-      member: member(1),
-      now: 1,
-    });
-    expect(again).toEqual({ ok: false, code: "already_in_team" });
-    expect(await ctx.teams.join({ teamCode: tigers.teamCode, member: member(1) })).toEqual({
-      ok: false,
-      code: "already_in_team",
-    });
-    expect(
-      (await ctx.teams.create({ workshopId: w2.id, name: "y", member: member(1), now: 300 })).ok,
-    ).toBe(true);
-    expect((await ctx.teams.listForUser("u1")).map((t) => t.workshopId)).toEqual([w1.id, w2.id]);
-    expect((await ctx.teams.listForWorkshop(w1.id)).map((t) => t.id)).toEqual([
-      lions.id,
-      tigers.id,
+  it("rebuilds a missing (or pre-`open`) summary from the workshop's rooms inside the create", async () => {
+    const ctx = setupRooms();
+    const w = await workshopIn(ctx);
+    const lions = await teamIn(ctx, w.id, member(1));
+    await ctx.store.delete(paths.roomSummary(w.id)); // an old workshop without a summary
+    const tigers = await teamIn(ctx, w.id, member(2), "Tigers");
+    expect(ctx.rooms(w.id)?.rooms.map((r) => [r.id, r.open])).toEqual([
+      [lions.id, true],
+      [tigers.id, true],
     ]);
-  });
-
-  it("a closed workshop blocks new teams and joins, not existing members", async () => {
-    const ctx = setup();
-    const w = await workshopIn(ctx);
-    const team = await teamIn(ctx, w.id);
-    await ctx.workshops.setStatus(w.id, "closed");
-    expect(
-      await ctx.teams.create({ workshopId: w.id, name: "x", member: member(5), now: 1 }),
-    ).toEqual({
-      ok: false,
-      code: "workshop_closed",
-    });
-    expect(await ctx.teams.join({ teamCode: team.teamCode, member: member(5) })).toEqual({
-      ok: false,
-      code: "workshop_closed",
-    });
-    expect((await ctx.teams.join({ teamCode: team.teamCode, member: member(1) })).ok).toBe(true);
-  });
-
-  it("unknown workshop or team code -> not_found", async () => {
-    const ctx = setup();
-    expect(
-      await ctx.teams.create({ workshopId: "nope", name: "x", member: member(1), now: 1 }),
-    ).toEqual({
-      ok: false,
-      code: "not_found",
-    });
-    expect(await ctx.teams.join({ teamCode: "ZZZZZ", member: member(1) })).toEqual({
-      ok: false,
-      code: "not_found",
-    });
-    expect(await ctx.teams.join({ teamCode: "bad!", member: member(1) })).toEqual({
-      ok: false,
-      code: "not_found",
-    });
-    expect(await ctx.teams.findByCode("ZZZZZ")).toBeNull();
-  });
-
-  it("a taken team code is skipped inside the transaction", async () => {
-    // Team 1 draws AAAAA; team 2 draws AAAAA first (taken), then a free code.
-    const ctx = setup([...new Array(6).fill(1), ...new Array(10).fill(0)]);
-    const w = await workshopIn(ctx);
-    const first = await teamIn(ctx, w.id, member(1));
-    const second = await teamIn(ctx, w.id, member(2));
-    expect(first.teamCode).toBe("AAAAA");
-    expect(second.teamCode).not.toBe("AAAAA");
-    expect(await ctx.teams.findByCode(second.teamCode)).toMatchObject({ id: second.id });
-    expect(
-      Object.keys((ctx.store as MemoryStore).dump()).filter((p) => p.startsWith("teamCodes/")),
-    ).toHaveLength(2);
+    // A v1 summary (no `open`) is not trusted: it is rebuilt from the teams.
+    const v1Room = { id: lions.id, name: "Lions", firstNames: [], memberCount: 1 };
+    await ctx.store.set(paths.roomSummary(w.id), { rooms: [v1Room], updatedAt: 1 });
+    const bears = await teamIn(ctx, w.id, member(3), "Bears");
+    expect(ctx.rooms(w.id)?.rooms.map((r) => r.id)).toEqual([lions.id, tigers.id, bears.id]);
   });
 });

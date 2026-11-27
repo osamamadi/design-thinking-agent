@@ -7,7 +7,7 @@ import type { UserProfile } from "@/lib/types";
 import { IconButton } from "@/components/ui/IconButton";
 import { Logo } from "@/components/ui/Logo";
 import { cx } from "@/components/ui/cx";
-import { NavLinks } from "./NavLinks";
+import { NavLinks, homeHref } from "./NavLinks";
 import { ThemeToggle } from "./ThemeToggle";
 import { UserCard } from "./UserCard";
 import { ViewAsSwitcher } from "./ViewAs";
@@ -36,7 +36,7 @@ export function Sidebar(props: SidebarProps) {
       >
         {!slim && (
           <Link
-            href="/"
+            href={homeHref(user?.role ?? null)}
             onClick={onNavigate}
             className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md p-1"
           >

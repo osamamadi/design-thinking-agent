@@ -1,6 +1,8 @@
-// POST /api/team { action: "create", name } | { action: "join", teamCode }: students only.
-// Creating a team creates its project; joining adds the student to team + project.
-// POST route handlers are never cached.
+// POST /api/team { action: "create", name, password } | { action: "join", teamId, password } |
+// { action: "leave" } | { action: "set_password", password }: students only
+// (docs/rooms-contract.md v2). Creating a room creates its project and stores only a hash of its
+// password; joining needs that password (throttled); any member can change it; leaving may
+// auto-delete the room. Passwords and hashes are never returned. POST handlers are never cached.
 import { runTeamAction } from "@/lib/flow/actions";
 import { parseTeamActionBody } from "@/lib/flow/body";
 import { handleFlowRoute } from "@/lib/flow/server";

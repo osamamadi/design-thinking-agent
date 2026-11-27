@@ -69,8 +69,12 @@ describe("admin workshop detail", () => {
       teamId: busy.id,
       projectId: busy.projectId,
       name: "Busy",
-      teamCode: busy.teamCode,
+      passwordSet: true,
       memberNames: ["Omer", "Noa"],
+      members: [
+        { uid: busy.members[0].uid, name: "Omer" },
+        { uid: busy.members[1].uid, name: "Noa" },
+      ],
       stage: "define",
       messageCount: 3,
       shortcutRequests: 2,
@@ -112,7 +116,7 @@ describe("admin team detail", () => {
       id: team.id,
       workshopId: w.workshop.id,
       name: "Lions",
-      teamCode: team.teamCode,
+      passwordSet: true,
       members: [{ uid: "u1", name: "Dana", photoURL: null }],
     });
     expect(detail?.messages.map((m) => [m.id, m.authorName ?? null])).toEqual([

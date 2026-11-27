@@ -196,6 +196,36 @@ export function useAdminActions(): UseAdminActionsResult {
       ),
     [getToken],
   );
+  const resetRoomPassword = useCallback(
+    (teamId: string, password: string) =>
+      adminRequest(
+        adminPaths.password(teamId),
+        { method: "POST", body: { password } },
+        getToken,
+        acceptAdmin.empty,
+      ),
+    [getToken],
+  );
+  const moveMember = useCallback(
+    (teamId: string, uid: string, toTeamId: string) =>
+      adminRequest(
+        adminPaths.members(teamId),
+        { method: "POST", body: { action: "move", uid, toTeamId } },
+        getToken,
+        acceptAdmin.deleted,
+      ),
+    [getToken],
+  );
+  const removeMember = useCallback(
+    (teamId: string, uid: string) =>
+      adminRequest(
+        adminPaths.members(teamId),
+        { method: "POST", body: { action: "remove", uid } },
+        getToken,
+        acceptAdmin.deleted,
+      ),
+    [getToken],
+  );
   const downloadExport = useCallback(
     async (workshopId: string, file: ExportFile): Promise<AdminResult> => {
       const result = await fetchExport(workshopId, file, getToken);
@@ -212,7 +242,21 @@ export function useAdminActions(): UseAdminActionsResult {
   );
 
   return useMemo(
-    () => ({ createWorkshop, setWorkshopStatus, downloadExport }),
-    [createWorkshop, setWorkshopStatus, downloadExport],
+    () => ({
+      createWorkshop,
+      setWorkshopStatus,
+      resetRoomPassword,
+      moveMember,
+      removeMember,
+      downloadExport,
+    }),
+    [
+      createWorkshop,
+      setWorkshopStatus,
+      resetRoomPassword,
+      moveMember,
+      removeMember,
+      downloadExport,
+    ],
   );
 }

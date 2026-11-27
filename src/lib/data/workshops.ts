@@ -3,7 +3,7 @@
 import { newId } from "@/lib/ids";
 import type { Workshop, WorkshopStatus } from "@/lib/types";
 import {
-  generateCode,
+  generateJoinCode,
   JOIN_CODE_LENGTH,
   MAX_CODE_ATTEMPTS,
   parseCode,
@@ -22,7 +22,7 @@ export interface CreateWorkshopInput {
 export interface WorkshopRepository {
   create(input: CreateWorkshopInput): Promise<Workshop>;
   get(id: string): Promise<Workshop | null>;
-  /** Case-insensitive, ignores spaces and dashes. Null for a wrong code. */
+  /** Ignores spaces and dashes, accepts Arabic-Indic digits. Null for a wrong / malformed code. */
   findByJoinCode(input: string): Promise<Workshop | null>;
   /** Newest first. */
   list(): Promise<Workshop[]>;
@@ -46,7 +46,7 @@ export function createWorkshopRepository(
     async create(input) {
       const id = makeId();
       for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt++) {
-        const joinCode = generateCode(JOIN_CODE_LENGTH, options.random);
+        const joinCode = generateJoinCode(options.random);
         if (!(await store.create(paths.joinCode(joinCode), { workshopId: id }))) continue;
         const doc = {
           name: input.name,
