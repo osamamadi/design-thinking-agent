@@ -1,7 +1,8 @@
-// POST /api/team { action: "create", name } | { action: "join", teamId, teamCode } |
-// { action: "leave" }: students only (docs/rooms-contract.md). Creating a room creates its project
-// and returns its 4-digit code; joining needs that code (throttled); leaving may auto-delete it.
-// POST route handlers are never cached.
+// POST /api/team { action: "create", name, password } | { action: "join", teamId, password } |
+// { action: "leave" } | { action: "set_password", password }: students only
+// (docs/rooms-contract.md v2). Creating a room creates its project and stores only a hash of its
+// password; joining needs that password (throttled); any member can change it; leaving may
+// auto-delete the room. Passwords and hashes are never returned. POST handlers are never cached.
 import { runTeamAction } from "@/lib/flow/actions";
 import { parseTeamActionBody } from "@/lib/flow/body";
 import { handleFlowRoute } from "@/lib/flow/server";

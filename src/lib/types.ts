@@ -187,8 +187,8 @@ export interface Team {
   id: string;
   workshopId: string;
   name: string;
-  /** The room's lock: 4 digits, numbers only (leading zeros allowed). Unique within its workshop. */
-  teamCode: string;
+  /** The room has a password (stored hashed in the server-only `roomSecrets` doc). False for rooms migrated from codes. */
+  passwordSet: boolean;
   /** 1-4 (the server refuses a 5th). The target is 2-4; a team of one is allowed. */
   memberIds: string[];
   members: TeamMember[];
@@ -407,7 +407,9 @@ export type FlowErrorCode =
   | "invalid_request"
   | "forbidden" // role not allowed
   | "not_found" // wrong workshop join code, or a room / workshop that does not exist
-  | "wrong_code" // wrong 4-digit room code
+  | "wrong_password" // wrong room password
+  | "invalid_password" // not 4-64 characters after trim
+  | "room_not_open" // the room has no password yet (migrated room): nobody can join it
   | "too_many_attempts" // throttled after repeated wrong codes; see `retryAfterSec`
   | "not_in_team" // leaving a room the caller is not in
   | "workshop_closed"
@@ -430,18 +432,18 @@ export type ConsentResult = FlowResult;
 /** POST /api/workshop/join { joinCode } */
 export type JoinWorkshopResult = FlowResult<{ workshop: ActiveWorkshop }>;
 /**
- * POST /api/team (docs/rooms-contract.md). `create` also returns the new room's code (shown once to
- * the creator; members can read it again on the team doc). `leave` reports whether the room was
- * auto-deleted (no messages and no members left).
+ * POST /api/team (docs/rooms-contract.md, v2). Rooms are locked with a password the creator chooses
+ * (4-64 characters after trim, stored only as a scrypt hash, never returned). `leave` reports whether
+ * the room was auto-deleted (no messages and no members left). `set_password` is for any member.
  */
 export type TeamActionBody =
-  | { action: "create"; name: string }
-  | { action: "join"; teamId: string; teamCode: string }
-  | { action: "leave" };
+  | { action: "create"; name: string; password: string }
+  | { action: "join"; teamId: string; password: string }
+  | { action: "leave" }
+  | { action: "set_password"; password: string };
 export type TeamActionResult = FlowResult<{
   teamId: string;
   projectId: string;
-  teamCode: string;
   deleted?: boolean;
 }>;
 
@@ -452,6 +454,8 @@ export interface RoomSummary {
   /** First names of the members, join order. */
   firstNames: string[];
   memberCount: number;
+  /** A password is set: students can try to enter. False = "not open yet" (migrated room). */
+  open: boolean;
 }
 /** GET /api/rooms: the caller's active workshop rooms, oldest first (one summary doc read). */
 export type RoomsResult = FlowResult<{ rooms: RoomSummary[]; updatedAt: number }>;
@@ -466,10 +470,12 @@ export interface UseFlowActionsResult {
   /** Each resolves with the server result; never throws (network errors -> { ok: false, code: "unknown" }). */
   saveConsent: (agreed: boolean) => Promise<ConsentResult>;
   joinWorkshop: (joinCode: string) => Promise<JoinWorkshopResult>;
-  createTeam: (name: string) => Promise<TeamActionResult>;
-  /** The room is chosen from the list, then its 4-digit code is typed. */
-  joinTeam: (teamId: string, teamCode: string) => Promise<TeamActionResult>;
+  createTeam: (name: string, password: string) => Promise<TeamActionResult>;
+  /** The room is chosen from the list, then its password is typed. */
+  joinTeam: (teamId: string, password: string) => Promise<TeamActionResult>;
   leaveTeam: () => Promise<TeamActionResult>;
+  /** Any member changes the room password (also sets the first one on a migrated room). */
+  setRoomPassword: (password: string) => Promise<TeamActionResult>;
 }
 
 /**
@@ -498,7 +504,7 @@ export interface AdminTeamRow {
   teamId: string;
   projectId: string;
   name: string;
-  teamCode: string;
+  passwordSet: boolean;
   memberNames: string[];
   /** For the admin move / remove controls. */
   members: { uid: string; name: string }[];
@@ -516,7 +522,7 @@ export interface AdminWorkshopDetail {
 }
 
 export interface AdminTeamDetail {
-  team: Pick<Team, "id" | "workshopId" | "name" | "teamCode" | "members">;
+  team: Pick<Team, "id" | "workshopId" | "name" | "passwordSet" | "members">;
   project: Pick<
     Project,
     | "id"
@@ -535,6 +541,7 @@ export type AdminErrorCode =
   | "unauthorized"
   | "not_found"
   | "invalid_request"
+  | "invalid_password" // a new room password is not 4-64 characters after trim
   | "team_full" // moving a student into a room that already has 4
   | "already_in_team" // moving a student who already is in the target room
   | "unknown";
@@ -556,6 +563,8 @@ export interface UseAdminActionsResult {
   /** admin only; everyone else gets { ok: false, code: "not_found" } */
   createWorkshop: (name: string) => Promise<AdminResult<{ workshop: AdminWorkshopSummary }>>;
   setWorkshopStatus: (id: string, status: WorkshopStatus) => Promise<AdminResult>;
+  /** Admin sets / resets a room's password (never readable afterwards). */
+  resetRoomPassword: (teamId: string, password: string) => Promise<AdminResult>;
   /** Moves a student to another room of the same workshop (limit 4 still applies). */
   moveMember: (teamId: string, uid: string, toTeamId: string) => Promise<AdminResult<{ deleted: boolean }>>;
   /** Removes a student from a room; `deleted` = the room was auto-deleted (empty, no messages). */

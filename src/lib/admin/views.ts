@@ -68,7 +68,7 @@ async function teamRow(store: DocStore, team: Team): Promise<AdminTeamRow> {
     teamId: team.id,
     projectId: team.projectId,
     name: team.name,
-    teamCode: team.teamCode,
+    passwordSet: team.passwordSet,
     memberNames: team.members.map((m) => m.name),
     members: team.members.map((m) => ({ uid: m.uid, name: m.name })),
     stage: project?.stage ?? "empathy",
@@ -111,7 +111,7 @@ export async function buildTeamDetail(
       id: team.id,
       workshopId: team.workshopId,
       name: team.name,
-      teamCode: team.teamCode,
+      passwordSet: team.passwordSet,
       members: team.members,
     },
     project: {

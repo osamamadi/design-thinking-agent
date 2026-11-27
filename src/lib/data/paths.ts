@@ -15,9 +15,11 @@ export const paths = {
   joinCode: (code: string) => `joinCodes/${code}`,
   teams: () => "teams",
   team: (teamId: string) => `teams/${teamId}`,
-  /** `{ rooms: RoomSummary[], updatedAt }`: the room list of a workshop, no codes (server only). */
+  /** `{ passwordHash, updatedAt }`: a room password hash (server only, deleted with the room). */
+  roomSecret: (teamId: string) => `roomSecrets/${teamId}`,
+  /** `{ rooms: RoomSummary[], updatedAt }`: the room list of a workshop, no secrets (server only). */
   roomSummary: (workshopId: string) => `roomSummaries/${workshopId}`,
-  /** `{ fails, lockedUntil, updatedAt }`: wrong-code throttle (server only, src/lib/data/throttle.ts). */
+  /** `{ fails, lockedUntil, updatedAt }`: wrong password / code throttle (server only, src/lib/data/throttle.ts). */
   throttle: (key: string) => `throttles/${key}`,
   projects: () => "projects",
   project: ({ projectId }: ProjectRef) => `projects/${projectId}`,

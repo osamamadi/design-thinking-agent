@@ -1,5 +1,6 @@
 // Test helper (imported only by *.test.ts): a workshop with teams, members, messages and events
-// on the memory store, built through the real repositories.
+// on the memory store, built through the real repositories. Every room gets WORLD_PASSWORD.
+import type { PasswordHasher } from "@/lib/data/password";
 import { writeEvent, type EventInput } from "@/lib/data/events";
 import { createMemoryStore, type MemoryStore } from "@/lib/data/memory-store";
 import { createMessageRepository } from "@/lib/data/messages";
@@ -9,6 +10,15 @@ import { createUserRepository } from "@/lib/data/users";
 import { createWorkshopRepository } from "@/lib/data/workshops";
 import { companionMessageId } from "@/lib/ids";
 import type { Team, Workshop } from "@/lib/types";
+
+/** The password of every room the world creates. */
+export const WORLD_PASSWORD = "lions-2024";
+
+/** A fast, NOT secure stand-in for scrypt (test worlds create many rooms). */
+export const fakeHasher: PasswordHasher = {
+  hash: async (password) => `fake$${password}`,
+  verify: async (password, stored) => stored === `fake$${password}`,
+};
 
 export interface World {
   store: MemoryStore;
@@ -26,7 +36,7 @@ export async function createWorld(workshopName = "Spring Workshop"): Promise<Wor
   let next = 0;
   const newId = () => `id${String(++next).padStart(3, "0")}`;
   const workshops = createWorkshopRepository(store, { newId });
-  const teams = createTeamRepository(store, { newId });
+  const teams = createTeamRepository(store, { newId, hasher: fakeHasher });
   const users = createUserRepository(store);
   const messages = createMessageRepository(store);
   const names = new Map<string, string>();
@@ -48,6 +58,7 @@ export async function createWorld(workshopName = "Spring Workshop"): Promise<Wor
       const created = await teams.create({
         workshopId: workshop.id,
         name,
+        password: WORLD_PASSWORD,
         member: member(creator),
         now,
       });
@@ -57,7 +68,7 @@ export async function createWorld(workshopName = "Spring Workshop"): Promise<Wor
         const joined = await teams.join({
           workshopId: workshop.id,
           teamId: team.id,
-          teamCode: team.teamCode,
+          password: WORLD_PASSWORD,
           member: member(uid),
           now,
         });

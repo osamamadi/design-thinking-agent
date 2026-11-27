@@ -1,7 +1,8 @@
 // Request bodies and status codes of the student-flow routes (pure, shared by routes and client).
 // Routes: POST /api/session, /api/consent, /api/workshop/join, /api/team, GET /api/rooms
 // (docs/phase-3-contract.md, docs/rooms-contract.md).
-import { JOIN_CODE_LENGTH, parseCode, TEAM_CODE_LENGTH } from "@/lib/data/code-format";
+import { JOIN_CODE_LENGTH, parseCode } from "@/lib/data/code-format";
+import { validatePassword } from "@/lib/data/password-format";
 import { isValidId } from "@/lib/ids";
 import type { FlowErrorCode, TeamActionBody } from "@/lib/types";
 
@@ -14,7 +15,9 @@ export const FLOW_ERROR_STATUS: Record<FlowErrorCode, number> = {
   invalid_request: 400,
   unauthorized: 401,
   forbidden: 403,
-  wrong_code: 403,
+  wrong_password: 403,
+  invalid_password: 400,
+  room_not_open: 409,
   not_found: 404,
   workshop_closed: 409,
   no_workshop: 409,
@@ -24,6 +27,14 @@ export const FLOW_ERROR_STATUS: Record<FlowErrorCode, number> = {
   too_many_attempts: 429,
   unknown: 500,
 };
+
+/**
+ * A body that is well-formed JSON but answers a specific error instead of `invalid_request`
+ * (a room password that is not 4-64 characters: `invalid_password`, never throttled).
+ */
+export class BodyError {
+  constructor(readonly code: FlowErrorCode) {}
+}
 
 export function isFlowErrorCode(value: unknown): value is FlowErrorCode {
   return typeof value === "string" && Object.hasOwn(FLOW_ERROR_STATUS, value);
@@ -59,16 +70,36 @@ export function normalizeTeamName(value: unknown): string | null {
   return length > 0 && length <= MAX_TEAM_NAME_CHARS ? name : null;
 }
 
-export function parseTeamActionBody(value: unknown): TeamActionBody | null {
+/**
+ * A room password: must be a string (else null = `invalid_request`); trimmed + NFC and 4..64
+ * characters, else `BodyError("invalid_password")`. Shared with the admin reset body.
+ */
+export function passwordInput(value: unknown): string | BodyError | null {
+  if (typeof value !== "string") return null;
+  return validatePassword(value) ?? new BodyError("invalid_password");
+}
+
+/**
+ * POST /api/team. The other fields are checked first: a malformed body is `invalid_request`
+ * whatever the password.
+ */
+export function parseTeamActionBody(value: unknown): TeamActionBody | BodyError | null {
   const v = record(value);
+  if (v?.action === "leave") return { action: "leave" };
+  const password = v ? passwordInput(v.password) : null;
+  if (password === null) return null;
   if (v?.action === "create") {
     const name = normalizeTeamName(v.name);
-    return name ? { action: "create", name } : null;
+    if (!name) return null;
+    return password instanceof BodyError ? password : { action: "create", name, password };
   }
   if (v?.action === "join") {
-    const teamCode = codeInput(v.teamCode, TEAM_CODE_LENGTH);
-    return teamCode && isValidId(v.teamId) ? { action: "join", teamId: v.teamId, teamCode } : null;
+    if (!isValidId(v.teamId)) return null;
+    const teamId = v.teamId;
+    return password instanceof BodyError ? password : { action: "join", teamId, password };
   }
-  if (v?.action === "leave") return { action: "leave" };
+  if (v?.action === "set_password") {
+    return password instanceof BodyError ? password : { action: "set_password", password };
+  }
   return null;
 }

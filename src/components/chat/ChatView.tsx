@@ -11,6 +11,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { BadgeUnlock } from "@/components/gamification/BadgeUnlock";
 import { firstName } from "@/components/team/MemberStack";
+import { SetPasswordBanner } from "@/components/team/SetPasswordBanner";
 import { UpdateAnnouncer } from "@/components/artifacts/UpdateAnnouncer";
 import { WorkSheet, WorkSidePanel } from "@/components/artifacts/WorkPanel";
 import { WorkToggle } from "@/components/artifacts/WorkToggle";
@@ -37,6 +38,8 @@ export interface ChatViewProps {
   projectError?: boolean;
   /** "Leave room" in the header's team panel: null = out, or the Hebrew error. */
   onLeave?: () => Promise<string | null>;
+  /** "Change room password" (team panel + the "set a password" banner): null = saved. */
+  onSetPassword?: (password: string) => Promise<string | null>;
 }
 
 /**
@@ -82,12 +85,16 @@ export function ChatView(props: ChatViewProps) {
           loading={loading || !!headerLoading}
           actions={actions}
           onLeave={props.onLeave}
+          onSetPassword={props.onSetPassword}
           stripEnd={
             showWork && (
               <WorkToggle id={ids.toggle} panel={work} sideId={ids.side} sheetId={ids.sheet} />
             )
           }
         />
+        {team && props.onSetPassword && (
+          <SetPasswordBanner passwordSet={team.passwordSet} onSave={props.onSetPassword} />
+        )}
 
         {loading ? (
           <ChatSkeleton />

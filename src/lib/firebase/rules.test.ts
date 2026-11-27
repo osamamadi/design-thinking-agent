@@ -70,6 +70,7 @@ describe("firestore.rules", () => {
         `/${paths.users()}/{uid}`,
         `/${paths.workshops()}/{workshopId}`,
         "/joinCodes/{code}",
+        `/${paths.roomSecret("{teamId}")}`,
         "/roomSummaries/{workshopId}",
         "/throttles/{key}",
         `/${paths.teams()}/{teamId}`,
@@ -103,10 +104,11 @@ describe("firestore.rules", () => {
     }
   });
 
-  it("workshops, join codes, room summaries and throttles are closed to the browser", () => {
+  it("workshops, join codes, room secrets, room summaries and throttles are closed to the browser", () => {
     const closed = [
       "/workshops/{workshopId}",
       "/joinCodes/{code}",
+      `/${paths.roomSecret("{teamId}")}`,
       `/${paths.roomSummary("{workshopId}")}`,
       `/${paths.throttle("{key}")}`,
     ];
@@ -119,6 +121,12 @@ describe("firestore.rules", () => {
   it("the old teamCodes collection is gone completely", () => {
     expect(RULES).not.toMatch(/teamCodes/);
     expect(Object.keys(paths)).not.toContain("teamCode");
+  });
+
+  it("no rule anywhere lets a client touch roomSecrets (only the deny-all block names it)", () => {
+    const named = allBlocks(documents ?? root).filter((b) => b.path.includes("roomSecrets"));
+    expect(named.map((b) => b.path)).toEqual(["/roomSecrets/{teamId}"]);
+    expect(RULES.replace(/\/\/.*$/gm, "").match(/roomSecrets/g)).toHaveLength(1);
   });
 
   it("teams and projects: members read, nobody writes", () => {

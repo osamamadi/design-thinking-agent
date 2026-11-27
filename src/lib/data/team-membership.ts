@@ -1,8 +1,9 @@
 // Taking a student out of a room (server only, docs/rooms-contract.md): a student leaving, and
 // the admin remove / move. Each runs in ONE transaction together with the room summary update.
 // Auto-delete: when a room has 0 members afterwards AND its project has no messages, the same
-// transaction deletes the team doc, the project doc and EVERY doc of the project's `events`
-// subcollection (Firestore never deletes subcollections by itself). A room with at least one
+// transaction deletes the team doc, the project doc, EVERY doc of the project's `events`
+// subcollection (Firestore never deletes subcollections by itself) and the room's
+// roomSecrets doc. A room with at least one
 // message is never deleted automatically (it stays with 0/4).
 import type { Team, TeamMember } from "@/lib/types";
 import { toTeam } from "./convert-team";
@@ -21,7 +22,7 @@ export type MoveResult =
 export interface TeamMembership {
   /** The caller leaves their room of `workshopId`. */
   leave(input: { workshopId: string; uid: string; now: number }): Promise<LeaveResult>;
-  /** Admin: no code, no throttle. */
+  /** Admin: no password, no throttle. */
   removeMember(input: { teamId: string; uid: string; now: number }): Promise<RemoveResult>;
   /** Admin: into another room of the SAME workshop; the limit of 4 still applies. */
   moveMember(input: {
@@ -71,6 +72,7 @@ function writeRemoval(tx: StoreTransaction, removal: Removal): void {
     for (const id of removal.eventIds) tx.delete(paths.event(ref, id));
     if (removal.projectExists) tx.delete(paths.project(ref));
     tx.delete(paths.team(team.id));
+    tx.delete(paths.roomSecret(team.id));
     return;
   }
   const { memberIds } = remaining;

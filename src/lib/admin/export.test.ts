@@ -94,11 +94,11 @@ describe("consent filter", () => {
     ]);
   });
 
-  it("lists only agreed participants with their team code and consent date", async () => {
-    const { w, lions } = await classroom();
+  it("lists only agreed participants with their team and consent date (no room code)", async () => {
+    const { w } = await classroom();
     expect(lines(participantsCsv(await loadWorkshopExport(w.store, w.workshop.id)))).toEqual([
-      "participant,team,team_code,consent_date",
-      `P001,T01,${lions.teamCode},2023-11-14`,
+      "participant,team,consent_date",
+      "P001,T01,2023-11-14",
     ]);
   });
 });

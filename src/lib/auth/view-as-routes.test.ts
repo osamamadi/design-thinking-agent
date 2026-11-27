@@ -215,7 +215,9 @@ describe("student flow in student view", () => {
     );
     expect(joined).toMatchObject({ status: 200, body: { ok: true } });
     const team = await json(
-      await teamRoute.POST(req("/x", ADMIN, "student", { action: "create", name: "Mine" })),
+      await teamRoute.POST(
+        req("/x", ADMIN, "student", { action: "create", name: "Mine", password: "mine-1234" }),
+      ),
     );
     expect(team).toMatchObject({ status: 200, body: { ok: true } });
     expect((await consentRoute.POST(req("/x", ADMIN, "student", { agreed: true }))).status).toBe(

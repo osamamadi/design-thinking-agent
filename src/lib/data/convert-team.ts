@@ -39,7 +39,7 @@ export function toTeam(id: string, data: DocData): Team {
     id,
     workshopId: str(data.workshopId),
     name: str(data.name),
-    teamCode: str(data.teamCode),
+    passwordSet: data.passwordSet === true,
     memberIds: strings(data.memberIds),
     members: toMembers(data.members),
     projectId: str(data.projectId),

@@ -64,5 +64,21 @@ export function useMockMembers(base: AdminWorkshopDetail, busy: boolean, failed:
       run(uid, "remove", (r) => without(r, uid), he.admin.removed(nameOf(uid))),
   };
 
-  return { data: { ...base, teams: rows }, actions, notice, reset: () => setTeams(null) };
+  /** Stand-in for resetRoomPassword: `failed` answers with an error, otherwise the room is "set". */
+  const resetPassword = (teamId: string) =>
+    new Promise<string | null>((resolve) =>
+      window.setTimeout(() => {
+        if (failed) return resolve(he.admin.errors.unknown);
+        setTeams(rows.map((t) => (t.teamId === teamId ? { ...t, passwordSet: true } : t)));
+        resolve(null);
+      }, WAIT_MS),
+    );
+
+  return {
+    data: { ...base, teams: rows },
+    actions,
+    notice,
+    resetPassword,
+    reset: () => setTeams(null),
+  };
 }

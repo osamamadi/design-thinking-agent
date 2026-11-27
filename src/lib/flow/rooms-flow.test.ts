@@ -1,9 +1,11 @@
-// Rooms through the flow actions (docs/rooms-contract.md): throttled workshop / room codes,
+// Rooms through the flow actions (docs/rooms-contract.md v2): throttled workshop codes and room
+// passwords,
 // leave with auto-delete, GET /api/rooms, and the JSON shape of a throttled answer.
 import { describe, expect, it } from "vitest";
 import type { Caller } from "@/lib/auth/session";
 import { createMemoryStore } from "@/lib/data/memory-store";
 import { paths } from "@/lib/data/paths";
+import { countingHasher, fakeScrypt } from "@/lib/data/room-fixture";
 import { throttleKeys } from "@/lib/data/throttle";
 import { createWorkshopRepository } from "@/lib/data/workshops";
 import { joinWorkshop, listRooms, runTeamAction, type FlowDeps } from "./actions";
@@ -18,12 +20,15 @@ const student = (n: number): Caller => ({
   photoURL: null,
 });
 const admin: Caller = { ...student(9), role: "admin", realRole: "admin" };
+const PW = "Lions-42";
+const CREATE = { action: "create", name: "Lions", password: PW } as const;
 
 async function world() {
   const store = createMemoryStore();
   let id = 0;
   let clock = 1000;
-  const deps: FlowDeps = { store, now: () => clock, newId: () => `id${++id}` };
+  const { hasher, calls } = countingHasher(fakeScrypt);
+  const deps: FlowDeps = { store, now: () => clock, newId: () => `id${++id}`, hasher };
   const open = await createWorkshopRepository(store).create({
     name: "Spring",
     createdBy: "admin",
@@ -33,6 +38,7 @@ async function world() {
   return {
     store,
     deps,
+    calls,
     open,
     wrongJoinCode,
     setClock: (ms: number) => (clock = ms),
@@ -76,57 +82,89 @@ describe("workshop join code throttle", () => {
   });
 });
 
-describe("room code throttle", () => {
-  it("5 wrong room codes lock joining rooms of this workshop for 60 s", async () => {
+describe("room password throttle", () => {
+  it("5 wrong passwords lock joining rooms of this workshop; doubling; locked = no hashing", async () => {
     const w = await world();
     await w.enter(1);
     await w.enter(2);
-    const created = await runTeamAction(w.deps, student(1), { action: "create", name: "Lions" });
+    const created = await runTeamAction(w.deps, student(1), CREATE);
     if (!created.ok) throw new Error(created.code);
-    const wrong = created.teamCode === "9999" ? "1111" : "9999";
-    const join = (teamCode: string) =>
-      runTeamAction(w.deps, student(2), { action: "join", teamId: created.teamId, teamCode });
-    for (let i = 0; i < 4; i++)
-      expect(await join(wrong)).toEqual({ ok: false, code: "wrong_code" });
-    // An unknown room counts as a wrong try too.
+    const join = (password: string) =>
+      runTeamAction(w.deps, student(2), { action: "join", teamId: created.teamId, password });
+    for (let i = 0; i < 4; i++) {
+      expect(await join("wrong-pw")).toEqual({ ok: false, code: "wrong_password" });
+    }
+    // Unknown rooms, not-open rooms and invalid passwords are NOT counted.
     expect(
-      await runTeamAction(w.deps, student(2), { action: "join", teamId: "nope", teamCode: wrong }),
+      await runTeamAction(w.deps, student(2), {
+        action: "join",
+        teamId: "nope",
+        password: "x1234",
+      }),
     ).toEqual({ ok: false, code: "not_found" });
-    expect(await join(created.teamCode)).toEqual({
-      ok: false,
-      code: "too_many_attempts",
-      retryAfterSec: 60,
-    });
+    expect(await join("abc")).toEqual({ ok: false, code: "invalid_password" });
+    expect(await join("wrong-pw")).toEqual({ ok: false, code: "wrong_password" }); // 5th
+    const verified = w.calls.verify;
+    expect(await join(PW)).toEqual({ ok: false, code: "too_many_attempts", retryAfterSec: 60 });
     w.setClock(1000 + 30_000);
-    expect(await join(created.teamCode)).toMatchObject({ retryAfterSec: 30 });
+    expect(await join(PW)).toMatchObject({ retryAfterSec: 30 });
+    expect(w.calls.verify).toBe(verified); // locked requests never hash
+    // One more wrong try after the unlock doubles the lock (120 s).
     w.setClock(1000 + 60_000);
-    expect(await join(created.teamCode)).toEqual(created);
+    expect(await join("wrong-pw")).toEqual({ ok: false, code: "wrong_password" });
+    expect(await join(PW)).toEqual({ ok: false, code: "too_many_attempts", retryAfterSec: 120 });
+    w.setClock(1000 + 60_000 + 120_000);
+    expect(await join(PW)).toEqual(created);
     const key = throttleKeys.room(w.open.id, "u2");
     expect(w.store.dump()[paths.throttle(key)]).toBeUndefined();
+  });
+
+  it("a room without a password is room_not_open, before the throttle and any hashing", async () => {
+    const w = await world();
+    await w.enter(1);
+    await w.enter(2);
+    const created = await runTeamAction(w.deps, student(1), CREATE);
+    if (!created.ok) throw new Error(created.code);
+    await w.store.set(paths.team(created.teamId), { passwordSet: false }, { merge: true });
+    const verified = w.calls.verify;
+    for (let i = 0; i < 7; i++) {
+      expect(
+        await runTeamAction(w.deps, student(2), {
+          action: "join",
+          teamId: created.teamId,
+          password: PW,
+        }),
+      ).toEqual({ ok: false, code: "room_not_open" });
+    }
+    expect(w.calls.verify).toBe(verified);
+    expect(w.store.dump()[paths.throttle(throttleKeys.room(w.open.id, "u2"))]).toBeUndefined();
   });
 });
 
 describe("leave and the room list", () => {
-  it("rooms list (no codes) -> leave -> auto-delete; students only; needs a workshop", async () => {
+  it("rooms list (no secrets) -> leave -> auto-delete; students only; needs a workshop", async () => {
     const w = await world();
     expect(await listRooms(w.deps, student(1))).toEqual({ ok: false, code: "no_workshop" });
     expect(await listRooms(w.deps, admin)).toEqual({ ok: false, code: "forbidden" });
     await w.enter(1);
     expect(await listRooms(w.deps, student(1))).toEqual({ ok: true, rooms: [], updatedAt: 1000 });
 
-    const created = await runTeamAction(w.deps, student(1), { action: "create", name: "Lions" });
+    const created = await runTeamAction(w.deps, student(1), CREATE);
     if (!created.ok) throw new Error(created.code);
     const listed = await listRooms(w.deps, student(1));
     expect(listed).toMatchObject({
       ok: true,
-      rooms: [{ id: created.teamId, name: "Lions", firstNames: ["Student1"], memberCount: 1 }],
+      rooms: [
+        { id: created.teamId, name: "Lions", firstNames: ["Student1"], memberCount: 1, open: true },
+      ],
     });
-    expect(JSON.stringify(listed)).not.toContain(`"${created.teamCode}"`);
+    expect(JSON.stringify(listed)).not.toMatch(/scrypt|passwordHash|Lions-42/);
 
     const left = await runTeamAction(w.deps, student(1), { action: "leave" });
     expect(left).toEqual({ ...created, deleted: true });
     expect(w.store.dump()[paths.team(created.teamId)]).toBeUndefined();
     expect(w.store.dump()[paths.project(created)]).toBeUndefined();
+    expect(w.store.dump()[paths.roomSecret(created.teamId)]).toBeUndefined();
     expect(await listRooms(w.deps, student(1))).toMatchObject({ ok: true, rooms: [] });
     expect(await runTeamAction(w.deps, student(1), { action: "leave" })).toEqual({
       ok: false,
@@ -146,6 +184,6 @@ describe("flowJson", () => {
       code: "too_many_attempts",
       retryAfterSec: 42,
     });
-    expect(flowJson({ ok: false, code: "wrong_code" }).headers.get("Retry-After")).toBeNull();
+    expect(flowJson({ ok: false, code: "wrong_password" }).headers.get("Retry-After")).toBeNull();
   });
 });

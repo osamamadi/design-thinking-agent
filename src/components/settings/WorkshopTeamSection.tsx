@@ -1,12 +1,17 @@
+"use client";
+
 import Link from "next/link";
+import { CircleAlert, KeyRound } from "lucide-react";
 import { he } from "@/i18n/he";
 import type { ActiveWorkshop, LoadStatus, Team } from "@/lib/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { buttonClasses } from "@/components/ui/Button";
-import { CopyButton } from "@/components/ui/CopyButton";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { textDir } from "@/components/ui/bidi";
+import { cx } from "@/components/ui/cx";
+import { LeaveRoom } from "@/components/team/LeaveRoom";
+import { RoomPasswordControl } from "@/components/team/RoomPasswordControl";
 import { Fact, SettingsSection } from "./SettingsSection";
 
 export interface WorkshopTeamSectionProps {
@@ -15,10 +20,15 @@ export interface WorkshopTeamSectionProps {
   status: LoadStatus;
   myUid: string | null;
   onRetry?: () => void;
+  /** "Change room password": null = saved, or the Hebrew error. Hidden when absent. */
+  onSetPassword?: (password: string) => Promise<string | null>;
+  /** "Leave room": null = out, or the Hebrew error. Hidden when absent. */
+  onLeave?: () => Promise<string | null>;
 }
 
+/** Settings: the active workshop, the room (password status + change, members) and leave. */
 export function WorkshopTeamSection(props: WorkshopTeamSectionProps) {
-  const { workshop, team, status, myUid, onRetry } = props;
+  const { workshop, team, status, myUid, onRetry, onSetPassword, onLeave } = props;
   return (
     <SettingsSection title={he.settings.workshopTitle}>
       {!workshop ? (
@@ -45,18 +55,25 @@ export function WorkshopTeamSection(props: WorkshopTeamSectionProps) {
                   {team.name}
                 </span>
               </Fact>
-              <Fact label={he.settings.teamCodeLabel}>
-                <span className="flex flex-wrap items-center gap-3">
-                  <span dir="ltr" className="text-xl font-bold tracking-[0.2em]">
-                    {team.teamCode}
-                  </span>
-                  <CopyButton
-                    value={team.teamCode}
-                    label={he.team.copy}
-                    copiedLabel={he.team.copied}
-                    failedLabel={he.team.copyFailed}
-                  />
-                </span>
+              <Fact label={he.settings.passwordLabel}>
+                <div className="flex flex-col gap-2">
+                  <p
+                    className={cx(
+                      "flex items-start gap-2 text-sm",
+                      team.passwordSet ? "text-muted" : "font-medium text-stage-define-ink",
+                    )}
+                  >
+                    {team.passwordSet ? (
+                      <KeyRound aria-hidden className="mt-0.5 size-4 shrink-0 rtl:-scale-x-100" />
+                    ) : (
+                      <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                    )}
+                    {team.passwordSet ? he.settings.passwordIsSet : he.settings.passwordNotSet}
+                  </p>
+                  {onSetPassword && (
+                    <RoomPasswordControl first={!team.passwordSet} onSave={onSetPassword} />
+                  )}
+                </div>
               </Fact>
               <Fact label={he.settings.membersLabel}>
                 <ul className="flex flex-col gap-2">
@@ -72,6 +89,11 @@ export function WorkshopTeamSection(props: WorkshopTeamSectionProps) {
                 </ul>
               </Fact>
             </>
+          )}
+          {team && onLeave && (
+            <div className="border-t border-line pt-3">
+              <LeaveRoom onLeave={onLeave} />
+            </div>
           )}
         </dl>
       )}

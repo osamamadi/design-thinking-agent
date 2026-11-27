@@ -1,9 +1,8 @@
 // Code FORMAT only (pure, no node:crypto): safe for client code and the request-body parsers.
-// What a student types -> the stored digits. Generation and comparison are in codes.ts (server).
+// What a student types -> the stored digits. Generation is in codes.ts (server).
 
+/** Workshop join codes. Rooms have no code (they are locked with a password). */
 export const JOIN_CODE_LENGTH = 6;
-/** The lock of a room (`team.teamCode`). */
-export const TEAM_CODE_LENGTH = 4;
 
 /** Arabic-Indic (U+0660..) and Extended Arabic-Indic / Persian (U+06F0..) zeros. */
 const DIGIT_ZEROS = [0x0660, 0x06f0];

@@ -17,15 +17,15 @@ export interface RoomsViewProps {
   /** A background refresh failed: the last list stays, a quiet line says so. */
   stale: boolean;
   onRefresh: () => void;
-  /** The room whose code entry is open. */
+  /** The room whose password entry is open. */
   openId: string | null;
   onOpen: (teamId: string | null) => void;
   /** The room whose join request is running. */
   pendingId: string | null;
   joinError: RoomJoinError | null;
-  /** Too many wrong room codes: every room's entry waits for the countdown. */
+  /** Too many wrong room passwords: every room's entry waits for the countdown. */
   lockout: Lockout | null;
-  onJoin: (teamId: string, code: string) => void;
+  onJoin: (teamId: string, password: string) => void;
   onEdit: () => void;
   /** Screen-level notice (the room is gone, the workshop closed). */
   notice: string | null;
@@ -108,7 +108,7 @@ export function RoomsView(props: RoomsViewProps) {
                 busy={props.pendingId !== null && props.pendingId !== room.id}
                 error={props.joinError?.teamId === room.id ? props.joinError.message : null}
                 lockout={props.lockout}
-                onSubmit={(code) => props.onJoin(room.id, code)}
+                onSubmit={(password) => props.onJoin(room.id, password)}
                 onEdit={props.onEdit}
               />
             ))}

@@ -10,8 +10,7 @@ import { AdminCard } from "@/components/home/AdminCard";
 import { Greeting } from "@/components/home/Greeting";
 import { ProgressSummary } from "@/components/home/ProgressSummary";
 import { TeamProjectCard } from "@/components/home/TeamProjectCard";
-import { MAX_TEAM_SIZE_UI } from "@/components/team/limits";
-import { TeamCodeNote } from "@/components/team/TeamCodeNote";
+import { InviteNote } from "@/components/team/InviteNote";
 
 export function HomeScreen() {
   const { user } = useAuth();
@@ -45,7 +44,6 @@ function StudentHome() {
   const reload = () => window.location.reload();
   // No team = nothing more to load; otherwise wait for the project too.
   const status: LoadStatus = teamStatus !== "ready" ? teamStatus : !team ? "ready" : projectStatus;
-  const room = team ? team.members.length < MAX_TEAM_SIZE_UI : false;
 
   return (
     <>
@@ -58,11 +56,7 @@ function StudentHome() {
           onRetry={reload}
         />
         {team && status === "ready" && (
-          <TeamCodeNote
-            code={team.teamCode}
-            caption={room ? he.team.inviteNote : he.team.fullNote}
-            className="mx-auto w-full max-w-64 md:mt-4"
-          />
+          <InviteNote team={team} className="mx-auto w-full max-w-64 md:mt-4" />
         )}
       </div>
       <ProgressSummary user={user} project={project} status={status} onRetry={reload} />

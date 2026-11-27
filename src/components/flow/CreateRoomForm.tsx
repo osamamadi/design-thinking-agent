@@ -1,27 +1,38 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { he } from "@/i18n/he";
 import { MAX_TEAM_NAME_CHARS } from "@/lib/flow/body";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
+import { PasswordField, passwordMessage } from "@/components/team/PasswordField";
 
 export interface CreateRoomFormProps {
-  onSubmit: (name: string) => void;
+  /** `password` is sent exactly as typed (the server trims and normalises it). */
+  onSubmit: (name: string, password: string) => void;
   onBack: () => void;
   pending: boolean;
   /** Server error, already in Hebrew. */
   error: string | null;
+  /** `error` is about the password (`invalid_password`): shown under that field. */
+  errorOnPassword?: boolean;
   onEdit?: () => void;
 }
 
-/** "New room": one name field. The code is made by the server and shown on the next screen. */
-export function CreateRoomForm({ onSubmit, onBack, pending, error, onEdit }: CreateRoomFormProps) {
+/** "New room": the team's name and the password teammates will type to enter. */
+export function CreateRoomForm(props: CreateRoomFormProps) {
+  const { onSubmit, onBack, pending, error, errorOnPassword, onEdit } = props;
   const id = useId();
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
-  const [missing, setMissing] = useState(false);
-  const message = missing ? he.team.nameRequired : error;
+  const [password, setPassword] = useState("");
+  const [tried, setTried] = useState(false);
+  const missing = tried && !name.trim();
+  // A server error about the password belongs under the password field, the rest under the form.
+  const passwordServerError = errorOnPassword ? error : null;
+  const formError = errorOnPassword ? null : error;
 
   return (
     <form
@@ -29,9 +40,11 @@ export function CreateRoomForm({ onSubmit, onBack, pending, error, onEdit }: Cre
       className="flex flex-col gap-6"
       onSubmit={(e) => {
         e.preventDefault();
+        setTried(true);
         const clean = name.replace(/\s+/g, " ").trim();
-        if (!clean) return setMissing(true);
-        onSubmit(clean);
+        if (!clean) return nameRef.current?.focus();
+        if (passwordMessage(password, true)) return passwordRef.current?.focus();
+        onSubmit(clean, password);
       }}
     >
       <button
@@ -53,6 +66,7 @@ export function CreateRoomForm({ onSubmit, onBack, pending, error, onEdit }: Cre
           {he.team.nameLabel}
         </label>
         <input
+          ref={nameRef}
           id={`${id}-name`}
           dir="auto"
           autoFocus
@@ -60,26 +74,50 @@ export function CreateRoomForm({ onSubmit, onBack, pending, error, onEdit }: Cre
           maxLength={MAX_TEAM_NAME_CHARS}
           placeholder={he.team.namePlaceholder}
           disabled={pending}
-          aria-invalid={!!message || undefined}
-          aria-describedby={`${id}-error`}
+          aria-invalid={missing || undefined}
+          aria-describedby={`${id}-name-error`}
           onChange={(e) => {
             setName(e.target.value);
-            setMissing(false);
             onEdit?.();
           }}
           className={cx(
             "min-h-12 w-full rounded-md border-2 bg-paper px-4 text-start text-base text-ink",
             "placeholder:text-faint focus:border-primary focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/20",
-            message ? "border-danger" : "border-line",
+            missing ? "border-danger" : "border-line",
           )}
         />
-        <p id={`${id}-error`} role="alert" className="min-h-5 text-sm text-danger">
-          {message}
+        <p
+          id={`${id}-name-error`}
+          role="alert"
+          className={cx("text-sm text-danger", !missing && "sr-only")}
+        >
+          {missing ? he.team.nameRequired : null}
         </p>
       </div>
-      <Button type="submit" size="lg" loading={pending} loadingLabel={he.team.creating}>
-        {he.team.createSubmit}
-      </Button>
+      <PasswordField
+        ref={passwordRef}
+        id={`${id}-password`}
+        label={he.password.label}
+        value={password}
+        disabled={pending}
+        checkShort={tried}
+        error={passwordServerError}
+        hints={[he.password.rule, he.password.shareHint]}
+        onChange={(v) => {
+          setPassword(v);
+          onEdit?.();
+        }}
+      />
+      <div className="flex flex-col gap-2">
+        {formError && (
+          <p role="alert" className="text-sm text-danger">
+            {formError}
+          </p>
+        )}
+        <Button type="submit" size="lg" loading={pending} loadingLabel={he.team.creating}>
+          {he.team.createSubmit}
+        </Button>
+      </div>
     </form>
   );
 }

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { he } from "@/i18n/he";
 import { CreateRoomForm } from "@/components/flow/CreateRoomForm";
 import { lockoutFrom, type Lockout } from "@/components/flow/Lockout";
+import { RoomCreated } from "@/components/flow/RoomCreated";
 import type { RoomJoinError } from "@/components/flow/RoomRow";
 import { RoomsView } from "@/components/flow/RoomsView";
 import { mockRooms } from "./mocks";
@@ -12,8 +13,9 @@ export const ROOM_SCENARIOS = ["list", "empty", "loading", "error", "stale"] as 
 export type RoomScenario = (typeof ROOM_SCENARIOS)[number];
 export const JOIN_RESULTS = [
   "none",
-  "wrong_code",
+  "wrong_password",
   "team_full",
+  "room_not_open",
   "too_many_attempts",
   "not_found",
   "workshop_closed",
@@ -21,10 +23,12 @@ export const JOIN_RESULTS = [
 export type JoinResult = (typeof JOIN_RESULTS)[number];
 
 const WAIT_MS = 600;
+/** Answers that change the list itself (as in TeamScreen): close, notice at the top. */
+const LIST_CHANGES: JoinResult[] = ["not_found", "workshop_closed", "room_not_open", "team_full"];
 
 export interface RoomsDemoProps {
   scenario: RoomScenario;
-  /** What the fake server answers to a room code ("none" = success: the spinner stays). */
+  /** What the fake server answers to a password ("none" = success: the spinner stays). */
   result: JoinResult;
   longNames: boolean;
   /** Show the "new room" form instead of the list. */
@@ -43,6 +47,21 @@ export function RoomsDemo(props: RoomsDemoProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [lockout, setLockout] = useState<Lockout | null>(null);
   const [gone, setGone] = useState<string[]>([]);
+  // The fake "open room" answer: the password typed, held in state only (as on the real screen).
+  const [created, setCreated] = useState<{ name: string; password: string } | null>(null);
+
+  if (created) {
+    return (
+      <RoomCreated
+        teamName={created.name}
+        password={created.password}
+        onContinue={() => {
+          setCreated(null);
+          props.onCreateChange(false);
+        }}
+      />
+    );
+  }
 
   if (props.create) {
     return (
@@ -50,7 +69,7 @@ export function RoomsDemo(props: RoomsDemoProps) {
         pending={props.busy}
         error={props.serverError ? he.team.errors.workshop_closed : null}
         onBack={() => props.onCreateChange(false)}
-        onSubmit={() => {}}
+        onSubmit={(name, password) => setCreated({ name, password: password.trim() })}
       />
     );
   }
@@ -66,13 +85,13 @@ export function RoomsDemo(props: RoomsDemoProps) {
     window.setTimeout(() => {
       setPendingId(null);
       if (result === "too_many_attempts") return setLockout(lockoutFrom(75));
-      if (result === "not_found" || result === "workshop_closed") {
+      if (LIST_CHANGES.includes(result)) {
         setOpenId(null);
-        setNotice(he.team.errors[result]);
+        setNotice(he.team.errors[result as Exclude<JoinResult, "none">]);
         if (result === "not_found") setGone((g) => [...g, teamId]);
         return;
       }
-      setJoinError({ teamId, message: he.team.errors[result] });
+      setJoinError({ teamId, message: he.team.errors.wrong_password });
     }, WAIT_MS);
   };
 

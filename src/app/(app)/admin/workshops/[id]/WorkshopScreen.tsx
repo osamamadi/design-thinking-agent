@@ -22,7 +22,7 @@ export function WorkshopScreen() {
 
 function Workshop({ id }: { id: string }) {
   const { status, error, data, refresh } = useAdminWorkshop(id);
-  const { downloadExport, moveMember, removeMember } = useAdminActions();
+  const { downloadExport, moveMember, removeMember, resetRoomPassword } = useAdminActions();
   const tracker = useRefreshTracker(data, error, refresh);
   const [exporting, setExporting] = useState<ExportFile | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -73,6 +73,21 @@ function Workshop({ id }: { id: string }) {
       void runMember(uid, "remove", () => removeMember(teamId, uid), he.admin.removed(nameOf(uid))),
   };
 
+  // The password is shown once by the panel; the list refresh only updates "set / not set".
+  const onResetPassword = async (teamId: string, password: string) => {
+    const result = await resetRoomPassword(teamId, password);
+    if (result.ok) {
+      refresh();
+      return null;
+    }
+    // On this route not_found is a room that no longer exists (non-admins never see the screen).
+    if (result.code === "not_found") {
+      refresh();
+      return he.admin.resetGone;
+    }
+    return adminErrorText(result.code);
+  };
+
   return (
     <WorkshopView
       status={status}
@@ -81,6 +96,7 @@ function Workshop({ id }: { id: string }) {
       refreshing={tracker}
       onRetry={refresh}
       memberActions={memberActions}
+      onResetPassword={onResetPassword}
       notice={notice}
       exports={{ pending: exporting, error: exportError, onExport: (f) => void onExport(f) }}
     />

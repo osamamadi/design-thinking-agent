@@ -182,7 +182,8 @@ describe("toTeam / toWorkshop", () => {
       toTeam("t1", {
         workshopId: "w1",
         name: "Lions",
-        teamCode: "ABCDE",
+        teamCode: "ABCDE", // an old room code: ignored
+        passwordSet: true,
         memberIds: ["u1"],
         members: [{ uid: "u1", name: "Dana", photoURL: "" }, { name: "no uid" }],
         projectId: "p1",
@@ -193,7 +194,7 @@ describe("toTeam / toWorkshop", () => {
       id: "t1",
       workshopId: "w1",
       name: "Lions",
-      teamCode: "ABCDE",
+      passwordSet: true,
       memberIds: ["u1"],
       members: [{ uid: "u1", name: "Dana", photoURL: null }],
       projectId: "p1",
@@ -201,6 +202,8 @@ describe("toTeam / toWorkshop", () => {
       createdBy: "u1",
       createdAt: 3,
     });
+    expect(toTeam("t1", {}).passwordSet).toBe(false); // missing or not true = not set
+    expect(toTeam("t1", { passwordSet: "yes" }).passwordSet).toBe(false);
     expect(toTeam("t1", { dailyReplies: { day: "2026-11-25", count: 7 } }).dailyReplies).toEqual({
       day: "2026-11-25",
       count: 7,

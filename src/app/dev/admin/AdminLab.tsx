@@ -124,6 +124,7 @@ export function AdminLab() {
             refreshing={refreshing}
             onRetry={() => setState("ready")}
             memberActions={members.actions}
+            onResetPassword={members.resetPassword}
             notice={members.notice}
             exports={{
               pending: busy ? ("events" satisfies ExportFile) : null,

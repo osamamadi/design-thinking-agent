@@ -1,5 +1,6 @@
 "use client";
 
+import { Lock, LockOpen } from "lucide-react";
 import { he } from "@/i18n/he";
 import { STAGES, type StageId, type WorkshopStatus } from "@/lib/types";
 import { stageIndex, stageTone } from "@/components/gamification/stages";
@@ -63,7 +64,7 @@ export function StageTag({ stage, compact }: { stage: StageId; compact?: boolean
   );
 }
 
-/** A join/team code set in tracked LTR type with a copy button beside it. */
+/** A workshop join code set in tracked LTR type with a copy button beside it. */
 export function CodeWithCopy({ code, size = "md" }: { code: string; size?: "md" | "lg" }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -82,6 +83,28 @@ export function CodeWithCopy({ code, size = "md" }: { code: string; size?: "md" 
         copiedLabel={he.admin.copied}
         failedLabel={he.admin.copyFailed}
       />
+    </span>
+  );
+}
+
+/**
+ * Whether a room has a password (never the password: only a hash exists). "Not set" is a signal
+ * (a migrated room nobody can join yet), so it gets the define ink and an open lock.
+ */
+export function PasswordStatus({ set }: { set: boolean }) {
+  return (
+    <span
+      className={cx(
+        "inline-flex items-center gap-1.5 text-sm",
+        set ? "text-muted" : "font-semibold text-stage-define-ink",
+      )}
+    >
+      {set ? (
+        <Lock aria-hidden className="size-4 shrink-0" />
+      ) : (
+        <LockOpen aria-hidden className="size-4 shrink-0" />
+      )}
+      {set ? he.admin.passwordStatus.set : he.admin.passwordStatus.unset}
     </span>
   );
 }

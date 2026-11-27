@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  generateCode,
+  CODE_DIGITS,
+  generateJoinCode,
   isValidCode,
   JOIN_CODE_LENGTH,
   normalizeCode,
   parseCode,
-  sameCode,
-  TEAM_CODE_LENGTH,
 } from "./codes";
 
 /** "1234" written with the digits starting at `zero` (U+0660 Arabic-Indic, U+06F0 Persian). */
@@ -16,13 +15,28 @@ const localDigits = (ascii: string, zero: number) =>
 describe("codes", () => {
   it("generates digits only, of the requested length, leading zeros allowed", () => {
     expect(JOIN_CODE_LENGTH).toBe(6);
-    expect(TEAM_CODE_LENGTH).toBe(4);
     for (let i = 0; i < 200; i++) {
-      expect(generateCode(JOIN_CODE_LENGTH)).toMatch(/^[0-9]{6}$/);
-      expect(generateCode(TEAM_CODE_LENGTH)).toMatch(/^[0-9]{4}$/);
+      expect(generateJoinCode()).toMatch(/^[0-9]{6}$/);
     }
-    expect(generateCode(4, () => 0)).toBe("0000");
-    expect(generateCode(3, (max) => max - 1)).toBe("999");
+    expect(generateJoinCode(() => 0)).toBe("000000");
+    expect(generateJoinCode((max: number) => max - 1)).toBe("999999");
+  });
+
+  it("never contains a letter: not for any random value, and the alphabet is the ten digits", () => {
+    expect(CODE_DIGITS).toBe("0123456789");
+    const asked: number[] = [];
+    // Every value the generator can be given, in every position, must come out as a digit.
+    for (let value = 0; value < CODE_DIGITS.length; value++) {
+      const code = generateJoinCode((max) => {
+        asked.push(max);
+        return value;
+      });
+      expect(code).toBe(String(value).repeat(JOIN_CODE_LENGTH));
+      expect(code).not.toMatch(/[^0-9]/);
+    }
+    // The generator only ever asks for a digit index (0-9), never a wider alphabet.
+    expect(new Set(asked)).toEqual(new Set([10]));
+    for (let i = 0; i < 5000; i++) expect(generateJoinCode()).not.toMatch(/[A-Za-z]/);
   });
 
   it("normalises what students type: spaces, dashes, Arabic-Indic and Persian digits", () => {
@@ -42,17 +56,10 @@ describe("codes", () => {
     expect(isValidCode("12a4", 4)).toBe(false);
     expect(isValidCode(localDigits("1234", 0x0660), 4)).toBe(false); // only after normalising
     expect(parseCode(` ${localDigits("1234", 0x0660)} `, 4)).toBe("1234");
-    expect(parseCode("12-34", TEAM_CODE_LENGTH)).toBe("1234");
-    expect(parseCode("ABCDE", TEAM_CODE_LENGTH)).toBeNull(); // an old 5-character team code
-    expect(parseCode("../1", TEAM_CODE_LENGTH)).toBeNull();
-    expect(parseCode("1.23", TEAM_CODE_LENGTH)).toBeNull();
-    expect(parseCode(1234, TEAM_CODE_LENGTH)).toBeNull();
-  });
-
-  it("sameCode compares exactly, whatever the lengths", () => {
-    expect(sameCode("0042", "0042")).toBe(true);
-    expect(sameCode("0042", "0043")).toBe(false);
-    expect(sameCode("0042", "00420")).toBe(false);
-    expect(sameCode("", "0042")).toBe(false);
+    expect(parseCode("12-34", 4)).toBe("1234");
+    expect(parseCode("ABCDE", 4)).toBeNull(); // an old 5-character team code
+    expect(parseCode("../1", 4)).toBeNull();
+    expect(parseCode("1.23", 4)).toBeNull();
+    expect(parseCode(1234, 4)).toBeNull();
   });
 });

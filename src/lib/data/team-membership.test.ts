@@ -6,6 +6,7 @@ import { createMemoryStore } from "./memory-store";
 import { createMessageRepository } from "./messages";
 import { paths } from "./paths";
 import { getRoomList, toRoomList } from "./rooms";
+import { fakeScrypt } from "./room-fixture";
 import { createTeamMembership } from "./team-membership";
 import { createTeamRepository } from "./teams";
 import { createWorkshopRepository } from "./workshops";
@@ -17,20 +18,27 @@ async function world() {
   let next = 0;
   const newId = () => `id${String(++next).padStart(3, "0")}`;
   const workshops = createWorkshopRepository(store, { newId });
-  const teams = createTeamRepository(store, { newId });
+  const teams = createTeamRepository(store, { newId, hasher: fakeScrypt });
   const membership = createTeamMembership(store);
   const w = await workshops.create({ name: "Spring", createdBy: "admin", now: 1 });
   const other = await workshops.create({ name: "Other", createdBy: "admin", now: 2 });
 
   async function room(name: string, uids: number[], workshopId = w.id, now = 10): Promise<Team> {
-    const created = await teams.create({ workshopId, name, member: member(uids[0]), now });
+    const password = "room-pass";
+    const created = await teams.create({
+      workshopId,
+      name,
+      password,
+      member: member(uids[0]),
+      now,
+    });
     if (!created.ok) throw new Error(created.code);
     let team = created.team;
     for (const n of uids.slice(1)) {
       const joined = await teams.join({
         workshopId,
         teamId: team.id,
-        teamCode: team.teamCode,
+        password,
         member: member(n),
         now,
       });
@@ -62,7 +70,10 @@ async function world() {
   };
   const docsOf = (team: Team) =>
     Object.keys(store.dump()).filter(
-      (p) => p === paths.team(team.id) || p.startsWith(paths.project(team)),
+      (p) =>
+        p === paths.team(team.id) ||
+        p === paths.roomSecret(team.id) ||
+        p.startsWith(paths.project(team)),
     );
   return { store, w, other, teams, membership, room, say, events, rooms, docsOf };
 }
@@ -76,7 +87,7 @@ describe("leave", () => {
     expect(await x.teams.get(lions.id)).toMatchObject({ memberIds: ["u2"], members: [member(2)] });
     expect(x.store.dump()[paths.project(lions)]).toMatchObject({ memberIds: ["u2"] });
     expect(x.rooms()).toEqual({
-      rooms: [{ id: lions.id, name: "Lions", firstNames: ["Kid2"], memberCount: 1 }],
+      rooms: [{ id: lions.id, name: "Lions", firstNames: ["Kid2"], memberCount: 1, open: true }],
       updatedAt: 50,
     });
     // The student can now open or join another room.
@@ -92,12 +103,13 @@ describe("leave", () => {
     });
   });
 
-  it("the last member leaving an empty room deletes team, project, ALL events and the entry", async () => {
+  it("the last member leaving an empty room deletes team, project, ALL events, secret and entry", async () => {
     const x = await world();
     const keep = await x.room("Keep", [2]);
     const lions = await x.room("Lions", [1]);
     await x.events(lions, 40); // event-heavy, but no messages
-    expect(x.docsOf(lions).length).toBe(42);
+    expect(x.docsOf(lions).length).toBe(43);
+    expect(x.store.dump()[paths.roomSecret(lions.id)]).toBeDefined();
     const left = await x.membership.leave({ workshopId: x.w.id, uid: "u1", now: 60 });
     expect(left).toMatchObject({ ok: true, deleted: true, team: { id: lions.id } });
     expect(x.docsOf(lions)).toEqual([]);
@@ -112,7 +124,7 @@ describe("leave", () => {
     expect(left).toMatchObject({ ok: true, deleted: false });
     expect(await x.teams.get(lions.id)).toMatchObject({ memberIds: [], members: [] });
     expect(x.rooms()?.rooms).toEqual([
-      { id: lions.id, name: "Lions", firstNames: [], memberCount: 0 },
+      { id: lions.id, name: "Lions", firstNames: [], memberCount: 0, open: true },
     ]);
   });
 });
@@ -124,7 +136,7 @@ describe("admin remove / move", () => {
     const remove = (uid: string) => x.membership.removeMember({ teamId: lions.id, uid, now: 70 });
     expect(await remove("u9")).toEqual({ ok: false, code: "not_found" });
     expect(await remove("u1")).toEqual({ ok: true, deleted: false });
-    expect(x.rooms()?.rooms[0]).toMatchObject({ firstNames: ["Kid2"], memberCount: 1 });
+    expect(x.rooms()?.rooms[0]).toMatchObject({ firstNames: ["Kid2"], memberCount: 1, open: true });
     expect(await remove("u2")).toEqual({ ok: true, deleted: true });
     expect(x.docsOf(lions)).toEqual([]);
     expect(x.rooms()?.rooms).toEqual([]);
@@ -153,8 +165,8 @@ describe("admin remove / move", () => {
     expect(x.store.dump()[paths.project(tigers)]).toMatchObject({ memberIds: ["u3", "u2"] });
     expect(x.rooms()).toEqual({
       rooms: [
-        { id: lions.id, name: "Lions", firstNames: ["Kid1"], memberCount: 1 },
-        { id: tigers.id, name: "Tigers", firstNames: ["Kid3", "Kid2"], memberCount: 2 },
+        { id: lions.id, name: "Lions", firstNames: ["Kid1"], memberCount: 1, open: true },
+        { id: tigers.id, name: "Tigers", firstNames: ["Kid3", "Kid2"], memberCount: 2, open: true },
       ],
       updatedAt: 80,
     });
@@ -170,7 +182,7 @@ describe("admin remove / move", () => {
     ).toEqual({ ok: true, deleted: true });
     expect(x.docsOf(lions)).toEqual([]);
     expect(x.rooms()?.rooms).toEqual([
-      { id: tigers.id, name: "Tigers", firstNames: ["Kid3", "Kid1"], memberCount: 2 },
+      { id: tigers.id, name: "Tigers", firstNames: ["Kid3", "Kid1"], memberCount: 2, open: true },
     ]);
   });
 
@@ -192,7 +204,7 @@ describe("admin remove / move", () => {
 });
 
 describe("room summary doc", () => {
-  it("GET rebuilds a missing summary once (oldest first, no codes) and then serves it", async () => {
+  it("GET rebuilds a missing summary once (oldest first, no secrets) and then serves it", async () => {
     const x = await world();
     const lions = await x.room("Lions", [1, 2], x.w.id, 10);
     const tigers = await x.room("Tigers", [3], x.w.id, 20);
@@ -200,13 +212,13 @@ describe("room summary doc", () => {
     const list = await getRoomList(x.store, x.w.id, 500);
     expect(list).toEqual({
       rooms: [
-        { id: lions.id, name: "Lions", firstNames: ["Kid1", "Kid2"], memberCount: 2 },
-        { id: tigers.id, name: "Tigers", firstNames: ["Kid3"], memberCount: 1 },
+        { id: lions.id, name: "Lions", firstNames: ["Kid1", "Kid2"], memberCount: 2, open: true },
+        { id: tigers.id, name: "Tigers", firstNames: ["Kid3"], memberCount: 1, open: true },
       ],
       updatedAt: 500,
     });
     expect(x.rooms()).toEqual(list);
-    expect(JSON.stringify(x.rooms())).not.toContain(lions.teamCode);
+    expect(JSON.stringify(x.rooms())).not.toMatch(/scrypt|passwordHash|room-pass/);
     // Served from the doc now (not rebuilt again).
     expect((await getRoomList(x.store, x.w.id, 900)).updatedAt).toBe(500);
     // A workshop without rooms has an empty list.
@@ -219,7 +231,7 @@ describe("room summary doc", () => {
     await x.store.delete(paths.roomSummary(x.w.id));
     await x.membership.leave({ workshopId: x.w.id, uid: "u2", now: 30 });
     expect(x.rooms()?.rooms).toEqual([
-      { id: lions.id, name: "Lions", firstNames: ["Kid1"], memberCount: 1 },
+      { id: lions.id, name: "Lions", firstNames: ["Kid1"], memberCount: 1, open: true },
     ]);
   });
 });

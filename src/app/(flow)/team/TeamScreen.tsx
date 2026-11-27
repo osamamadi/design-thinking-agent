@@ -8,21 +8,29 @@ import { useAuth, useFlowActions, useMyTeam, useRooms } from "@/lib/hooks";
 import { CreateRoomForm } from "@/components/flow/CreateRoomForm";
 import { FlowFrame } from "@/components/flow/FlowFrame";
 import { lockoutFrom, type Lockout } from "@/components/flow/Lockout";
+import { RoomCreated } from "@/components/flow/RoomCreated";
 import type { RoomJoinError } from "@/components/flow/RoomRow";
 import { RoomsView } from "@/components/flow/RoomsView";
-import { TeamCodeReveal } from "@/components/flow/TeamCodeReveal";
 import { useFlowGate } from "@/components/flow/useFlowGate";
+import { teamErrorText as teamError } from "@/components/team/team-errors";
 
-function teamError(code: FlowErrorCode): string {
-  return code === "forbidden" || code === "unknown" ? he.team.errors.other : he.team.errors[code];
-}
+/** Answers that change the list itself: close the entry, say it at the top, refresh. */
+const LIST_CHANGES: FlowErrorCode[] = [
+  "not_found",
+  "workshop_closed",
+  "room_not_open",
+  "team_full",
+];
 
 export function TeamScreen() {
   const [view, setView] = useState<"list" | "create">("list");
-  // The room this browser just opened: keeps /team open to show its code.
-  const [created, setCreated] = useState<{ name: string; code: string } | null>(null);
+  // The room this browser just opened, with the password the student typed (state only, never
+  // stored): keeps /team open on the "share the password" confirmation.
+  const [created, setCreated] = useState<{ name: string; password: string } | null>(null);
   const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<{ message: string; password: boolean } | null>(
+    null,
+  );
   const [openId, setOpenId] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<RoomJoinError | null>(null);
@@ -43,51 +51,55 @@ export function TeamScreen() {
   const gone =
     openId !== null && rooms.status === "ready" && !rooms.rooms.some((r) => r.id === openId);
 
-  const join = async (teamId: string, code: string) => {
+  const join = async (teamId: string, password: string) => {
     setPendingId(teamId);
     setJoinError(null);
     setLockout(null);
     setNotice(null);
-    const result = await joinTeam(teamId, code);
+    const result = await joinTeam(teamId, password);
     // Joined: the gate sends the student on once the team arrives; keep the spinner until then.
     if (result.ok) return;
     setPendingId(null);
     if (result.code === "too_many_attempts") {
       setLockout(lockoutFrom(result.retryAfterSec));
-    } else if (result.code === "not_found" || result.code === "workshop_closed") {
+    } else if (LIST_CHANGES.includes(result.code)) {
       setOpenId(null);
       setNotice(teamError(result.code));
       rooms.refresh();
     } else {
       setJoinError({ teamId, message: teamError(result.code) });
-      if (result.code === "team_full") rooms.refresh();
     }
   };
 
-  const create = async (name: string) => {
+  const create = async (name: string, password: string) => {
     setCreating(true);
     setCreateError(null);
-    const result = await createTeam(name);
-    if (result.ok) setCreated({ name, code: result.teamCode });
-    else setCreateError(teamError(result.code));
+    const result = await createTeam(name, password);
+    if (result.ok) setCreated({ name, password: password.trim() });
+    else
+      setCreateError({
+        message: teamError(result.code),
+        password: result.code === "invalid_password",
+      });
     setCreating(false);
   };
 
   return (
     <FlowFrame screen="team" gate={gate} width={created || view === "create" ? "narrow" : "medium"}>
       {created ? (
-        <TeamCodeReveal
+        <RoomCreated
           teamName={team?.name ?? created.name}
-          code={created.code || team?.teamCode || null}
+          password={created.password}
           onContinue={() => router.replace("/chat")}
         />
       ) : view === "create" ? (
         <CreateRoomForm
           pending={creating}
-          error={createError}
+          error={createError?.message ?? null}
+          errorOnPassword={createError?.password}
           onEdit={() => setCreateError(null)}
           onBack={() => setView("list")}
-          onSubmit={(name) => void create(name)}
+          onSubmit={(name, password) => void create(name, password)}
         />
       ) : (
         <RoomsView
@@ -104,7 +116,7 @@ export function TeamScreen() {
           }}
           pendingId={pendingId}
           joinError={joinError}
-          onJoin={(teamId, code) => void join(teamId, code)}
+          onJoin={(teamId, password) => void join(teamId, password)}
           lockout={lockout}
           onEdit={() => setJoinError(null)}
           notice={notice ?? (gone ? he.team.errors.not_found : null)}

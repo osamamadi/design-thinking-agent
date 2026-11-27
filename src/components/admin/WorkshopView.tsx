@@ -24,6 +24,8 @@ export interface WorkshopViewProps {
   onRetry: () => void;
   /** Move / remove students between rooms. */
   memberActions?: MemberActionsProps;
+  /** Set / reset a room's password: null = saved, or the Hebrew error. */
+  onResetPassword?: (teamId: string, password: string) => Promise<string | null>;
   /** Result of the last move / remove ("moved", "room deleted"), announced politely. */
   notice?: string | null;
 }
@@ -37,6 +39,7 @@ export function WorkshopView({
   exports,
   onRetry,
   memberActions,
+  onResetPassword,
   notice,
 }: WorkshopViewProps) {
   const w = data?.workshop;
@@ -77,8 +80,8 @@ export function WorkshopView({
 
           <StaleBanner error={error} />
 
-          {/* The join code appears once on this screen: here, under the QR. */}
-          <JoinPanel joinCode={w.joinCode} status={w.status} />
+          {/* The join code and the link appear once on this screen: here. */}
+          <JoinPanel joinCode={w.joinCode} status={w.status} workshopName={w.name} />
 
           <section aria-labelledby="teams-title" className="flex flex-col gap-3">
             <h2
@@ -100,7 +103,11 @@ export function WorkshopView({
                 className="rounded-lg border-2 border-dashed border-line"
               />
             ) : (
-              <TeamsTable teams={data.teams} memberActions={memberActions} />
+              <TeamsTable
+                teams={data.teams}
+                memberActions={memberActions}
+                onResetPassword={onResetPassword}
+              />
             )}
           </section>
 

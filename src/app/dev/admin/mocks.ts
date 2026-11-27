@@ -59,7 +59,8 @@ const row = (
   teamId,
   projectId: `p-${teamId}`,
   name,
-  teamCode: String(4000 + Number(teamId.slice(1)) * 137).slice(-4),
+  // t4 stands for a migrated room that has no password yet.
+  passwordSet: teamId !== "t4",
   memberNames,
   members: memberNames.map((n, i) => ({ uid: `${teamId}-u${i}`, name: n })),
   stage,
@@ -218,7 +219,7 @@ export function teamDetail(long: boolean, empty: boolean): AdminTeamDetail {
       id: "t1",
       workshopId: "w1",
       name: long ? LONG_TEAM : "הנווטים",
-      teamCode: "4137",
+      passwordSet: !long, // long names also show the "not set" status
       members,
     },
     project: {

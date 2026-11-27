@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo } from "react";
-import { acceptFlow, postFlow } from "@/lib/flow/client";
+import { acceptFlow, postFlow, teamBody } from "@/lib/flow/client";
 import { clearPendingJoin } from "@/lib/flow/pending-join";
 import { flowStep } from "@/lib/flow/step";
 import type { UseFlowActionsResult, UseStudentFlowResult } from "@/lib/types";
@@ -35,7 +35,8 @@ export function useStudentFlow(): UseStudentFlowResult {
 }
 
 /**
- * The student-flow actions (POST /api/consent, /api/workshop/join, /api/team). Each resolves with
+ * The student-flow actions (POST /api/consent, /api/workshop/join, /api/team create / join /
+ * leave / set_password). Each resolves with
  * the server result and never throws. The new state arrives through the live listeners
  * (useAuth().user, useMyTeam).
  */
@@ -52,22 +53,29 @@ export function useFlowActions(): UseFlowActionsResult {
       postFlow("/api/workshop/join", { joinCode }, getToken, acceptFlow.workshop),
     [getToken],
   );
+  // The password is sent as typed; the server trims + NFC-normalises it (password-format.ts).
   const createTeam = useCallback(
-    (name: string) => postFlow("/api/team", { action: "create", name }, getToken, acceptFlow.team),
+    (name: string, password: string) =>
+      postFlow("/api/team", teamBody.create(name, password), getToken, acceptFlow.team),
     [getToken],
   );
   const joinTeam = useCallback(
-    (teamId: string, teamCode: string) =>
-      postFlow("/api/team", { action: "join", teamId, teamCode }, getToken, acceptFlow.team),
+    (teamId: string, password: string) =>
+      postFlow("/api/team", teamBody.join(teamId, password), getToken, acceptFlow.team),
     [getToken],
   );
   const leaveTeam = useCallback(
-    () => postFlow("/api/team", { action: "leave" }, getToken, acceptFlow.team),
+    () => postFlow("/api/team", teamBody.leave(), getToken, acceptFlow.team),
+    [getToken],
+  );
+  const setRoomPassword = useCallback(
+    (password: string) =>
+      postFlow("/api/team", teamBody.setPassword(password), getToken, acceptFlow.team),
     [getToken],
   );
 
   return useMemo(
-    () => ({ saveConsent, joinWorkshop, createTeam, joinTeam, leaveTeam }),
-    [saveConsent, joinWorkshop, createTeam, joinTeam, leaveTeam],
+    () => ({ saveConsent, joinWorkshop, createTeam, joinTeam, leaveTeam, setRoomPassword }),
+    [saveConsent, joinWorkshop, createTeam, joinTeam, leaveTeam, setRoomPassword],
   );
 }

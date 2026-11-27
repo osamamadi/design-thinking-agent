@@ -1,7 +1,7 @@
 // Client calls to the student-flow routes (pure apart from the injected fetch). Never throws:
 // a network / parse failure becomes { ok: false, code: "unknown" }.
 import { requestHeaders } from "@/lib/auth/view-as-client";
-import type { FlowErrorCode, FlowResult, RoomSummary, UserRole } from "@/lib/types";
+import type { FlowErrorCode, FlowResult, RoomSummary, TeamActionBody, UserRole } from "@/lib/types";
 import { isFlowErrorCode } from "./body";
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
@@ -123,8 +123,31 @@ function roomOf(value: unknown): RoomSummary | null {
   if (!Array.isArray(firstNames) || !firstNames.every((n) => typeof n === "string")) return null;
   if (typeof memberCount !== "number" || !Number.isInteger(memberCount) || memberCount < 0)
     return null;
-  return { id: value.id, name: value.name, firstNames: firstNames as string[], memberCount };
+  if (typeof value.open !== "boolean") return null;
+  return {
+    id: value.id,
+    name: value.name,
+    firstNames: firstNames as string[],
+    memberCount,
+    open: value.open,
+  };
 }
+
+/** The POST /api/team bodies (typed against TeamActionBody, so they follow the contract). */
+export const teamBody = {
+  create: (name: string, password: string): TeamActionBody => ({
+    action: "create",
+    name,
+    password,
+  }),
+  join: (teamId: string, password: string): TeamActionBody => ({
+    action: "join",
+    teamId,
+    password,
+  }),
+  leave: (): TeamActionBody => ({ action: "leave" }),
+  setPassword: (password: string): TeamActionBody => ({ action: "set_password", password }),
+};
 
 /** Success payload checks for each route. */
 export const acceptFlow = {
@@ -138,13 +161,19 @@ export const acceptFlow = {
       ? { workshop: { id: w.id, name: w.name } }
       : null;
   },
-  /** POST /api/team (create / join / leave). `deleted` only comes with leave. */
+  /**
+   * POST /api/team (create / join / leave / set_password). `deleted` only comes with leave.
+   * Only the known fields are kept (nothing else the server might add reaches the UI).
+   */
   team: (d: Record<string, unknown>) => {
-    if (!str(d.teamId) || !str(d.projectId) || !str(d.teamCode)) return null;
-    const base = { teamId: d.teamId, projectId: d.projectId, teamCode: d.teamCode };
+    if (!str(d.teamId) || !str(d.projectId)) return null;
+    const base = { teamId: d.teamId, projectId: d.projectId };
     return typeof d.deleted === "boolean" ? { ...base, deleted: d.deleted } : base;
   },
-  /** GET /api/rooms: every row must be well-formed (a bad row fails the whole answer). */
+  /**
+   * GET /api/rooms: every row must be well-formed, including a boolean `open` (a bad row fails
+   * the whole answer).
+   */
   rooms: (d: Record<string, unknown>) => {
     if (!Array.isArray(d.rooms) || typeof d.updatedAt !== "number") return null;
     const rooms = d.rooms.map(roomOf);

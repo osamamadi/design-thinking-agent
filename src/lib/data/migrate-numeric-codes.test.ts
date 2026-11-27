@@ -1,13 +1,19 @@
-// scripts/migrate-numeric-codes.mjs against the memory store (it never touches Firebase here).
+// scripts/migrate-numeric-codes.mjs (v2) against the memory store (it never touches Firebase here).
 import { describe, expect, it } from "vitest";
-import { applyPlan, planMigration, readState } from "../../../scripts/migrate-numeric-codes.mjs";
+import {
+  applyPlan,
+  docStoreWriter,
+  planMigration,
+  readState,
+} from "../../../scripts/migrate-numeric-codes.mjs";
+import { toTeam } from "./convert-team";
 import { createMemoryStore } from "./memory-store";
 import { paths } from "./paths";
 import { toRoomList } from "./rooms";
 
 const member = (uid: string, name: string) => ({ uid, name, photoURL: null });
 
-/** An "old" database: letter codes, teamCodes lookups, one workshop already migrated. */
+/** An "old" database: letter / 4-digit room codes, teamCodes lookups, one v2 room. */
 function oldWorld() {
   return createMemoryStore({
     "workshops/w1": { name: "Spring", joinCode: "AB3X9K", status: "open", createdAt: 1 },
@@ -29,32 +35,25 @@ function oldWorld() {
       createdAt: 20,
     },
     "teams/t3": { workshopId: "w2", name: "Bears", teamCode: "XYZ23", members: [], createdAt: 5 },
+    "teams/t4": { workshopId: "w2", name: "New", passwordSet: true, members: [], createdAt: 30 },
+    "roomSecrets/t4": { passwordHash: "scrypt$16384$8$1$c2FsdA==$aGFzaA==", updatedAt: 30 },
     "teamCodes/ABCDE": { teamId: "t1" },
     "teamCodes/XYZ23": { teamId: "t3" },
   });
 }
 
-/** A scripted random source: always 0 first (a collision), then 7s. */
-const scripted = () => {
-  let n = 0;
-  return () => (n++ < 4 ? 0 : 7);
-};
-
-describe("migrate-numeric-codes", () => {
-  it("plans new codes only where needed, unique within the workshop", async () => {
-    const store = oldWorld();
-    const plan = planMigration(await readState(store), scripted());
+describe("migrate-numeric-codes v2", () => {
+  it("plans 6-digit workshop codes and marks every pre-password room not open", async () => {
+    const plan = planMigration(await readState(oldWorld()), () => 0);
     expect(plan.workshops).toEqual([
-      { id: "w1", name: "Spring", oldCode: "AB3X9K", newCode: expect.stringMatching(/^\d{6}$/) },
+      { id: "w1", name: "Spring", oldCode: "AB3X9K", newCode: "000000" },
     ]);
-    expect(plan.workshops[0].newCode).not.toBe("000123");
-    expect(plan.teams.map((t) => [t.id, t.oldCode])).toEqual([
-      ["t3", "XYZ23"],
-      ["t1", "ABCDE"],
+    type PlannedTeam = { id: string; oldCode: string; hasCodeField: boolean };
+    expect(plan.teams.map((t: PlannedTeam) => [t.id, t.oldCode, t.hasCodeField])).toEqual([
+      ["t3", "XYZ23", true],
+      ["t1", "ABCDE", true],
+      ["t2", "0007", true],
     ]);
-    for (const t of plan.teams) expect(t.newCode).toMatch(/^\d{4}$/);
-    const t1 = plan.teams.find((t) => t.id === "t1");
-    expect(t1?.newCode).not.toBe("0007"); // t2 already holds it in w1
     expect(plan.deleteTeamCodes.sort()).toEqual(["ABCDE", "XYZ23"]);
   });
 
@@ -65,37 +64,62 @@ describe("migrate-numeric-codes", () => {
     expect(store.dump()).toEqual(before);
   });
 
-  it("apply rewrites codes, lookups and summaries; a second run changes no code", async () => {
+  it("apply: digits, passwordSet:false + previousTeamCode, no teamCode, no teamCodes, summaries", async () => {
     const store = oldWorld();
     const plan = planMigration(await readState(store));
-    await applyPlan(store, plan, 999);
+    await applyPlan(docStoreWriter(store), plan, 999);
     const db = store.dump();
     const w1 = db["workshops/w1"];
     expect(w1).toMatchObject({ joinCode: plan.workshops[0].newCode, previousJoinCode: "AB3X9K" });
+    expect(String(w1.joinCode)).toMatch(/^\d{6}$/);
     expect(db[paths.joinCode(String(w1.joinCode))]).toEqual({ workshopId: "w1" });
     expect(db["joinCodes/AB3X9K"]).toBeUndefined();
     expect(db["workshops/w2"].joinCode).toBe("000123");
-    expect(db["teams/t1"]).toMatchObject({ previousTeamCode: "ABCDE" });
-    expect(String(db["teams/t1"].teamCode)).toMatch(/^\d{4}$/);
-    expect(db["teams/t2"]).toMatchObject({ teamCode: "0007" });
-    expect(db["teams/t2"].previousTeamCode).toBeUndefined();
+
+    for (const [id, old] of [
+      ["t1", "ABCDE"],
+      ["t2", "0007"],
+      ["t3", "XYZ23"],
+    ]) {
+      expect(db[`teams/${id}`]).toMatchObject({ passwordSet: false, previousTeamCode: old });
+      expect(Object.keys(db[`teams/${id}`])).not.toContain("teamCode");
+      expect(toTeam(id, db[`teams/${id}`]).passwordSet).toBe(false);
+    }
+    expect(db["teams/t1"]).toMatchObject({ name: "Lions", createdAt: 10 }); // rest kept
+    expect(db["teams/t4"]).toEqual({
+      workshopId: "w2",
+      name: "New",
+      passwordSet: true,
+      members: [],
+      createdAt: 30,
+    });
+    expect(db["roomSecrets/t4"]).toBeDefined(); // never touched
     expect(Object.keys(db).filter((p) => p.startsWith("teamCodes/"))).toEqual([]);
+
     expect(toRoomList(db[paths.roomSummary("w1")])).toEqual({
       rooms: [
-        { id: "t1", name: "Lions", firstNames: ["Noa", "Omer"], memberCount: 2 },
-        { id: "t2", name: "Tigers", firstNames: ["Dana"], memberCount: 1 },
+        { id: "t1", name: "Lions", firstNames: ["Noa", "Omer"], memberCount: 2, open: false },
+        { id: "t2", name: "Tigers", firstNames: ["Dana"], memberCount: 1, open: false },
       ],
       updatedAt: 999,
     });
-    expect(JSON.stringify(db[paths.roomSummary("w1")])).not.toContain("0007");
+    expect(toRoomList(db[paths.roomSummary("w2")]).rooms.map((r) => [r.id, r.open])).toEqual([
+      ["t3", false],
+      ["t4", true],
+    ]);
+    const summaries = JSON.stringify([db[paths.roomSummary("w1")], db[paths.roomSummary("w2")]]);
+    expect(summaries).not.toMatch(/0007|ABCDE|XYZ23|scrypt/);
+  });
 
+  it("is idempotent: a second run changes no code and no team", async () => {
+    const store = oldWorld();
+    await applyPlan(docStoreWriter(store), planMigration(await readState(store)), 999);
+    const once = store.dump();
     const again = planMigration(await readState(store));
     expect(again.workshops).toEqual([]);
     expect(again.teams).toEqual([]);
     expect(again.deleteTeamCodes).toEqual([]);
-    expect(again.summaries.map((s: { workshopId: string }) => s.workshopId).sort()).toEqual([
-      "w1",
-      "w2",
-    ]);
+    await applyPlan(docStoreWriter(store), again, 999);
+    expect(store.dump()).toEqual(once);
   });
 });

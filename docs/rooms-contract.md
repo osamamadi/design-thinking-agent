@@ -209,3 +209,64 @@ throttle cannot be bypassed by racing, `room_not_open` returns before hashing, n
 - Change: everything that creates, reveals, validates or displays a 4-digit room code (teams repo, body validation,
   client parsers, `CodeInput` for rooms, `TeamCodeReveal`, team header code + copy, admin code column, mocks).
 - Remove: `qrcode.react` (dependency and `JoinPanel` QR), the room-code generator and `sameCode`, `TEAM_CODE_LENGTH`.
+
+## Implementation notes (A, v2)
+
+- `src/lib/data/password-format.ts` (pure, client-safe) holds `normalizePassword` / `validatePassword`
+  (trim, NFC, 4..64 code points; raw input over 1024 UTF-16 units is refused before normalising).
+  `src/lib/data/password.ts` (server, `node:crypto`) re-exports them and adds `hashPassword` /
+  `verifyPassword` / `scryptHasher` (a `PasswordHasher` interface, so tests inject a fast or counting one).
+  `body.ts` imports only the pure module.
+- `roomSecrets/{teamId}` is read / written by `src/lib/data/room-secrets.ts` (`createRoomPasswords`:
+  `setForMember` for `set_password`, `setForTeam` for the admin route). Both hash before their
+  transaction and refuse cheaply (no hashing) when the caller is not a member / the room does not exist.
+- `teams.join` does the whole contract order itself, including the throttle (`room_{workshopId}_{uid}`),
+  and returns `too_many_attempts` + `retryAfterSec` as a `TeamResult`. Inside the transaction it re-reads
+  the secret: if the hash changed since the check (a member changed the password meanwhile) it answers
+  `wrong_password`. `teams.create` refuses `already_in_team` with a cheap read before hashing.
+- `parseTeamActionBody` returns `TeamActionBody | BodyError | null`; `handleFlowRoute` answers a
+  `BodyError` with its own code (`invalid_password` 400) and `null` with `invalid_request`. Other fields
+  are checked first, so a malformed body is `invalid_request` whatever the password.
+  Admin: `parseRoomPasswordBody` in `src/lib/admin/access.ts`; `ADMIN_ERROR_STATUS.invalid_password = 400`.
+- Summary: `RoomSummary.open = team.passwordSet`. A stored summary whose rows lack a boolean `open`
+  (written by v1) is treated as missing and rebuilt from the teams, in the transaction or on GET.
+- Codes: `generateCode(length)` became `generateJoinCode()`; `sameCode`, `TEAM_CODE_LENGTH` and the
+  room-code generator are gone (`FlowDeps.random` stays for tests but rooms no longer use it).
+- Migration v2: teams with no boolean `passwordSet` get `passwordSet: false`, their `teamCode` moves to
+  `previousTeamCode` and the `teamCode` field is deleted (`FieldValue.delete()`; `docStoreWriter(store)`
+  is the test adapter). Dry run on the real project (2026-11-26): 1 workshop code to change, 1 room
+  ("Bee", 1 member) to mark not open, 1 `teamCodes` doc and 1 `joinCodes` doc to delete, 1 summary.
+- Test helpers: `src/lib/data/room-fixture.ts` (rooms on the memory store with a counting hasher),
+  `fakeHasher` / `WORLD_PASSWORD` in `src/lib/admin/test-world.ts`. The leak scan is
+  `src/lib/flow/password-leak.test.ts` (real scrypt, every route, every doc, every log line).
+
+## Implementation notes (B, v2)
+
+- Student actions (`useFlowActions()` from `@/lib/hooks`): `createTeam(name, password)`,
+  `joinTeam(teamId, password)`, `leaveTeam()`, `setRoomPassword(password)`. All POST `/api/team`
+  with the contract bodies (built by `teamBody` in `src/lib/flow/client.ts`, typed as
+  `TeamActionBody`) and resolve with `TeamActionResult` = `{ ok, teamId, projectId, deleted? }`;
+  never throw. Send the password exactly as typed: the server trims + NFC-normalises it.
+  `setRoomPassword` also works for a room with no password yet (the "set a room password" banner).
+  The new team state (`passwordSet`) arrives through `useMyTeam()`'s listener, not the result.
+- Error codes C should map (all pass through unchanged): `wrong_password`, `invalid_password`,
+  `room_not_open`, `team_full`, `not_found` (room gone), `already_in_team`, `workshop_closed`,
+  `no_workshop`, `not_in_team`, `too_many_attempts` (+ `retryAfterSec`, from the body or the
+  `Retry-After` header, as for workshop codes). `wrong_code` no longer exists.
+- `acceptFlow.rooms` refuses the WHOLE `GET /api/rooms` answer (-> `unknown`) when any row lacks a
+  boolean `open`; rows keep only `id, name, firstNames, memberCount, open`. `useRooms` and the
+  poller are unchanged (gating as in v1).
+- Admin: `useAdminActions().resetRoomPassword(teamId, password)` -> `POST
+  adminPaths.password(teamId)` (`/api/admin/teams/<id>/password`) `{ password }`, resolves
+  `AdminResult` (`{ ok: true }` or `invalid_password` / `not_found` / `invalid_request` /
+  `unauthorized` / `unknown`). Note `AdminErrorCode` now includes `invalid_password`, so any
+  `Record<AdminErrorCode, string>` message map needs a key for it. The "generate" button
+  (random 8-character password) is C's, in the browser.
+- Password field helper: `passwordProblem(raw)` in `src/components/flow/routes.ts` returns
+  `"too_short" | "too_long" | null` with the server's rules (it calls `validatePassword` from the
+  pure `password-format.ts`, so field and route never disagree; code points, so a Hebrew letter or an
+  emoji counts as one). An empty field is `"too_short"`: decide yourself whether to show that before
+  the first submit. `MIN_PASSWORD_CHARS` (4) / `MAX_PASSWORD_CHARS` (64) are re-exported for the copy.
+  Never import `@/lib/data/password` in client code (node:crypto).
+- `routes.ts` no longer exports `TEAM_CODE_LENGTH`; `normalizeCode(raw, length)` and
+  `JOIN_CODE_LENGTH` stay for the 6-digit workshop code.

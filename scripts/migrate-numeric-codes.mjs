@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// One-off migration to digits-only codes (docs/rooms-contract.md "Migration script").
+// One-off migration to digits-only workshop codes and password rooms (docs/rooms-contract.md
+// v2, "Migration v2").
 //
 //   node scripts/migrate-numeric-codes.mjs           DRY RUN (default): reads only, prints the plan
 //   node scripts/migrate-numeric-codes.mjs --apply   writes it
@@ -7,12 +8,15 @@
 // What --apply does:
 //  - every workshop whose joinCode is not 6 digits gets a new unique 6-digit code:
 //    joinCodes/{new} is created, joinCodes/{old} deleted, the workshop keeps previousJoinCode;
-//  - every team whose teamCode is not 4 digits gets a new 4-digit code, unique within its
-//    workshop (the old value is kept as previousTeamCode);
+//  - every team without a `passwordSet` flag (made before rooms had passwords) gets
+//    passwordSet: false (not open: nobody can join until a member or the admin sets a password);
+//    its old room code moves to previousTeamCode (for the record, never shown) and the
+//    `teamCode` field is removed;
 //  - every teamCodes/* doc is deleted (the collection is gone);
-//  - roomSummaries/{workshopId} is (re)built for every workshop (no codes in it).
-// Idempotent: workshops already on 6 digits and teams already on 4 digits are skipped, so a
-// second run only rebuilds the summaries.
+//  - roomSummaries/{workshopId} is (re)built for every workshop (open: false for those rooms;
+//    never any code, password or hash).
+// Idempotent: workshops already on 6 digits and teams that already have `passwordSet` are
+// skipped, so a second run only rebuilds the summaries.
 //
 // Reads FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY from .env.local (or the
 // environment), like scripts/sample-artifacts.mjs. Plain Node 20+, Windows / macOS / Linux.
@@ -21,11 +25,10 @@ import { randomInt } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { cert, initializeApp } from "firebase-admin/app";
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 
 const ENV_FILE = fileURLToPath(new URL("../.env.local", import.meta.url));
 const JOIN_LENGTH = 6;
-const ROOM_LENGTH = 4;
 const MAX_ATTEMPTS = 1000;
 /** Firestore allows at most 500 writes per batch; stay below it. */
 const BATCH_LIMIT = 400;
@@ -55,15 +58,19 @@ const toMs = (value) => (typeof value === "number" ? value : 0);
 const byCreated = (a, b) => toMs(a.createdAt) - toMs(b.createdAt) || a.id.localeCompare(b.id);
 
 /** Same shape as roomOf() in src/lib/data/rooms.ts. */
-function roomOf(team) {
+function roomOf(team, open) {
   const members = Array.isArray(team.members) ? team.members : [];
   return {
     id: team.id,
     name: String(team.name ?? ""),
     firstNames: members.map((m) => firstName(m?.name)),
     memberCount: members.length,
+    open,
   };
 }
+
+/** A team from before passwords: no boolean `passwordSet`. */
+const needsMigration = (team) => typeof team.passwordSet !== "boolean";
 
 /**
  * The plan (pure). `state` = { workshops, teams: [{ id, ...data }], joinCodeIds, teamCodeIds }.
@@ -81,31 +88,26 @@ export function planMigration(state, random = (max) => randomInt(max)) {
       newCode: freeCode(JOIN_LENGTH, takenJoin, random),
     }));
 
-  const takenRoom = new Map();
-  const roomTaken = (workshopId) => {
-    if (!takenRoom.has(workshopId)) takenRoom.set(workshopId, new Set());
-    return takenRoom.get(workshopId);
-  };
-  for (const t of state.teams) {
-    if (isDigits(t.teamCode, ROOM_LENGTH)) roomTaken(t.workshopId).add(t.teamCode);
-  }
   const teams = [...state.teams]
     .sort(byCreated)
-    .filter((t) => !isDigits(t.teamCode, ROOM_LENGTH))
+    .filter(needsMigration)
     .map((t) => ({
       id: t.id,
       workshopId: String(t.workshopId ?? ""),
       name: String(t.name ?? ""),
-      oldCode: String(t.teamCode ?? ""),
-      newCode: freeCode(ROOM_LENGTH, roomTaken(t.workshopId), random),
+      memberCount: Array.isArray(t.members) ? t.members.length : 0,
+      /** "" when the team had no code. */
+      oldCode: typeof t.teamCode === "string" ? t.teamCode : "",
+      hasCodeField: Object.hasOwn(t, "teamCode"),
     }));
 
+  // After the migration a room is open only when it already had a password.
   const summaries = state.workshops.map((w) => ({
     workshopId: w.id,
     rooms: state.teams
       .filter((t) => t.workshopId === w.id)
       .sort(byCreated)
-      .map(roomOf),
+      .map((t) => roomOf(t, t.passwordSet === true)),
   }));
   return { workshops, teams, deleteTeamCodes: [...state.teamCodeIds], summaries };
 }
@@ -124,7 +126,10 @@ export async function readState(reader) {
   };
 }
 
-/** `writer` = { create, set(path, data, { merge }), delete, commit }: a DocStore or the batcher. */
+/**
+ * `writer` = { create, set(path, data, { merge }), delete, deleteField(path, field), commit }:
+ * the Firestore batcher below, or docStoreWriter(store) in tests.
+ */
 export async function applyPlan(writer, plan, now) {
   for (const w of plan.workshops) {
     await writer.create(`joinCodes/${w.newCode}`, { workshopId: w.id });
@@ -136,17 +141,32 @@ export async function applyPlan(writer, plan, now) {
     if (w.oldCode && !w.oldCode.includes("/")) await writer.delete(`joinCodes/${w.oldCode}`);
   }
   for (const t of plan.teams) {
-    await writer.set(
-      `teams/${t.id}`,
-      { teamCode: t.newCode, previousTeamCode: t.oldCode },
-      { merge: true },
-    );
+    const update = { passwordSet: false };
+    if (t.oldCode) update.previousTeamCode = t.oldCode;
+    await writer.set(`teams/${t.id}`, update, { merge: true });
+    if (t.hasCodeField) await writer.deleteField(`teams/${t.id}`, "teamCode");
   }
   for (const id of plan.deleteTeamCodes) await writer.delete(`teamCodes/${id}`);
   for (const s of plan.summaries) {
     await writer.set(`roomSummaries/${s.workshopId}`, { rooms: s.rooms, updatedAt: now });
   }
   await writer.commit?.();
+}
+
+/** A writer over a DocStore (src/lib/data/store.ts), for tests against the memory store. */
+export function docStoreWriter(store) {
+  return {
+    create: (path, data) => store.create(path, data),
+    set: (path, data, options) => store.set(path, data, options),
+    delete: (path) => store.delete(path),
+    async deleteField(path, field) {
+      const data = await store.get(path);
+      if (!data || !Object.hasOwn(data, field)) return;
+      const rest = { ...data };
+      delete rest[field];
+      await store.set(path, rest);
+    },
+  };
 }
 
 // ---------------------------------------------------------------- Firestore adapters
@@ -237,6 +257,10 @@ function firestoreWriter(db) {
       batch.delete(db.doc(path));
       await flushIfFull();
     },
+    async deleteField(path, field) {
+      batch.update(db.doc(path), { [field]: FieldValue.delete() });
+      await flushIfFull();
+    },
     async commit() {
       if (count > 0) await batch.commit();
       count = 0;
@@ -251,21 +275,24 @@ function printPlan(plan) {
       plan.workshops.map((w) => ({ workshop: w.name, old: w.oldCode, new: w.newCode })),
     );
   }
-  console.log(`Room codes to change: ${plan.teams.length}`);
+  console.log(`Rooms to mark "no password yet" (passwordSet: false): ${plan.teams.length}`);
   if (plan.teams.length > 0) {
     console.table(
       plan.teams.map((t) => ({
         room: t.name,
         workshop: t.workshopId,
-        old: t.oldCode,
-        new: t.newCode,
+        members: t.memberCount,
+        "old code kept as previousTeamCode": t.oldCode ? "yes" : "no",
       })),
     );
   }
   console.log(`teamCodes docs to delete: ${plan.deleteTeamCodes.length}`);
   console.log(`joinCodes docs to delete: ${plan.workshops.filter((w) => w.oldCode).length}`);
   const rooms = plan.summaries.reduce((sum, s) => sum + s.rooms.length, 0);
-  console.log(`roomSummaries to (re)build: ${plan.summaries.length} (${rooms} rooms)`);
+  const open = plan.summaries.reduce((sum, s) => sum + s.rooms.filter((r) => r.open).length, 0);
+  console.log(
+    `roomSummaries to (re)build: ${plan.summaries.length} (${rooms} rooms, ${open} open)`,
+  );
 }
 
 async function main() {

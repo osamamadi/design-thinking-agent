@@ -1,6 +1,7 @@
 // Admin access rules and request bodies (pure, shared by the routes and the client).
 // docs/phase-3-contract.md "Admin server": only admin can read, create/close workshops and
 // export. Everybody else gets 404 (the admin area does not exist for them).
+import { validatePassword } from "@/lib/data/password-format";
 import { isValidId } from "@/lib/ids";
 import type { AdminErrorCode, ExportFile, UserRole, WorkshopStatus } from "@/lib/types";
 
@@ -11,6 +12,7 @@ export function canAccessAdmin(role: UserRole): boolean {
 
 export const ADMIN_ERROR_STATUS: Record<AdminErrorCode, number> = {
   invalid_request: 400,
+  invalid_password: 400,
   unauthorized: 401,
   not_found: 404,
   team_full: 409,
@@ -76,4 +78,17 @@ export function parseMemberActionBody(value: unknown): MemberActionBody | null {
     return { action: "move", uid: v.uid, toTeamId: v.toTeamId };
   }
   return null;
+}
+
+/**
+ * POST /api/admin/teams/[id]/password { password }: null = invalid_request (no string),
+ * "invalid_password" = not 4-64 characters after trim + NFC.
+ */
+export function parseRoomPasswordBody(
+  value: unknown,
+): { password: string } | "invalid_password" | null {
+  const raw = record(value)?.password;
+  if (typeof raw !== "string") return null;
+  const password = validatePassword(raw);
+  return password ? { password } : "invalid_password";
 }

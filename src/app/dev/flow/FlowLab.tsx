@@ -8,12 +8,13 @@ import { FlowFrame } from "@/components/flow/FlowFrame";
 import { JoinLinkView } from "@/components/flow/JoinLinkView";
 import { JoinWorkshopForm } from "@/components/flow/JoinWorkshopForm";
 import { lockoutFrom, type Lockout } from "@/components/flow/Lockout";
-import { TeamCodeReveal } from "@/components/flow/TeamCodeReveal";
+import { RoomCreated } from "@/components/flow/RoomCreated";
 import type { GateState } from "@/components/flow/useFlowGate";
 import { NotFoundView } from "@/components/ui/NotFoundView";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { ChatDemo } from "./ChatDemo";
 import { HomeDemo } from "./HomeDemo";
+import type { MockRoomOptions } from "./room-actions";
 import {
   JOIN_RESULTS,
   ROOM_SCENARIOS,
@@ -52,10 +53,12 @@ export function FlowLab() {
   const [answering, setAnswering] = useState(false);
   const [chatError, setChatError] = useState<ChatErrorCode | "none">("none");
   const [rooms, setRooms] = useState<RoomScenario>("list");
-  const [joinResult, setJoinResult] = useState<JoinResult>("wrong_code");
+  const [joinResult, setJoinResult] = useState<JoinResult>("wrong_password");
   const [creating, setCreating] = useState(false);
   const [lockout, setLockout] = useState<Lockout | null>(null);
   const [leaveFails, setLeaveFails] = useState(false);
+  const [noPassword, setNoPassword] = useState(false);
+  const [passwordFails, setPasswordFails] = useState(false);
 
   const d = he.dev;
   const labels: Record<Screen, string> = {
@@ -70,6 +73,7 @@ export function FlowLab() {
     "404": he.notFound.code,
   };
   const chatMode = gate === "pending" ? "loading" : gate === "error" ? "error" : "ready";
+  const room: MockRoomOptions = { passwordSet: !noPassword, passwordFails, leaveFails };
 
   return (
     <div className="min-h-dvh bg-paper">
@@ -117,10 +121,16 @@ export function FlowLab() {
             />
           </>
         )}
+        {(screen === "chat" || screen === "home") && (
+          <>
+            <Toggle label={d.noPassword} checked={noPassword} onChange={setNoPassword} />
+            <Toggle label={d.passwordFails} checked={passwordFails} onChange={setPasswordFails} />
+            <Toggle label={d.leaveFails} checked={leaveFails} onChange={setLeaveFails} />
+          </>
+        )}
         {screen === "chat" && (
           <>
             <Toggle label={d.answering} checked={answering} onChange={setAnswering} />
-            <Toggle label={d.leaveFails} checked={leaveFails} onChange={setLeaveFails} />
             <Select
               label={d.sendError}
               value={chatError}
@@ -141,10 +151,10 @@ export function FlowLab() {
           answering={answering}
           error={chatError === "none" ? null : chatError}
           longNames={longNames}
-          leaveFails={leaveFails}
+          room={room}
         />
       ) : screen === "home" ? (
-        <HomeDemo status={chatMode} longNames={longNames} />
+        <HomeDemo status={chatMode} longNames={longNames} room={room} />
       ) : screen === "link-bad" || screen === "link-opening" ? (
         <JoinLinkView state={screen === "link-bad" ? "bad" : "opening"} />
       ) : screen === "404" ? (
@@ -183,9 +193,9 @@ export function FlowLab() {
             />
           )}
           {screen === "reveal" && (
-            <TeamCodeReveal
+            <RoomCreated
               teamName={longNames ? "הצוות של מחלקת הנדסת תעשייה וניהול (Design Squad)" : "הנווטים"}
-              code={busy ? null : "0482"}
+              password={longNames ? "הסיסמה הסודית של הנווטים 2026 with Coffee" : "ים-כחול7"}
               onContinue={() => {}}
             />
           )}

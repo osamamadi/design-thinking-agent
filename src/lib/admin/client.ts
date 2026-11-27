@@ -13,6 +13,8 @@ export const adminPaths = {
   team: (id: string) => `/api/admin/teams/${encodeURIComponent(id)}`,
   /** POST { action: "remove", uid } | { action: "move", uid, toTeamId } */
   members: (teamId: string) => `${adminPaths.team(teamId)}/members`,
+  /** POST { password }: sets / resets the room password (never readable afterwards). */
+  password: (teamId: string) => `${adminPaths.team(teamId)}/password`,
   export: (workshopId: string, file: ExportFile) =>
     `${adminPaths.workshop(workshopId)}/export?file=${file}`,
 };

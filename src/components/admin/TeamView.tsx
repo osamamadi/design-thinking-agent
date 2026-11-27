@@ -8,7 +8,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { textDir } from "@/components/ui/bidi";
 import { AdminPage, RefreshControl, StaleBanner, type RefreshControlProps } from "./AdminPage";
-import { CodeWithCopy, StageTag } from "./bits";
+import { PasswordStatus, StageTag } from "./bits";
 import { EventsTimeline } from "./EventsTimeline";
 import { StageHistory } from "./StageHistory";
 import { Tabs } from "./Tabs";
@@ -63,9 +63,9 @@ export function TeamView({ status, error, data, refreshing, onRetry, initialTab 
             </div>
             <dl className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-8">
               <div className="flex flex-col gap-1">
-                <dt className="text-xs text-faint">{he.admin.teamCode}</dt>
-                <dd>
-                  <CodeWithCopy code={team.teamCode} />
+                <dt className="text-xs text-faint">{he.admin.passwordLabel}</dt>
+                <dd className="flex min-h-11 items-center">
+                  <PasswordStatus set={team.passwordSet} />
                 </dd>
               </div>
               <div className="flex min-w-0 flex-col gap-1">

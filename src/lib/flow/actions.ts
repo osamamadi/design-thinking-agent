@@ -1,10 +1,13 @@
 // Student-flow logic behind POST /api/consent, /api/workshop/join, /api/team and GET /api/rooms
 // (server only, framework-free: runs against the in-memory store in tests). The caller comes
 // from resolveCaller; an admin never uses the join/team flow (`forbidden`).
-// Wrong codes are throttled per student (src/lib/data/throttle.ts): the workshop join code
-// under `workshop_{uid}`, room codes under `room_{workshopId}_{uid}`.
+// Wrong tries are throttled per student (src/lib/data/throttle.ts): the workshop join code
+// under `workshop_{uid}` (here), room passwords under `room_{workshopId}_{uid}` (teams.ts).
+// Passwords and hashes never appear in a result.
 import type { Caller } from "@/lib/auth/session";
 import { JOIN_CODE_LENGTH, parseCode, type RandomInt } from "@/lib/data/codes";
+import type { PasswordHasher } from "@/lib/data/password";
+import { createRoomPasswords } from "@/lib/data/room-secrets";
 import { getRoomList } from "@/lib/data/rooms";
 import type { DocStore } from "@/lib/data/store";
 import { createTeamMembership } from "@/lib/data/team-membership";
@@ -25,9 +28,10 @@ import type {
 export interface FlowDeps {
   store: DocStore;
   now?: () => number;
-  /** Tests only: deterministic codes / ids. */
+  /** Tests only: deterministic codes / ids, a counting password hasher. */
   random?: RandomInt;
   newId?: () => string;
+  hasher?: PasswordHasher;
 }
 
 const fail = (code: FlowErrorCode) => ({ ok: false as const, code });
@@ -85,14 +89,12 @@ async function activeWorkshopOf(
   return workshopId ? { workshopId } : { code: "no_workshop" };
 }
 
-const teamPayload = (team: Team) => ({
-  teamId: team.id,
-  projectId: team.projectId,
-  teamCode: team.teamCode,
-});
+const teamPayload = (team: Team) => ({ teamId: team.id, projectId: team.projectId });
 
-const isWrongCode = (result: TeamResult) =>
-  !result.ok && (result.code === "wrong_code" || result.code === "not_found");
+function teamAnswer(result: TeamResult): TeamActionResult {
+  if (result.ok) return { ok: true, ...teamPayload(result.team) };
+  return result.code === "too_many_attempts" ? locked(result.retryAfterSec) : fail(result.code);
+}
 
 export async function runTeamAction(
   deps: FlowDeps,
@@ -103,7 +105,7 @@ export async function runTeamAction(
   if ("code" in active) return fail(active.code);
   const { workshopId } = active;
   const now = (deps.now ?? Date.now)();
-  const teams = createTeamRepository(deps.store, { random: deps.random, newId: deps.newId });
+  const teams = createTeamRepository(deps.store, { newId: deps.newId, hasher: deps.hasher });
   const member = { uid: caller.uid, name: caller.name, photoURL: caller.photoURL };
 
   if (body.action === "leave") {
@@ -117,21 +119,22 @@ export async function runTeamAction(
       : fail(result.code);
   }
 
-  if (body.action === "create") {
-    const result = await teams.create({ workshopId, name: body.name, member, now });
+  if (body.action === "set_password") {
+    const result = await createRoomPasswords(deps.store, deps.hasher).setForMember({
+      workshopId,
+      uid: caller.uid,
+      password: body.password,
+      now,
+    });
     return result.ok ? { ok: true, ...teamPayload(result.team) } : fail(result.code);
   }
 
-  const outcome = await throttled(
-    deps.store,
-    throttleKeys.room(workshopId, caller.uid),
-    now,
-    () => teams.join({ workshopId, teamId: body.teamId, teamCode: body.teamCode, member, now }),
-    isWrongCode,
+  const { password } = body;
+  return teamAnswer(
+    body.action === "create"
+      ? await teams.create({ workshopId, name: body.name, password, member, now })
+      : await teams.join({ workshopId, teamId: body.teamId, password, member, now }),
   );
-  if (outcome.locked) return locked(outcome.retryAfterSec);
-  const result = outcome.result;
-  return result.ok ? { ok: true, ...teamPayload(result.team) } : fail(result.code);
 }
 
 /** GET /api/rooms: the room list of the caller's active workshop (one summary doc read). */

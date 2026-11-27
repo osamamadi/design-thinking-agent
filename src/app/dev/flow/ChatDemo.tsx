@@ -2,25 +2,29 @@
 
 import { useMemo, useState } from "react";
 import type { ChatErrorCode, ChatMessage, UseChatResult, UseStageActionsResult } from "@/lib/types";
-import { he } from "@/i18n/he";
 import { ChatView } from "@/components/chat/ChatView";
 import { ME, MEMBERS, MESSAGES, mockProject, mockTeam } from "./mocks";
+import { useMockRoom, type MockRoomOptions } from "./room-actions";
 
 export interface ChatDemoProps {
   mode: "ready" | "loading" | "error" | "empty";
   answering: boolean;
   error: ChatErrorCode | null;
   longNames: boolean;
-  /** The fake "leave room" answers with an error. Success keeps the spinner (a real leave navigates). */
-  leaveFails?: boolean;
+  /** Room password / leave toggles (banner, change-password form, leave errors). */
+  room: MockRoomOptions;
 }
 
 const noop = async () => {};
 
 /** ChatView on fake hook results: sends append locally, nothing reaches the server. */
-export function ChatDemo({ mode, answering, error, longNames, leaveFails }: ChatDemoProps) {
+export function ChatDemo({ mode, answering, error, longNames, room }: ChatDemoProps) {
   const [sent, setSent] = useState<ChatMessage[]>([]);
-  const team = useMemo(() => mockTeam(MEMBERS, longNames), [longNames]);
+  const mock = useMockRoom(room);
+  const team = useMemo(
+    () => mockTeam(MEMBERS, longNames, mock.passwordSet),
+    [longNames, mock.passwordSet],
+  );
   const project = useMemo(() => mockProject(answering ? "u-yoav" : null), [answering]);
 
   const base = mode === "empty" ? [] : MESSAGES;
@@ -64,11 +68,8 @@ export function ChatDemo({ mode, answering, error, longNames, leaveFails }: Chat
         myUid={ME}
         headerLoading={mode === "loading"}
         stageActions={stageActions}
-        onLeave={() =>
-          new Promise<string | null>((resolve) =>
-            window.setTimeout(() => resolve(leaveFails ? he.team.leaveError : null), 700),
-          )
-        }
+        onLeave={mock.onLeave}
+        onSetPassword={mock.onSetPassword}
       />
     </div>
   );

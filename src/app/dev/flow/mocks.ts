@@ -14,12 +14,13 @@ export const MEMBERS: TeamMember[] = [
   { uid: "u-mika", name: "מיקה אברהמי־רוזנטל", photoURL: null },
 ];
 
-export function mockTeam(members = MEMBERS, longName = false): Team {
+/** `passwordSet: false` = a migrated room (the "set a room password" banner). */
+export function mockTeam(members = MEMBERS, longName = false, passwordSet = true): Team {
   return {
     id: "t1",
     workshopId: "w1",
     name: longName ? "הצוות של מחלקת הנדסת תעשייה וניהול, קבוצה ב׳ (Design Squad)" : "הנווטים",
-    teamCode: "0482",
+    passwordSet,
     memberIds: members.map((m) => m.uid),
     members,
     projectId: "p1",
@@ -101,7 +102,7 @@ export const MESSAGES: ChatMessage[] = [
 
 const LONG_ROOM = "הצוות של מחלקת הנדסת תעשייה וניהול, קבוצה ב׳ (Design Squad)";
 
-/** The room list on /team: free, full, empty, long names. */
+/** The room list on /team: free, full, not open yet (no password), empty, long names. */
 export function mockRooms(longNames = false): RoomSummary[] {
   return [
     {
@@ -109,6 +110,7 @@ export function mockRooms(longNames = false): RoomSummary[] {
       name: longNames ? LONG_ROOM : "הנווטים",
       firstNames: ["דנה", "Yoav"],
       memberCount: 2,
+      open: true,
     },
     {
       id: "r2",
@@ -117,8 +119,22 @@ export function mockRooms(longNames = false): RoomSummary[] {
         ? ["מיקה", "אלכסנדרה", "Bartholomew", "עבד אל־רחמן"]
         : ["Lior", "רואן", "עדי", "תום"],
       memberCount: 4,
+      open: true,
     },
-    { id: "r3", name: "מחפשי הקפה", firstNames: ["נור", "אמיר", "Maya"], memberCount: 3 },
-    { id: "r4", name: "בלי שם עדיין", firstNames: [], memberCount: 0 },
+    {
+      id: "r3",
+      name: "מחפשי הקפה",
+      firstNames: ["נור", "אמיר", "Maya"],
+      memberCount: 3,
+      open: true,
+    },
+    {
+      id: "r5",
+      name: longNames ? "החדר הוותיק מהסמסטר הקודם, לפני שהיו סיסמאות (Legacy Room)" : "Bee",
+      firstNames: ["שירה"],
+      memberCount: 1,
+      open: false,
+    },
+    { id: "r4", name: "בלי שם עדיין", firstNames: [], memberCount: 0, open: true },
   ];
 }

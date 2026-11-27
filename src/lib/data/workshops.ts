@@ -3,7 +3,7 @@
 import { newId } from "@/lib/ids";
 import type { Workshop, WorkshopStatus } from "@/lib/types";
 import {
-  generateCode,
+  generateJoinCode,
   JOIN_CODE_LENGTH,
   MAX_CODE_ATTEMPTS,
   parseCode,
@@ -46,7 +46,7 @@ export function createWorkshopRepository(
     async create(input) {
       const id = makeId();
       for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt++) {
-        const joinCode = generateCode(JOIN_CODE_LENGTH, options.random);
+        const joinCode = generateJoinCode(options.random);
         if (!(await store.create(paths.joinCode(joinCode), { workshopId: id }))) continue;
         const doc = {
           name: input.name,

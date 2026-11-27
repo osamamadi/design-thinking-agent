@@ -8,7 +8,7 @@ import type { AdminWorkshopSummary } from "@/lib/types";
 import { pop } from "@/components/motion";
 import { Button } from "@/components/ui/Button";
 import { textDir } from "@/components/ui/bidi";
-import { TeamCodeNote } from "@/components/team/TeamCodeNote";
+import { CodeNote } from "@/components/ui/CodeNote";
 
 export interface CreateWorkshopProps {
   pending: boolean;
@@ -34,8 +34,8 @@ export function CreateWorkshop({ pending, error, created, onCreate, onDone }: Cr
         className="flex flex-col items-center gap-6 rounded-xl border border-line bg-surface px-4 py-8 text-center shadow-1 sm:flex-row sm:items-center sm:gap-10 sm:px-10 sm:text-start"
       >
         <motion.div variants={pop} initial="hidden" animate="show" className="w-full max-w-xs">
-          <TeamCodeNote
-            code={created.joinCode}
+          <CodeNote
+            value={created.joinCode}
             size="lg"
             heading={he.admin.joinCode}
             copyLabels={{
