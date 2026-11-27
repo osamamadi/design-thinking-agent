@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { he } from "@/i18n/he";
 import type { FlowErrorCode } from "@/lib/types";
 import { useAuth, useFlowActions, useMyTeam, useRooms } from "@/lib/hooks";
-import { CreateRoomForm } from "@/components/flow/CreateRoomForm";
+import { CreateRoomForm, type CreateRoomErrorField } from "@/components/flow/CreateRoomForm";
 import { FlowFrame } from "@/components/flow/FlowFrame";
 import { lockoutFrom, type Lockout } from "@/components/flow/Lockout";
+import { RoomChoice } from "@/components/flow/RoomChoice";
 import { RoomCreated } from "@/components/flow/RoomCreated";
 import type { RoomJoinError } from "@/components/flow/RoomRow";
 import { RoomsView } from "@/components/flow/RoomsView";
@@ -23,14 +24,15 @@ const LIST_CHANGES: FlowErrorCode[] = [
 ];
 
 export function TeamScreen() {
-  const [view, setView] = useState<"list" | "create">("list");
+  // Opens on the choice; "join" polls the rooms list, "create" is the new-room form.
+  const [view, setView] = useState<"choice" | "join" | "create">("choice");
+  // Came back to the choice from a sub-view (focus its title then, not on first load).
+  const [returned, setReturned] = useState(false);
   // The room this browser just opened, with the password the student typed (state only, never
   // stored): keeps /team open on the "share the password" confirmation.
   const [created, setCreated] = useState<{ name: string; password: string } | null>(null);
   const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<{ message: string; password: boolean } | null>(
-    null,
-  );
+  const [createError, setCreateError] = useState<CreateError | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<RoomJoinError | null>(null);
@@ -44,7 +46,7 @@ export function TeamScreen() {
   const router = useRouter();
   // Poll only while the list is on screen and the student has no room (Firestore read budget).
   const rooms = useRooms({
-    enabled: gate === "show" && view === "list" && !created && !creating && !team,
+    enabled: gate === "show" && view === "join" && !created && !creating && !team,
   });
 
   // The open room vanished from a refreshed list (auto-deleted): close it and say so.
@@ -76,11 +78,7 @@ export function TeamScreen() {
     setCreateError(null);
     const result = await createTeam(name, password);
     if (result.ok) setCreated({ name, password: password.trim() });
-    else
-      setCreateError({
-        message: teamError(result.code),
-        password: result.code === "invalid_password",
-      });
+    else setCreateError(createErrorFor(result.code));
     setCreating(false);
   };
 
@@ -96,10 +94,28 @@ export function TeamScreen() {
         <CreateRoomForm
           pending={creating}
           error={createError?.message ?? null}
-          errorOnPassword={createError?.password}
+          errorField={createError?.field}
           onEdit={() => setCreateError(null)}
-          onBack={() => setView("list")}
+          onBack={() => {
+            setCreateError(null);
+            setReturned(true);
+            setView("choice");
+          }}
           onSubmit={(name, password) => void create(name, password)}
+        />
+      ) : view === "choice" ? (
+        <RoomChoice
+          workshopName={user?.activeWorkshop?.name ?? ""}
+          notice={notice}
+          focusTitle={returned}
+          onCreate={() => {
+            setNotice(null);
+            setView("create");
+          }}
+          onJoin={() => {
+            setNotice(null);
+            setView("join");
+          }}
         />
       ) : (
         <RoomsView
@@ -124,8 +140,32 @@ export function TeamScreen() {
             setNotice(null);
             setView("create");
           }}
+          onBack={() => {
+            setNotice(null);
+            setOpenId(null);
+            setJoinError(null);
+            setReturned(true);
+            setView("choice");
+          }}
         />
       )}
     </FlowFrame>
   );
+}
+
+interface CreateError {
+  message: string;
+  field: CreateRoomErrorField;
+}
+
+/**
+ * `name_taken` (the workshop already has a room with this name) joins FlowErrorCode on the
+ * developer track; the wider union keeps this file typechecking before and after that lands.
+ */
+type CreateErrorCode = FlowErrorCode | "name_taken";
+
+function createErrorFor(code: CreateErrorCode): CreateError {
+  if (code === "name_taken") return { message: he.team.nameTaken, field: "name" };
+  if (code === "invalid_password") return { message: teamError(code), field: "password" };
+  return { message: teamError(code), field: "form" };
 }
