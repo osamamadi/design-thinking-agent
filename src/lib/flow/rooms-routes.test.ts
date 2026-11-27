@@ -178,6 +178,17 @@ describe("rooms routes", () => {
     ).toMatchObject({ status: 200, body: { ok: true, teamId } });
   });
 
+  it("a room name already used in the workshop is 409 name_taken (case and spaces ignored)", async () => {
+    await enter("kid1");
+    await enter("kid2");
+    expect(
+      (await json(await team("kid1", { action: "create", name: "Lions", password: PW }))).status,
+    ).toBe(200);
+    expect(
+      await json(await team("kid2", { action: "create", name: "  LIONS ", password: PW })),
+    ).toMatchObject({ status: 409, cache: "no-store", body: { ok: false, code: "name_taken" } });
+  });
+
   it("throttled answers are 429 with retryAfterSec and Retry-After", async () => {
     const wrong = workshop.joinCode === "999999" ? "999998" : "999999";
     for (let i = 0; i < 5; i++) expect((await enter("kid1", wrong)).status).toBe(404);

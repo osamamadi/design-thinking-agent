@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import type { LoadStatus, ResearchConsent } from "@/lib/types";
 import { TeamProjectCard } from "@/components/home/TeamProjectCard";
-import { AdminCard } from "@/components/home/AdminCard";
 import { ConsentControl } from "@/components/settings/ConsentControl";
 import { WorkshopTeamSection } from "@/components/settings/WorkshopTeamSection";
 import { InviteNote } from "@/components/team/InviteNote";
@@ -36,7 +35,6 @@ export function HomeDemo({ status, longNames, room }: HomeDemoProps) {
         <InviteNote team={team} className="mx-auto w-full max-w-64 md:mt-4" />
       </div>
       <TeamProjectCard team={null} project={null} status="ready" myUid={ME} />
-      <AdminCard />
       <div className="flex max-w-2xl flex-col gap-8">
         <WorkshopTeamSection
           workshop={{ id: "w1", name: "סדנת חדשנות" }}

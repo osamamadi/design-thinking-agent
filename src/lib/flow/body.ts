@@ -23,6 +23,7 @@ export const FLOW_ERROR_STATUS: Record<FlowErrorCode, number> = {
   no_workshop: 409,
   team_full: 409,
   already_in_team: 409,
+  name_taken: 409,
   not_in_team: 409,
   too_many_attempts: 429,
   unknown: 500,

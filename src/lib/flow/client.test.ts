@@ -66,6 +66,7 @@ describe("postFlow (client)", () => {
     expect(await team(403, "wrong_password")).toEqual({ ok: false, code: "wrong_password" });
     expect(await team(400, "invalid_password")).toEqual({ ok: false, code: "invalid_password" });
     expect(await team(409, "room_not_open")).toEqual({ ok: false, code: "room_not_open" });
+    expect(await team(409, "name_taken")).toEqual({ ok: false, code: "name_taken" });
     // The removed v1 code is not a known code any more: mapped from the status.
     expect(await team(403, "wrong_code")).toEqual({ ok: false, code: "forbidden" });
   });

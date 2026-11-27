@@ -416,6 +416,7 @@ export type FlowErrorCode =
   | "no_workshop" // creating/joining a team before joining a workshop
   | "team_full" // 4 members already
   | "already_in_team" // one team per workshop
+  | "name_taken" // another room of the workshop has this name (trim, spaces, NFC, case-folded)
   | "unknown";
 
 export type FlowResult<T extends object = object> =

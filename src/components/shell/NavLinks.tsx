@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { House, MessagesSquare, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
+import { House, MessagesSquare, Settings, type LucideIcon } from "lucide-react";
 import { he } from "@/i18n/he";
 import type { UserRole } from "@/lib/types";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
@@ -15,13 +15,23 @@ interface Item {
   prefix?: boolean;
 }
 
-function itemsFor(role: UserRole): Item[] {
-  const admin = role === "admin";
+/** Where "home" (nav item and logo) leads: the admin has no home page, only the workshops admin. */
+export function homeHref(role: UserRole | null): string {
+  return role === "admin" ? "/admin" : "/";
+}
+
+export function itemsFor(role: UserRole): Item[] {
+  if (role === "admin") {
+    // Home IS the admin page, so one item (with sub-paths) instead of two links to /admin.
+    return [
+      { href: homeHref(role), label: he.shell.home, icon: House, prefix: true },
+      { href: "/settings", label: he.shell.settings, icon: Settings },
+    ];
+  }
   return [
-    { href: "/", label: he.shell.home, icon: House },
-    ...(admin ? [] : [{ href: "/chat", label: he.shell.project, icon: MessagesSquare }]),
+    { href: homeHref(role), label: he.shell.home, icon: House },
+    { href: "/chat", label: he.shell.project, icon: MessagesSquare },
     { href: "/settings", label: he.shell.settings, icon: Settings },
-    ...(admin ? [{ href: "/admin", label: he.shell.admin, icon: ShieldCheck, prefix: true }] : []),
   ];
 }
 
@@ -34,7 +44,7 @@ export interface NavLinksProps {
   onNavigate?: () => void;
 }
 
-/** Home, Project (students), Settings, Admin (admin). No "new chat": one project per team. */
+/** Students: Home, Project, Settings. Admin: Home (= /admin), Settings. No "new chat": one project per team. */
 export function NavLinks({ role, pathname, slim, onNavigate }: NavLinksProps) {
   if (!role) {
     return (
