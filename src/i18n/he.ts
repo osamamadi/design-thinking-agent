@@ -834,6 +834,13 @@ export const he = {
     admin: {
       tabsLabel: "אזורי הסדנה",
     },
+    chat: {
+      // The composer hint, split so the key names can sit in <kbd> (LTR) inside the Hebrew line.
+      keyEnter: "Enter",
+      keyShift: "Shift",
+      hintSend: "לשליחה,",
+      hintNewLine: "לשורה חדשה",
+    },
   },
 } as const;
 
