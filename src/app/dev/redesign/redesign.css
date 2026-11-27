@@ -1,0 +1,172 @@
+/*
+ * Redesign tokens (mock pages only). Scoped to the `.rd` wrapper of /dev/redesign; globals.css is
+ * untouched. Phase B decides what moves into globals.css.
+ *
+ * Idea: "one sheet on the wall". The login page's dotted wall + ONE big paper sheet per screen,
+ * holding at most two or three big things. Workshop objects (a taped post-it, push pins, an index
+ * card) appear once per screen as the playful element. Type is one step larger everywhere.
+ *
+ * Every colour is a variable with a light and a dark value. The base palette (paper, surface, ink,
+ * indigo, post-it yellow, six stage colours) is the existing brand from globals.css.
+ */
+
+.rd {
+  /* Workshop objects */
+  --rd-tape: rgb(234 226 200 / 0.86); /* masking tape over a note */
+  --rd-tape-edge: rgb(31 27 46 / 0.1);
+  --rd-pin: #4433cc; /* push-pin head = a taken seat */
+  --rd-pin-shine: rgb(255 255 255 / 0.6);
+  --rd-note-edge: #d9ae1e; /* the slightly darker lower edge of a yellow post-it */
+  --rd-card-rule: #4433cc; /* the marker line on top of the companion's card */
+  --rd-scrim: rgb(31 27 46 / 0.42);
+  --rd-slab: #1f1b2e; /* projector slab (join code) */
+  --rd-on-slab: #fdfcf8;
+
+  /* Larger type: every Tailwind text-* utility inside .rd reads these. */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.3rem;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.55rem;
+  --text-base: 1.125rem;
+  --text-base--line-height: 1.85rem;
+  --text-lg: 1.3rem;
+  --text-lg--line-height: 2rem;
+  --text-xl: 1.6rem;
+  --text-xl--line-height: 2.2rem;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 2.5rem;
+  --text-3xl: 2.5rem;
+  --text-3xl--line-height: 3rem;
+  --text-4xl: 3.25rem;
+  --text-4xl--line-height: 3.7rem;
+
+  min-height: 100dvh;
+  background: var(--c-paper);
+  color: var(--c-ink);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+}
+
+:root[data-theme="dark"] .rd {
+  --rd-tape: rgb(255 255 255 / 0.14);
+  --rd-tape-edge: rgb(0 0 0 / 0.3);
+  --rd-pin: #9488ff;
+  --rd-pin-shine: rgb(255 255 255 / 0.45);
+  --rd-note-edge: #b88f0c;
+  --rd-card-rule: #9488ff;
+  --rd-scrim: rgb(0 0 0 / 0.6);
+  --rd-slab: #f1eff7;
+  --rd-on-slab: #14121c;
+}
+
+/* The wall: the login page's faint dot grid. */
+.rd-dots {
+  background-image: radial-gradient(var(--c-line) 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+
+/* A yellow post-it. Text on it always uses --c-on-note (>= 12:1). */
+.rd-note {
+  position: relative;
+  background: var(--c-note);
+  color: var(--c-on-note);
+  border-radius: 5px;
+  box-shadow:
+    inset 0 -3px 0 var(--rd-note-edge),
+    var(--sh-note);
+}
+
+/* Masking tape across the top edge of whatever it sits on (decorative). */
+.rd-tape::before {
+  content: "";
+  position: absolute;
+  inset-block-start: -11px;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: 92px;
+  height: 24px;
+  rotate: -3deg;
+  background: var(--rd-tape);
+  box-shadow: 0 0 0 1px var(--rd-tape-edge);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* A push-pin head: a taken seat. */
+.rd-pin {
+  display: block;
+  border-radius: 9999px;
+  background: var(--rd-pin);
+  box-shadow:
+    inset 2px 2px 0 -0.5px var(--rd-pin-shine),
+    0 2px 3px rgb(31 27 46 / 0.25);
+}
+
+/* Index card: the companion's message. White card whose top edge is a line of marker indigo. */
+.rd-card {
+  background-color: var(--c-surface);
+  border-top: 4px solid var(--rd-card-rule);
+}
+/* Static tilts (not motion: they stay under reduced motion). */
+.rd-tilt-a {
+  rotate: -1.4deg;
+}
+.rd-tilt-b {
+  rotate: 1.1deg;
+}
+.rd-tilt-c {
+  rotate: -0.6deg;
+}
+
+/* Inputs: big, calm, paper-coloured. */
+.rd-field {
+  width: 100%;
+  min-height: 3.5rem;
+  border-radius: 12px;
+  border: 2px solid var(--c-line);
+  background: var(--c-paper);
+  padding-inline: 1rem;
+  font-size: var(--text-lg);
+  color: var(--c-ink);
+  transition: border-color 0.15s;
+}
+.rd-field::placeholder {
+  color: var(--c-faint);
+}
+.rd-field:focus {
+  border-color: var(--c-primary);
+  outline: none;
+}
+.rd-field:focus-visible {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-primary) 22%, transparent);
+}
+.rd-field[aria-invalid="true"] {
+  border-color: var(--c-danger);
+}
+
+/* The bottom sheet / side panel scrim. */
+.rd-scrim {
+  background: var(--rd-scrim);
+}
+
+/*
+ * Icon page only: a fake browser tab strip in a light and a dark browser theme. These show the
+ * BROWSER's theme (both strips are always on screen), so they do not change with the page theme.
+ * The proposed tab icon's own colours are tokens too (Phase B writes them into src/app/icon.svg).
+ */
+.rd {
+  --rd-chrome-light-bar: #dfe1e5;
+  --rd-chrome-light-tab: #ffffff;
+  --rd-chrome-light-text: #1f1f1f;
+  --rd-chrome-dark-bar: #1f2023;
+  --rd-chrome-dark-tab: #35363a;
+  --rd-chrome-dark-text: #e8eaed;
+  --rd-icon-note: #ffd84d;
+  --rd-icon-edge: #b8860b;
+  --rd-icon-fold: #e9b824;
+  --rd-icon-mark: #4433cc;
+  /* today's icon.svg, for the side-by-side */
+  --rd-icon-old: #4433cc;
+  --rd-icon-old-dark: #9488ff;
+  --rd-icon-old-mark: #ffd84d;
+}
