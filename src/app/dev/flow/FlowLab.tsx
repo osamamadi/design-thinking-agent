@@ -16,11 +16,15 @@ import { ChatDemo } from "./ChatDemo";
 import { HomeDemo } from "./HomeDemo";
 import type { MockRoomOptions } from "./room-actions";
 import {
+  CREATE_RESULTS,
   JOIN_RESULTS,
   ROOM_SCENARIOS,
+  ROOM_VIEWS,
   RoomsDemo,
+  type CreateResult,
   type JoinResult,
   type RoomScenario,
+  type RoomView,
 } from "./RoomsDemo";
 
 const SCREENS = [
@@ -54,7 +58,8 @@ export function FlowLab() {
   const [chatError, setChatError] = useState<ChatErrorCode | "none">("none");
   const [rooms, setRooms] = useState<RoomScenario>("list");
   const [joinResult, setJoinResult] = useState<JoinResult>("wrong_password");
-  const [creating, setCreating] = useState(false);
+  const [roomView, setRoomView] = useState<RoomView>("choice");
+  const [createResult, setCreateResult] = useState<CreateResult>("ok");
   const [lockout, setLockout] = useState<Lockout | null>(null);
   const [leaveFails, setLeaveFails] = useState(false);
   const [noPassword, setNoPassword] = useState(false);
@@ -105,6 +110,20 @@ export function FlowLab() {
         )}
         {screen === "team" && (
           <>
+            <Select
+              label={d.roomView}
+              value={roomView}
+              options={ROOM_VIEWS}
+              names={d.roomViews}
+              onChange={setRoomView}
+            />
+            <Select
+              label={d.createResult}
+              value={createResult}
+              options={CREATE_RESULTS}
+              names={d.createResults}
+              onChange={setCreateResult}
+            />
             <Select
               label={d.roomsScenario}
               value={rooms}
@@ -163,7 +182,11 @@ export function FlowLab() {
         <FlowFrame
           screen={screen === "consent" ? "consent" : screen === "join" ? "workshop" : "team"}
           gate={gate}
-          width={screen === "consent" || (screen === "team" && !creating) ? "medium" : "narrow"}
+          width={
+            screen === "consent" || (screen === "team" && roomView !== "create")
+              ? "medium"
+              : "narrow"
+          }
           onRetry={() => setGate("show")}
         >
           {screen === "consent" && (
@@ -183,13 +206,13 @@ export function FlowLab() {
           )}
           {screen === "team" && (
             <RoomsDemo
+              view={roomView}
+              onViewChange={setRoomView}
               scenario={rooms}
               result={joinResult}
+              createResult={createResult}
               longNames={longNames}
-              create={creating}
-              onCreateChange={setCreating}
               busy={busy}
-              serverError={serverError}
             />
           )}
           {screen === "reveal" && (

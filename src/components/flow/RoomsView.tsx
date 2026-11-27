@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { CircleAlert, Plus, RefreshCw } from "lucide-react";
 import { he } from "@/i18n/he";
 import type { LoadStatus, RoomSummary } from "@/lib/types";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
+import { BackButton } from "./BackButton";
 import type { Lockout } from "./Lockout";
 import { RoomRow, type RoomJoinError } from "./RoomRow";
 
@@ -29,27 +31,31 @@ export interface RoomsViewProps {
   onEdit: () => void;
   /** Screen-level notice (the room is gone, the workshop closed). */
   notice: string | null;
+  /** From the empty state: no rooms yet, open the first one. */
   onNewRoom: () => void;
+  /** Back to the choice (open a new room / join one). */
+  onBack: () => void;
 }
 
-/** /team: the workshop's rooms as one sheet of rows, and "new room". */
+/** /team "join a room": the workshop's rooms as one sheet of rows; tap one to type its password. */
 export function RoomsView(props: RoomsViewProps) {
-  const { workshopName, status, rooms, stale, onRefresh, notice, onNewRoom } = props;
-  const newRoom = (
-    <Button size="lg" variant={rooms.length === 0 ? "primary" : "secondary"} onClick={onNewRoom}>
-      <Plus aria-hidden className="size-5" />
-      {he.team.newRoom}
-    </Button>
-  );
+  const { workshopName, status, rooms, stale, onRefresh, notice, onNewRoom, onBack } = props;
+  const title = useRef<HTMLHeadingElement>(null);
+  // Arrived from the choice: keyboard and screen-reader users land on the new view's title.
+  useEffect(() => title.current?.focus(), []);
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-2xl font-bold leading-tight text-ink">{he.team.title}</h1>
-          <p className="max-w-prose text-muted">{he.team.body(workshopName)}</p>
-        </div>
-        {status === "ready" && rooms.length > 0 && <div className="shrink-0">{newRoom}</div>}
+      <BackButton onClick={onBack} disabled={props.pendingId !== null} />
+      <div className="flex min-w-0 flex-col gap-2">
+        <h1
+          ref={title}
+          tabIndex={-1}
+          className="text-2xl font-bold leading-tight text-ink focus:outline-none"
+        >
+          {he.team.joinTitle}
+        </h1>
+        <p className="max-w-prose text-muted">{he.team.joinBody(workshopName)}</p>
       </div>
 
       {notice && (
@@ -88,8 +94,13 @@ export function RoomsView(props: RoomsViewProps) {
       ) : rooms.length === 0 ? (
         <EmptyState
           title={he.team.emptyTitle}
-          body={he.team.emptyBody}
-          action={newRoom}
+          body={he.team.joinEmptyBody}
+          action={
+            <Button size="lg" onClick={onNewRoom}>
+              <Plus aria-hidden className="size-5" />
+              {he.team.createOption}
+            </Button>
+          }
           className="rounded-lg border-2 border-dashed border-line"
         />
       ) : (

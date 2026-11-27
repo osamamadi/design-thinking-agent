@@ -1,12 +1,13 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { CircleAlert } from "lucide-react";
 import { he } from "@/i18n/he";
 import { MAX_TEAM_NAME_CHARS } from "@/lib/flow/body";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { PasswordField, passwordMessage } from "@/components/team/PasswordField";
+import { BackButton } from "./BackButton";
 
 export interface CreateRoomFormProps {
   /** `password` is sent exactly as typed (the server trims and normalises it). */
@@ -15,24 +16,37 @@ export interface CreateRoomFormProps {
   pending: boolean;
   /** Server error, already in Hebrew. */
   error: string | null;
-  /** `error` is about the password (`invalid_password`): shown under that field. */
-  errorOnPassword?: boolean;
+  /**
+   * Where `error` belongs: under the name (`name_taken`), under the password (`invalid_password`),
+   * or under the whole form (default).
+   */
+  errorField?: CreateRoomErrorField;
   onEdit?: () => void;
+  /** Prefills the name (dev showcase only). */
+  defaultName?: string;
 }
 
-/** "New room": the team's name and the password teammates will type to enter. */
+export type CreateRoomErrorField = "name" | "password" | "form";
+
+/** "Open a new room": the team's name and the password teammates will type to enter. */
 export function CreateRoomForm(props: CreateRoomFormProps) {
-  const { onSubmit, onBack, pending, error, errorOnPassword, onEdit } = props;
+  const { onSubmit, onBack, pending, error, errorField = "form", onEdit } = props;
   const id = useId();
   const passwordRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(props.defaultName ?? "");
   const [password, setPassword] = useState("");
   const [tried, setTried] = useState(false);
   const missing = tried && !name.trim();
-  // A server error about the password belongs under the password field, the rest under the form.
-  const passwordServerError = errorOnPassword ? error : null;
-  const formError = errorOnPassword ? null : error;
+  const nameServerError = errorField === "name" ? error : null;
+  const passwordServerError = errorField === "password" ? error : null;
+  const formError = errorField === "form" ? error : null;
+  const nameError = missing ? he.team.nameRequired : nameServerError;
+
+  // "That name is taken": put the student back in the name field to pick another.
+  useEffect(() => {
+    if (nameServerError) nameRef.current?.focus();
+  }, [nameServerError]);
 
   return (
     <form
@@ -47,16 +61,7 @@ export function CreateRoomForm(props: CreateRoomFormProps) {
         onSubmit(clean, password);
       }}
     >
-      <button
-        type="button"
-        onClick={onBack}
-        disabled={pending}
-        className="-mb-2 -ms-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-md px-2 text-sm font-medium text-muted hover:text-ink disabled:opacity-55"
-      >
-        {/* "Back" points toward the inline start: right in RTL. */}
-        <ArrowRight aria-hidden className="size-4 ltr:-scale-x-100" />
-        {he.team.backToRooms}
-      </button>
+      <BackButton onClick={onBack} disabled={pending} />
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold leading-tight text-ink">{he.team.createTitle}</h1>
         <p className="text-muted">{he.team.createBody}</p>
@@ -74,7 +79,7 @@ export function CreateRoomForm(props: CreateRoomFormProps) {
           maxLength={MAX_TEAM_NAME_CHARS}
           placeholder={he.team.namePlaceholder}
           disabled={pending}
-          aria-invalid={missing || undefined}
+          aria-invalid={nameError ? true : undefined}
           aria-describedby={`${id}-name-error`}
           onChange={(e) => {
             setName(e.target.value);
@@ -82,16 +87,19 @@ export function CreateRoomForm(props: CreateRoomFormProps) {
           }}
           className={cx(
             "min-h-12 w-full rounded-md border-2 bg-paper px-4 text-start text-base text-ink",
-            "placeholder:text-faint focus:border-primary focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/20",
-            missing ? "border-danger" : "border-line",
+            "placeholder:text-faint focus:outline-none focus-visible:ring-4",
+            nameError
+              ? "border-danger focus-visible:ring-danger/20"
+              : "border-line focus:border-primary focus-visible:ring-primary/20",
           )}
         />
         <p
           id={`${id}-name-error`}
           role="alert"
-          className={cx("text-sm text-danger", !missing && "sr-only")}
+          className={cx("flex items-start gap-1.5 text-sm text-danger", !nameError && "sr-only")}
         >
-          {missing ? he.team.nameRequired : null}
+          {nameError && <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />}
+          {nameError}
         </p>
       </div>
       <PasswordField
