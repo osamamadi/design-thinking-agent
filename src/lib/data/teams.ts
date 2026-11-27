@@ -5,7 +5,8 @@
 // Creating a room creates its project, its secret and its summary entry in the SAME transaction;
 // joining updates team.memberIds, team.members and project.memberIds together. Rules enforced
 // inside the transaction (two students racing for the last seat cannot both win): at most
-// MAX_TEAM_SIZE members, one room per workshop per student, no joins into a closed workshop.
+// MAX_TEAM_SIZE members, one room per workshop per student, no joins into a closed workshop,
+// room names unique per workshop (room-name.ts; checked against roomSummaries).
 // Every mutation also updates roomSummaries/{workshopId} (rooms.ts) in the same transaction.
 // Wrong passwords are throttled per student and workshop (throttle.ts).
 // Leaving, auto-delete and the admin move / remove live in team-membership.ts.
@@ -16,7 +17,8 @@ import { type PasswordHasher, scryptHasher, validatePassword } from "./password"
 import { paths } from "./paths";
 import { newProjectDoc } from "./projects";
 import { hashOf, readSecretHash, secretDoc } from "./room-secrets";
-import { readRooms, roomOf, upsertRoom, writeRooms } from "./rooms";
+import { isRoomNameTaken } from "./room-name";
+import { isCurrentRoomList, readRooms, roomOf, toRoomList, upsertRoom, writeRooms } from "./rooms";
 import type { DocStore, StoreTransaction } from "./store";
 import { throttled, throttleKeys } from "./throttle";
 
@@ -31,6 +33,7 @@ export type TeamErrorCode = Extract<
   | "workshop_closed"
   | "team_full"
   | "already_in_team"
+  | "name_taken"
 >;
 export type TeamResult =
   | { ok: true; team: Team }
@@ -114,6 +117,13 @@ export function createTeamRepository(
     return rows.map((row) => toTeam(row.id, row.data)).sort(byCreated);
   };
 
+  /** Names of the workshop's rooms: the summary doc (one read), else the teams themselves. */
+  const roomNames = async (workshopId: string): Promise<string[]> => {
+    const data = await store.get(paths.roomSummary(workshopId));
+    if (isCurrentRoomList(data)) return toRoomList(data).rooms.map((r) => r.name);
+    return (await listWorkshop(workshopId)).map((t) => t.name);
+  };
+
   const inWorkshop = async (uid: string, workshopId: string) =>
     (await store.list(paths.teams(), memberOf(uid))).some(
       (row) => row.data.workshopId === workshopId,
@@ -125,6 +135,7 @@ export function createTeamRepository(
       if (!password) return fail("invalid_password");
       // Cheap check before hashing (re-checked in the transaction).
       if (await inWorkshop(input.member.uid, input.workshopId)) return fail("already_in_team");
+      if (isRoomNameTaken(await roomNames(input.workshopId), input.name)) return fail("name_taken");
       const passwordHash = await hasher.hash(password);
       const teamId = makeId();
       const projectId = makeId();
@@ -139,6 +150,13 @@ export function createTeamRepository(
         }
         if (mine.some((t) => t.workshopId === input.workshopId)) return fail("already_in_team");
         const rooms = await readRooms(tx, input.workshopId);
+        if (
+          isRoomNameTaken(
+            rooms.map((r) => r.name),
+            input.name,
+          )
+        )
+          return fail("name_taken");
 
         const teamDoc = newTeamDoc(input, projectId);
         const team = toTeam(teamId, teamDoc);

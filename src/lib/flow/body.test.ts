@@ -55,6 +55,7 @@ describe("request bodies", () => {
     expect(parseTeamActionBody({ action: "delete" })).toBeNull();
     expect(FLOW_ERROR_STATUS).toMatchObject({
       team_full: 409,
+      name_taken: 409,
       not_found: 404,
       forbidden: 403,
       wrong_password: 403,
