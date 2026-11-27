@@ -1,14 +1,13 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeftRight, UserMinus } from "lucide-react";
 import { he } from "@/i18n/he";
 import type { AdminTeamRow } from "@/lib/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { cx } from "@/components/ui/cx";
 import { BigButton } from "../BigButton";
-
-const MAX = 4;
+import { RoomPicker } from "./RoomPicker";
 
 /** Same shape as the real MemberActionsProps (components/admin/RoomMembers.tsx). */
 export interface MemberActions {
@@ -34,9 +33,19 @@ export function MemberPanel({
   actions: MemberActions;
 }) {
   const others = teams.filter((t) => t.teamId !== team.teamId);
+  // A move / remove that finished takes the member (and the focused strip) away: focus the
+  // panel's heading so keyboard users stay in the panel and hear its status notice next.
+  const heading = useRef<HTMLParagraphElement>(null);
+  const count = useRef(team.members.length);
+  useEffect(() => {
+    if (team.members.length < count.current) heading.current?.focus();
+    count.current = team.members.length;
+  }, [team.members.length]);
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted">{he.admin.membersOf(team.name)}</p>
+      <p ref={heading} tabIndex={-1} className="text-sm text-muted focus:outline-none">
+        {he.admin.membersOf(team.name)}
+      </p>
       {team.members.length === 0 ? (
         <p className="text-base text-muted">{he.admin.emptyRoomNote}</p>
       ) : (
@@ -66,11 +75,32 @@ function Member(props: {
   const error = actions.error?.uid === member.uid ? actions.error.message : null;
   const busy = actions.pending !== null;
   const targetTeam = others.find((t) => t.teamId === target);
+  const strip = useRef<HTMLDivElement>(null);
+  const moveBtn = useRef<HTMLButtonElement>(null);
+  const removeBtn = useRef<HTMLButtonElement>(null);
+  // Where focus goes after the next render: the strip's question when it opens, the action
+  // button that opened it when it is cancelled (otherwise focus would fall to <body>).
+  const focusNext = useRef<"strip" | Mode | null>(null);
   const start = (next: Mode) => {
     actions.onReset?.();
     setTarget("");
+    focusNext.current = next === "idle" ? mode : "strip";
     setMode(next);
   };
+
+  useEffect(() => {
+    const f = focusNext.current;
+    if (!f) return;
+    focusNext.current = null;
+    if (f === "strip") strip.current?.querySelector<HTMLElement>("[tabindex='-1']")?.focus();
+    else (f === "remove" ? removeBtn : moveBtn).current?.focus();
+  }, [mode]);
+
+  // A failed try: the do-it button was disabled while loading (focus fell off it). Put focus on
+  // the strip's first button again, which now says "try again".
+  useEffect(() => {
+    if (error) strip.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, [error]);
 
   return (
     <li className="flex flex-col gap-3 px-4 py-4">
@@ -81,11 +111,11 @@ function Member(props: {
         </span>
         {mode === "idle" && (
           <span className="flex gap-1">
-            <SmallAction disabled={busy} onClick={() => start("move")}>
+            <SmallAction ref={moveBtn} disabled={busy} onClick={() => start("move")}>
               <ArrowLeftRight aria-hidden className="size-5" />
               {he.admin.move}
             </SmallAction>
-            <SmallAction disabled={busy} danger onClick={() => start("remove")}>
+            <SmallAction ref={removeBtn} disabled={busy} danger onClick={() => start("remove")}>
               <UserMinus aria-hidden className="size-5 rtl:-scale-x-100" />
               {he.admin.remove}
             </SmallAction>
@@ -95,39 +125,29 @@ function Member(props: {
 
       {mode === "move" && (
         <div
+          ref={strip}
           role="group"
           aria-labelledby={`${id}-move`}
           className="flex flex-col gap-3 rounded-md bg-surface-2 p-4"
         >
-          <label
+          <p
             id={`${id}-move`}
-            htmlFor={`${id}-to`}
-            className="text-base font-semibold text-ink"
+            tabIndex={-1}
+            className="text-base font-semibold text-ink focus:outline-none"
           >
             {he.admin.moveToFor(member.name)}
-          </label>
+          </p>
           {others.length === 0 ? (
             <p className="text-base text-muted">{he.admin.noOtherRooms}</p>
           ) : (
-            <select
-              id={`${id}-to`}
+            <RoomPicker
+              name={`${id}-to`}
+              labelledBy={`${id}-move`}
+              rooms={others}
               value={target}
               disabled={pending !== null}
-              onChange={(e) => setTarget(e.target.value)}
-              className="rd-field max-w-md bg-surface"
-            >
-              <option value="" disabled>
-                {he.admin.pickRoom}
-              </option>
-              {others.map((t) => {
-                const free = MAX - t.members.length;
-                return (
-                  <option key={t.teamId} value={t.teamId} disabled={free <= 0}>
-                    {he.admin.roomOption(t.name, he.admin.freeSeats(free))}
-                  </option>
-                );
-              })}
-            </select>
+              onChange={setTarget}
+            />
           )}
           {targetTeam && (
             <p className="text-base text-ink">
@@ -147,8 +167,19 @@ function Member(props: {
       )}
 
       {mode === "remove" && (
-        <div role="group" className="flex flex-col gap-3 rounded-md bg-danger-soft p-4">
-          <p className="text-base text-ink">{he.admin.removeConfirm(member.name)}</p>
+        <div
+          ref={strip}
+          role="group"
+          aria-labelledby={`${id}-remove`}
+          className="flex flex-col gap-3 rounded-md bg-danger-soft p-4"
+        >
+          <p
+            id={`${id}-remove`}
+            tabIndex={-1}
+            className="text-base text-ink focus:outline-none"
+          >
+            {he.admin.removeConfirm(member.name)}
+          </p>
           <Confirm
             doLabel={he.admin.removeDo}
             loadingLabel={he.admin.removing}
