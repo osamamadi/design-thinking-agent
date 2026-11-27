@@ -84,7 +84,8 @@ export function ChatTop(props: ChatTopProps) {
       {/* A bit wider than the conversation on laptops, so all six stages fit without scrolling. */}
       <div className="mx-auto w-full max-w-[46rem] pb-2.5 pt-2 lg:max-w-[54rem]">
         {loading ? (
-          <span className="flex gap-2 px-4">
+          // Clipped like the real strip, so the skeleton never widens the page.
+          <span className="flex gap-2 overflow-hidden px-4">
             {STAGES.map((s) => (
               <Skeleton key={s} className="h-10 w-20 shrink-0 rounded-md" />
             ))}
