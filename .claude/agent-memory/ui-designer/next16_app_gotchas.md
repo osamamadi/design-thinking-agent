@@ -16,4 +16,7 @@ metadata:
 
 - Next 16 allows only ONE `next dev` per project dir: a second one on another port exits ("Another next dev server is already running", prints the PID/port). If a teammate's server for this dir is up, use its port and do not kill it.
 
+- Worktree dev server: a node_modules JUNCTION to the main install breaks Turbopack ("Could not find the Next.js package": realpath outside root), and `--webpack` boots but has NO Tailwind (Tailwind runs only as the `@tailwindcss/turbopack` loader in next.config.ts, no PostCSS config). What worked: `robocopy <main>\node_modules <worktree>\node_modules /E /MT:32` (~1 min, gitignored), then plain `npx next dev -p 3100`.
+- Intl.RelativeTimeFormat("he") words differ between Node and Chrome ("לפני שעתיים (2)") -> hydration mismatch; render relative times only after mount (useSyncExternalStore server snapshot 0).
+
 **Why:** cost real time in Phase 1. **How to apply:** check these first when a page errors in dev or screenshots are needed. Related: [[design-tokens-workshop-wall]].

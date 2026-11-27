@@ -822,6 +822,19 @@ export const he = {
     reply_in_progress: "המלווה עדיין עונה להודעה קודמת. חכו רגע ונסו שוב.",
     daily_limit: `הצוות שלכם השתמש היום בכל ${DAILY_REPLY_LIMIT} התשובות של המלווה. נתראה מחר.`,
   },
+  /** Redesign mocks (/dev/redesign): only copy that has no key elsewhere yet. Phase B may move it. */
+  redesign: {
+    join: {
+      foundTitle: "מצאנו את הסדנה",
+      foundBody: "זו הסדנה שלכם? אם כן, בוחרים עכשיו את החדר של הצוות.",
+      foundCode: "לפי הקוד",
+      foundConfirm: "כן, זו הסדנה שלנו",
+      foundOther: "הקלדת קוד אחר",
+    },
+    admin: {
+      tabsLabel: "אזורי הסדנה",
+    },
+  },
 } as const;
 
 export type Strings = typeof he;
