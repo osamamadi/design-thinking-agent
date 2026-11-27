@@ -10,6 +10,9 @@ import { Confirm } from "./MemberPanel";
 
 type Step = "edit" | "confirm" | "done";
 
+/** "aB3dEf9h" -> ["aB3d", "Ef9h"]: the shown-once password in groups of four. */
+const groups = (pw: string) => pw.match(/.{1,4}/gu) ?? [];
+
 /**
  * Reset a room password: type one or generate one -> confirm in an inline strip -> the new
  * password is shown ONCE, large, on a taped post-it, with copy. Closing forgets it.
@@ -63,12 +66,19 @@ export function PasswordPanel({
         className="flex flex-col items-start gap-4 focus:outline-none"
       >
         <p className="text-base font-semibold text-ink">{he.admin.resetDone(teamName)}</p>
-        <p
+        {/* Groups of four that never break inside; a line can wrap only between groups, so even
+            a long typed password stays readable at 375px. No spaces in the DOM: a selection or
+            copy gives the password exactly. */}
+        <bdi
           dir="ltr"
-          className="rd-note rd-tape rd-tilt-a mt-2 select-all px-6 pb-4 pt-6 text-4xl font-bold tracking-wide break-anywhere"
+          className="rd-note rd-tape rd-tilt-a mt-2 flex max-w-full select-all flex-wrap gap-x-3 px-5 pb-4 pt-6 font-mono text-3xl font-bold sm:px-6 sm:text-4xl"
         >
-          {password.trim()}
-        </p>
+          {groups(password.trim()).map((g, i) => (
+            <span key={i} className="whitespace-pre">
+              {g}
+            </span>
+          ))}
+        </bdi>
         <p className="text-base text-muted">{he.admin.resetOnce}</p>
         {copied === "failed" && (
           <p role="alert" className="text-base text-danger">

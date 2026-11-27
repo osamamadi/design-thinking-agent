@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { ArrowLeftRight, UserMinus } from "lucide-react";
 import { he } from "@/i18n/he";
 import type { AdminTeamRow } from "@/lib/types";
@@ -173,11 +173,7 @@ function Member(props: {
           aria-labelledby={`${id}-remove`}
           className="flex flex-col gap-3 rounded-md bg-danger-soft p-4"
         >
-          <p
-            id={`${id}-remove`}
-            tabIndex={-1}
-            className="text-base text-ink focus:outline-none"
-          >
+          <p id={`${id}-remove`} tabIndex={-1} className="text-base text-ink focus:outline-none">
             {he.admin.removeConfirm(member.name)}
           </p>
           <Confirm
@@ -201,7 +197,14 @@ function Member(props: {
   );
 }
 
-function SmallAction(props: {
+function SmallAction({
+  ref,
+  children,
+  onClick,
+  disabled,
+  danger,
+}: {
+  ref?: Ref<HTMLButtonElement>;
   children: React.ReactNode;
   onClick: () => void;
   disabled?: boolean;
@@ -209,15 +212,16 @@ function SmallAction(props: {
 }) {
   return (
     <button
+      ref={ref}
       type="button"
-      disabled={props.disabled}
-      onClick={props.onClick}
+      disabled={disabled}
+      onClick={onClick}
       className={cx(
         "inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-base font-medium disabled:opacity-55",
-        props.danger ? "text-danger hover:bg-danger-soft" : "text-ink hover:bg-surface-2",
+        danger ? "text-danger hover:bg-danger-soft" : "text-ink hover:bg-surface-2",
       )}
     >
-      {props.children}
+      {children}
     </button>
   );
 }
