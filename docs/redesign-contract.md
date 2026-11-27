@@ -106,3 +106,34 @@ screen and state, plus the tab icon page in light and dark.
 3. Works RTL, 375px and 1280px, light and dark; AA contrast; visible focus; reduced motion respected.
 4. Hebrew workshop name renders in correct order on join, rooms and admin.
 5. typecheck, lint, tests green; no change outside the owned files.
+
+---
+
+## Update 1 (after the first review, decided by the lecturer)
+
+### Mock changes (ui-designer, now)
+1. **Admin mock gets the per-row room controls**, designed in the same look: on each team row, (a) move a member to
+   another room, (b) remove a member from the room, (c) reset the room password. The real behaviour lives in
+   `components/admin/RoomMembers.tsx`, `RoomPasswordReset.tsx`, `TeamsTable.tsx`, `teams-cells.tsx`; read them and
+   keep every state they have: row expanded (one panel at a time: members OR password), a full target room disabled
+   in the move list, destructive confirm as an inline strip (not a modal), generate-password then confirm then the new
+   password shown once with a copy button, loading / error per action. Mock only: no server calls. Works at 375px
+   (stacked rows) and 1280px, light + dark, RTL, keyboard (expand with Enter/Space, `aria-expanded`, focus ring).
+2. **Fix `/dev/redesign/icon` clipping at 375px** (tab strips cut on the left; the grid item needs `min-w-0`).
+3. Keep the "found workshop" step on `join`.
+4. Skills: `frontend-design` only. Do not use `theme-factory`.
+
+### Phase B requirements (apply to the real screens, only after the lecturer approves the mocks)
+- **"Found workshop" step is kept.** It needs a logic change, so it is a `developer` task, not look-only:
+  - the lookup goes through the SAME wrong-code throttle (lockout / attempt counting) as the real join call, with
+    no separate or weaker path; a wrong code counts like a wrong code in the join flow;
+  - it returns ONLY the workshop name (no id, no join code, no status, no member or room data, no creator);
+  - joining still happens only on the confirm button, through the existing join call;
+  - tests: throttle shared and enforced, response shape is exactly `{ name }`, wrong/malformed code gives the same
+    generic answer as the join call, nothing else leaks (extend the existing flow tests, e.g. `password-leak.test.ts` style).
+  The contract for this endpoint is written before Phase B starts (developer owns `src/app/api/**`, `src/lib/flow/**`).
+- **QA for Phase B must also cover keyboard use and reduced motion** (not just the smoke check): tab order and visible
+  focus on every screen, Enter/Space/Escape/arrow behaviour (admin tabs, row expanders, popovers, Our Work panel and
+  sheet, password show/hide), no keyboard trap, focus returns when a panel closes; and with `prefers-reduced-motion:
+  reduce` the drifting notes STOP (verify by sampling positions over time), and no other looping animation remains.
+- Admin row controls (move, remove, reset password) keep their real logic unchanged in Phase B.
