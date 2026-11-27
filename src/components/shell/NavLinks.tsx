@@ -24,7 +24,7 @@ export function itemsFor(role: UserRole): Item[] {
   if (role === "admin") {
     // Home IS the admin page, so one item (with sub-paths) instead of two links to /admin.
     return [
-      { href: homeHref(role), label: he.shell.home, icon: House, prefix: true },
+      { href: homeHref(role), label: he.shell.admin, icon: House, prefix: true },
       { href: "/settings", label: he.shell.settings, icon: Settings },
     ];
   }

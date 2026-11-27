@@ -158,13 +158,7 @@ interface CreateError {
   field: CreateRoomErrorField;
 }
 
-/**
- * `name_taken` (the workshop already has a room with this name) joins FlowErrorCode on the
- * developer track; the wider union keeps this file typechecking before and after that lands.
- */
-type CreateErrorCode = FlowErrorCode | "name_taken";
-
-function createErrorFor(code: CreateErrorCode): CreateError {
+function createErrorFor(code: FlowErrorCode): CreateError {
   if (code === "name_taken") return { message: he.team.nameTaken, field: "name" };
   if (code === "invalid_password") return { message: teamError(code), field: "password" };
   return { message: teamError(code), field: "form" };
