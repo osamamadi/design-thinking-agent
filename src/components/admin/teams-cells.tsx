@@ -71,9 +71,17 @@ export function Persona({ saved }: { saved: boolean }) {
   );
 }
 
-export function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+export function Fact({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
+    <div className={cx("flex min-w-0 flex-col gap-0.5", className)}>
       <dt className="text-xs text-faint">{label}</dt>
       <dd>{children}</dd>
     </div>

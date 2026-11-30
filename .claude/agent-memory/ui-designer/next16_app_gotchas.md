@@ -23,7 +23,9 @@ metadata:
 - `<bdi dir="ltr"><kbd>` around key names fixes scrambled "Enter ... Shift+Enter" hints in RTL; one Hebrew string with Latin keys does not.
 
 - The Write tool turns ` `/` ` (and some control escapes) inside source text into the literal characters -> "Unterminated regular expression". After writing such regexes, re-escape with a scratch node script (iterate code points, rewrite as \uXXXX).
-- A worktree has no .env.local, so the root Firebase provider crashes every page ("auth/invalid-api-key"). Start `next dev` with placeholder NEXT_PUBLIC_FIREBASE_* env vars in the shell (never copy/read .env.local). The built-in browser pane CAN open localhost:3012 here.
 - eslint `react-hooks/static-components` flags `const Icon = pick(c); <Icon/>`; use `createElement(pick(c), props)`.
+- Worktree dev server has no .env.local (never read it): the root AuthProvider throws auth/invalid-api-key and every page errors. Start `next dev` with dummy NEXT_PUBLIC_FIREBASE_* values (project id demo-dta) to view /dev labs. The built-in browser pane CAN open localhost here. Theme in labs follows the ThemeToggle (data-theme), not emulated prefers-color-scheme.
+- Never edit CRLF files with PowerShell Get/Set-Content -Raw replace: multi-line matches fail and PS 5.1 `-Encoding utf8` adds a BOM. Use the Edit tool.
+- eslint react-hooks/set-state-in-effect: sync state to a changing prop by "adjust during render" (`const [seen,setSeen]=useState(prop); if (prop!==seen){setSeen(prop); setX(...)}`).
 
 **Why:** cost real time in Phase 1. **How to apply:** check these first when a page errors in dev or screenshots are needed. Related: [[design-tokens-workshop-wall]].

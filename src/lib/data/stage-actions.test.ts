@@ -52,7 +52,14 @@ describe("runStageAction", () => {
       artifacts: { persona },
     });
     expect(after.stageHistory).toEqual([
-      { from: "empathy", to: "define", at: 100, initiatedBy: "agent", messagesInStage: 10 },
+      {
+        from: "empathy",
+        to: "define",
+        at: 100,
+        initiatedBy: "agent",
+        briefVersionId: null,
+        messagesInStage: 10,
+      },
     ]);
 
     expect((await act(store, body, 200)).result).toEqual({ ok: true, stage: "define" });

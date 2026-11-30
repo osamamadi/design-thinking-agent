@@ -72,12 +72,14 @@ export function applyToolCalls(
   const effects: ToolEffects = {};
   const applied: ValidToolCall[] = [];
   for (const call of valid.filter((c) => c.name === "record_evidence")) {
-    if (state.evidence || effects.evidence) {
+    // Evidence from the brief may be replaced by the students' own words; chat evidence may not.
+    const fromChat = state.evidence !== null && state.evidence.origin !== "brief";
+    if (fromChat || effects.evidence) {
       ignored.push({ name: call.name, reason: "evidence already recorded" });
     } else if (!studentGaveSource(context.recentStudentTexts)) {
       ignored.push({ name: call.name, reason: "no student message names a source" });
     } else {
-      effects.evidence = { source: call.source, recordedAt: now };
+      effects.evidence = { source: call.source, recordedAt: now, origin: "chat" };
       applied.push(call);
     }
   }

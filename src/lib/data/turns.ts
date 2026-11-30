@@ -44,6 +44,10 @@ export interface CompleteTurnInput {
   recentStudentTexts?: readonly string[];
   /** The same messages with their authors (team ideas get the author's first name). */
   recentStudentMessages?: readonly StudentText[];
+  /** The brief version the reply's prompt was built with (null = none). */
+  briefVersionId?: string | null;
+  /** The prompt told the companion to ask the brief origin question (src/lib/brief/origin.ts). */
+  originQuestionDue?: boolean;
 }
 
 export interface CompleteTurnResult {
@@ -116,7 +120,13 @@ export async function completeTurn(
 
     tx.set(
       paths.message(ref, replyId),
-      companionMessageDoc({ id: replyId, text: input.companionText, status: input.status, now }),
+      companionMessageDoc({
+        id: replyId,
+        text: input.companionText,
+        status: input.status,
+        now,
+        briefVersionId: input.briefVersionId ?? null,
+      }),
     );
     tx.set(studentPath, { counted: true }, { merge: true });
 
@@ -147,7 +157,21 @@ export async function completeTurn(
     if (effects.shortcutRequests !== undefined) {
       projectUpdate.shortcutRequests = effects.shortcutRequests;
     }
+    // The origin question is asked once: only a complete reply whose prompt asked for it counts.
+    const originAsked =
+      input.originQuestionDue === true &&
+      input.status === "complete" &&
+      project.briefOriginAskedAt === null;
+    if (originAsked) projectUpdate.briefOriginAskedAt = now;
     tx.set(projectPath, projectUpdate, { merge: true });
+    if (originAsked) {
+      writeEvent(tx, ref, eventIds.briefOriginAsked(replyId), {
+        type: "brief_origin_asked",
+        at: now,
+        authorUid: null,
+        data: { briefVersionId: input.briefVersionId ?? "", stage: project.stage },
+      });
+    }
 
     // Only a complete reply uses the team's daily allowance (once per student message).
     if (teamPath && teamData && input.status === "complete") {

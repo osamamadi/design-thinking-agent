@@ -2,6 +2,7 @@
 import {
   STAGES,
   type Artifacts,
+  type BriefPointer,
   type Project,
   type PendingTransition,
   type StageHistoryEntry,
@@ -107,11 +108,12 @@ export interface StageChange {
  * `completedStages`; back trims it to the stages before the target.
  */
 export function applyTransition(
-  state: StageState,
+  state: StageState & { brief?: BriefPointer | null },
   to: StageId,
   initiatedBy: StageInitiator,
   now: number,
 ): StageChange {
+  const briefVersionId = state.brief?.versionId ?? null;
   const forward = isEarlier(state.stage, to);
   const completed = forward
     ? [...new Set([...state.completedStages, state.stage])]
@@ -121,7 +123,14 @@ export function applyTransition(
     stageEnteredAt: now,
     stageHistory: [
       ...state.stageHistory,
-      { from: state.stage, to, at: now, initiatedBy, messagesInStage: state.messagesInStage },
+      {
+        from: state.stage,
+        to,
+        at: now,
+        initiatedBy,
+        briefVersionId,
+        messagesInStage: state.messagesInStage,
+      },
     ],
     completedStages: STAGES.filter((s) => completed.includes(s)),
     questionsAnsweredInStage: 0,

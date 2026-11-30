@@ -84,6 +84,8 @@ export async function beginTurn(store: DocStore, input: BeginTurnInput): Promise
         now,
         authorUid: uid,
         authorName: input.authorName,
+        // The brief pointer at the moment the message is saved (same snapshot as the prompt).
+        briefVersionId: project.brief?.versionId ?? null,
       });
       tx.set(studentPath, doc);
       student = toMessage(input.messageId, doc);
@@ -109,6 +111,7 @@ function writeMessageEvents(tx: StoreTransaction, project: Project, input: Begin
       length,
       pasted: input.pasted,
       pastedLength: input.pasted ? Math.min(length, Math.max(0, input.pastedLength)) : 0,
+      briefVersionId: project.brief?.versionId ?? "",
     },
   });
   const last = project.memberActivity[uid];
