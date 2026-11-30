@@ -22,4 +22,8 @@ metadata:
 - sr-only spans (position:absolute) inside an overflow-x scroller escape it when the scroller is not positioned; under a `backdrop-blur` header they widened the whole page (blank 375 screenshot, scrollWidth 775). Give scrollers `relative`.
 - `<bdi dir="ltr"><kbd>` around key names fixes scrambled "Enter ... Shift+Enter" hints in RTL; one Hebrew string with Latin keys does not.
 
+- The Write tool turns ` `/` ` (and some control escapes) inside source text into the literal characters -> "Unterminated regular expression". After writing such regexes, re-escape with a scratch node script (iterate code points, rewrite as \uXXXX).
+- A worktree has no .env.local, so the root Firebase provider crashes every page ("auth/invalid-api-key"). Start `next dev` with placeholder NEXT_PUBLIC_FIREBASE_* env vars in the shell (never copy/read .env.local). The built-in browser pane CAN open localhost:3012 here.
+- eslint `react-hooks/static-components` flags `const Icon = pick(c); <Icon/>`; use `createElement(pick(c), props)`.
+
 **Why:** cost real time in Phase 1. **How to apply:** check these first when a page errors in dev or screenshots are needed. Related: [[design-tokens-workshop-wall]].
