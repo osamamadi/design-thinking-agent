@@ -37,8 +37,8 @@ Nothing from `phase-5` has been deployed, and the new Firestore rules have not b
 
 - **JSON wireframes** ([contract](docs/wireframe-contract.md)): validator, renderer, editor and `/dev/wireframe`, on
   branch `worktree-agent-a9772edd75c93c729`. First full QA **failed** (4 medium and 10 low defects; the 5
-  acceptance criteria passed). Layout and right-to-left fixes are committed; logic fixes are being made. It still
-  needs a second QA and a merge into `phase-5`. Saving wireframes and the companion tool come in Phase 10.
+  acceptance criteria passed). Layout, right-to-left and logic fixes are now committed there (repair round 1 of 3). It
+  still needs a second QA and a merge into `phase-5`. Saving wireframes and the companion tool come in Phase 10.
 
 ### How to run what is on `phase-5`
 
@@ -46,7 +46,8 @@ Nothing from `phase-5` has been deployed, and the new Firestore rules have not b
   `/dev/artifacts`, `/dev/admin`, `/dev/flow`, `/dev/gamification`, `/dev/redesign`.
 - `npm run test:rules` runs the Firestore rules tests in the local emulator (needs Java 21; never touches the real
   project). On the current Windows machine it fails unless Java is given a suitable temp folder
-  (`JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<folder>`). A fix so no setup is needed is being made.
+  (`JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<folder>`, a folder outside `%LOCALAPPDATA%`). A fix that needs no
+  setup is committed on the wireframe branch and arrives when that branch is merged.
 - **Local development writes to the real Firebase project.** Use a test workshop.
 - **While Gemini is on the free tier, type only made-up data.** Google may use free-tier content and have people
   review it. Do not put real students or real customer information in, locally or on the deployed site.
