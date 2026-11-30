@@ -4,8 +4,9 @@
 // transaction deletes the team doc, the project doc, EVERY doc of the project's `events`
 // subcollection (Firestore never deletes subcollections by itself) and the room's
 // roomSecrets doc. A room with at least one
-// message is never deleted automatically (it stays with 0/4).
+// message, or with a saved project brief, is never deleted automatically (it stays with 0/4).
 import type { Team, TeamMember } from "@/lib/types";
+import { toBriefPointer } from "./convert-brief";
 import { toTeam } from "./convert-team";
 import { paths } from "./paths";
 import { dropRoom, readRooms, roomOf, upsertRoom, writeRooms } from "./rooms";
@@ -51,13 +52,16 @@ async function readRemoval(tx: StoreTransaction, team: Team, uid: string): Promi
     members: team.members.filter((m) => m.uid !== uid),
   };
   const ref = { projectId: team.projectId };
-  const projectExists = team.projectId ? Boolean(await tx.get(paths.project(ref))) : false;
+  const projectData = team.projectId ? await tx.get(paths.project(ref)) : null;
+  const projectExists = Boolean(projectData);
   let deleteRoom = false;
   let eventIds: string[] = [];
   if (remaining.memberIds.length === 0) {
+    // A saved brief is the team's work too: such a room is kept, like a room with messages.
+    const hasBrief = projectData !== null && toBriefPointer(projectData.brief) !== null;
     const hasMessages =
       projectExists && (await tx.list(paths.messages(ref), { limit: 1 })).length > 0;
-    if (!hasMessages) {
+    if (!hasMessages && !hasBrief) {
       deleteRoom = true;
       if (projectExists) eventIds = (await tx.list(paths.events(ref))).map((row) => row.id);
     }

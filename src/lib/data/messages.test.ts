@@ -42,6 +42,7 @@ describe("message repository (in-memory store)", () => {
       text: "שלום",
       createdAt: 1000,
       status: "complete",
+      briefVersionId: null,
       authorUid: "u1",
       authorName: "Dana",
     });

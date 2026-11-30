@@ -12,6 +12,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-dta \"vitest run --config vitest.rules.config.ts\"",
     "evals": "vitest run --config vitest.evals.config.ts evals/empathy",
     "evals:dry": "vitest run --config vitest.evals.config.ts --mode dry",
     "evals:phase4": "vitest run --config vitest.evals.config.ts evals/phase4"

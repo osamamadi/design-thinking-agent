@@ -134,7 +134,14 @@ describe("applyTransition", () => {
       stage: "define",
       stageEnteredAt: 500,
       stageHistory: [
-        { from: "empathy", to: "define", at: 500, initiatedBy: "agent", messagesInStage: 8 },
+        {
+          from: "empathy",
+          to: "define",
+          at: 500,
+          initiatedBy: "agent",
+          briefVersionId: null,
+          messagesInStage: 8,
+        },
       ],
       completedStages: ["empathy"],
       questionsAnsweredInStage: 0,
@@ -161,8 +168,12 @@ describe("applyTransition", () => {
       to: "empathy",
       at: 900,
       initiatedBy: "student",
+      briefVersionId: null,
       messagesInStage: 4,
     });
     expect(applyTransition(state, "define", "student", 900).completedStages).toEqual(["empathy"]);
+    const pointer = { versionId: "v3", versionNumber: 3, savedAt: 1, qualifies: true };
+    const withBrief = applyTransition({ ...state, brief: pointer }, "define", "student", 900);
+    expect(withBrief.stageHistory.at(-1)?.briefVersionId).toBe("v3");
   });
 });

@@ -13,6 +13,8 @@ export interface StudentMessageInput {
   /** The team member who wrote it (shown to the team, used as `[Name]:` in the model history). */
   authorUid: string;
   authorName: string;
+  /** The brief version in use when the message is saved; absent = none. */
+  briefVersionId?: string | null;
 }
 
 export interface CompanionMessageInput {
@@ -20,6 +22,8 @@ export interface CompanionMessageInput {
   text: string;
   status: PersistedMessageStatus;
   now: number;
+  /** The brief version its prompt was built with; absent = none. */
+  briefVersionId?: string | null;
 }
 
 export interface MessageRepository {
@@ -47,11 +51,18 @@ export function studentMessageDoc(input: StudentMessageInput) {
     status: "complete",
     authorUid: input.authorUid,
     authorName: input.authorName,
+    briefVersionId: input.briefVersionId ?? null,
   };
 }
 
 export function companionMessageDoc(input: CompanionMessageInput) {
-  return { role: "companion", text: input.text, createdAt: input.now, status: input.status };
+  return {
+    role: "companion",
+    text: input.text,
+    createdAt: input.now,
+    status: input.status,
+    briefVersionId: input.briefVersionId ?? null,
+  };
 }
 
 export function createMessageRepository(store: DocStore): MessageRepository {

@@ -75,8 +75,21 @@ describe("firestore.rules", () => {
         "/throttles/{key}",
         `/${paths.teams()}/{teamId}`,
         `/${paths.projects()}/{projectId}`,
+        `/${paths.briefs()}/{projectId}`,
       ].sort(),
     );
+  });
+
+  it("briefs and their versions are closed to every client (server only)", () => {
+    const briefs = `/${paths.brief({ projectId: "{projectId}" })}`;
+    expect(block(briefs).allows).toEqual(["allow read, write: if false"]);
+    expect(block(briefs).children.map((c) => c.path)).toEqual(["/versions/{versionId}"]);
+    expect(block(briefs, "/versions/{versionId}").allows).toEqual(["allow read, write: if false"]);
+    expect(block(briefs, "/versions/{versionId}").children).toEqual([]);
+    expect(paths.briefVersion({ projectId: "p" }, "v")).toBe("briefs/p/versions/v");
+    // Nothing else names the collection, so no other rule can open it.
+    const named = allBlocks(documents ?? root).filter((b) => b.path.includes("briefs"));
+    expect(named.map((b) => b.path)).toEqual([briefs]);
   });
 
   it("users: own doc only, create in the newUserDoc shape, update onboardingCompleted only", () => {
