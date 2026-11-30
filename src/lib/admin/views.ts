@@ -77,6 +77,7 @@ async function teamRow(store: DocStore, team: Team): Promise<AdminTeamRow> {
     shortcutRequests: project?.shortcutRequests ?? 0,
     lastActivityAt: lastActivityOf(team, messages),
     hasPersona: Boolean(project?.artifacts.persona),
+    basedOnRealData: project?.brief?.qualifies === true,
   };
 }
 
@@ -125,5 +126,7 @@ export async function buildTeamDetail(
     },
     messages,
     events,
+    // Phase 5: the developer loads the current brief here.
+    brief: null,
   };
 }

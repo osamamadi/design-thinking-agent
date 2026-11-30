@@ -37,6 +37,8 @@ const ICONS: Record<EventType, LucideIcon> = {
   transition_declined: ThumbsDown,
   shortcut_request: Hand,
   artifact_saved: Save,
+  brief_saved: Clipboard,
+  brief_origin_asked: Lightbulb,
   session_start: PlayCircle,
 };
 

@@ -31,6 +31,10 @@ describe("toProject", () => {
       xp: 6,
       replyInProgress: null,
       memberActivity: {},
+
+      brief: null,
+
+      briefOriginAskedAt: null,
     });
   });
 

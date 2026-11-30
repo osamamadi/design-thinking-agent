@@ -126,6 +126,9 @@ export function toProject(id: string, data: DocData): Project {
     xp: num(data.xp),
     replyInProgress: toReplyInProgress(data.replyInProgress),
     memberActivity: toMemberActivity(data.memberActivity),
+    // Phase 5: the developer reads the stored pointer here.
+    brief: null,
+    briefOriginAskedAt: null,
   };
 }
 

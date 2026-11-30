@@ -61,6 +61,8 @@ export function mockProject(answeringUid: string | null): Project {
       ? { messageId: "m-x", authorUid: answeringUid, startedAt: min(41) }
       : null,
     memberActivity: {},
+    brief: null,
+    briefOriginAskedAt: null,
   };
 }
 

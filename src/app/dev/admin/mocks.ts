@@ -68,6 +68,7 @@ const row = (
   shortcutRequests,
   lastActivityAt: min(-minutesAgo),
   hasPersona,
+  basedOnRealData: hasPersona,
 });
 
 export function workshopDetail(long: boolean, empty: boolean): AdminWorkshopDetail {
@@ -267,5 +268,6 @@ export function teamDetail(long: boolean, empty: boolean): AdminTeamDetail {
     },
     messages: empty ? [] : MESSAGES,
     events: empty ? [] : EVENTS,
+    brief: null,
   };
 }

@@ -2,6 +2,10 @@
 // logic track (see docs/phase-1-contract.md). Change it only through the Team Lead.
 // All timestamps are epoch milliseconds; the data layer converts Firestore Timestamps.
 
+// Project Brief (Phase 5, docs/phase-5-contract.md).
+import type { Brief, BriefPointer } from "./brief/types";
+export * from "./brief/types";
+
 export const STAGES = [
   "empathy",
   "define",
@@ -65,6 +69,8 @@ export interface StageHistoryEntry {
   to: StageId;
   at: number;
   initiatedBy: StageInitiator;
+  /** The brief version in use at this move; null / absent = none. */
+  briefVersionId?: string | null;
   /** Messages (student + companion) exchanged in `from` before leaving it. */
   messagesInStage: number;
 }
@@ -153,6 +159,8 @@ export type EvidenceSource = (typeof EVIDENCE_SOURCES)[number];
 export interface EvidenceRecord {
   source: EvidenceSource;
   recordedAt: number;
+  /** Where the record came from; absent (older data) = "chat". */
+  origin?: "chat" | "brief";
 }
 
 /** The companion suggested moving on; waits for the student to confirm or dismiss. */
@@ -242,6 +250,10 @@ export interface Project {
   replyInProgress: ReplyInProgress | null;
   /** uid -> epoch ms of that member's latest student message (for `session_start` events). */
   memberActivity: Record<string, number>;
+  /** Pointer to the saved brief (its text is server-only); null = no brief. */
+  brief: BriefPointer | null;
+  /** When the companion was told to ask the brief origin question; null = not yet. */
+  briefOriginAskedAt: number | null;
 }
 
 // ---- Research events (Step 6) ----
@@ -254,6 +266,8 @@ export const EVENT_TYPES = [
   "shortcut_request",
   "artifact_saved",
   "session_start",
+  "brief_saved",
+  "brief_origin_asked",
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
@@ -279,6 +293,8 @@ export interface Message {
   text: string;
   createdAt: number;
   status: PersistedMessageStatus;
+  /** The brief version in use for this message; null / absent = none. */
+  briefVersionId?: string | null;
   /** Student messages only. */
   authorUid?: string;
   authorName?: string;
@@ -515,6 +531,8 @@ export interface AdminTeamRow {
   /** Epoch ms of the latest message, or the team's createdAt when it has none. */
   lastActivityAt: number;
   hasPersona: boolean;
+  /** The team has a brief with a real source and at least one quote or finding. */
+  basedOnRealData: boolean;
 }
 
 export interface AdminWorkshopDetail {
@@ -536,6 +554,7 @@ export interface AdminTeamDetail {
   >;
   messages: Message[]; // oldest first, with authors
   events: ProjectEvent[]; // oldest first
+  brief: Brief | null;
 }
 
 export type AdminErrorCode =

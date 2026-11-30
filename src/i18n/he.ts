@@ -655,6 +655,8 @@ export const he = {
       shortcut_request: "בקשת קיצור דרך",
       artifact_saved: "תוצר נשמר",
       session_start: "תחילת מפגש",
+      brief_saved: "תקציר הפרויקט נשמר",
+      brief_origin_asked: "המלווה שאל על מקור הממצא",
     },
     eventData: {
       inStage: (label: string) => `בשלב ${label}`,
