@@ -1,0 +1,171 @@
+"use client";
+
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { wf } from "@/i18n/wireframe.he";
+import { Button } from "@/components/ui/Button";
+import { cx } from "@/components/ui/cx";
+import { findComponent, movablePlace } from "@/lib/wireframe/ops";
+import { validateWireframe } from "@/lib/wireframe/schema";
+import type { WireframeSpec } from "@/lib/wireframe/types";
+import { EditorField } from "./EditorField";
+import { EditorList, type MoveKey } from "./EditorList";
+import { nameOf } from "./editorModel";
+import { useWireframeDraft } from "./useWireframeDraft";
+import { WireframeView } from "./WireframeView";
+import { WireframeInvalid } from "./WireframeStates";
+
+export interface WireframeEditorProps {
+  spec: WireframeSpec;
+  /** Gets a validated spec. Pass a new `spec` after saving to start from it. */
+  onSave: (spec: WireframeSpec) => void;
+  saving?: boolean;
+  /** Shown above the save button when the last save failed. */
+  error?: string;
+}
+
+const PANES = ["edit", "preview"] as const;
+type Pane = (typeof PANES)[number];
+
+/**
+ * Edit the texts and the order of a wireframe, with a live sketch beside it (from lg) or behind
+ * a two-way switch (below lg). Reorder with up/down buttons; focus stays on the moved item and
+ * the new place is announced. Save is enabled only when something changed and all is valid.
+ */
+export function WireframeEditor({ spec, onSave, saving, error }: WireframeEditorProps) {
+  // Memoised: the draft resets whenever this object changes.
+  const valid = useMemo(() => validateWireframe(spec), [spec]);
+  if (!valid.ok) return <WireframeInvalid />;
+  return <Editor spec={valid.spec} onSave={onSave} saving={saving} error={error} />;
+}
+
+function Editor({ spec, onSave, saving, error }: WireframeEditorProps) {
+  const draft = useWireframeDraft(spec);
+  const titleId = useId();
+  const [pane, setPane] = useState<Pane>("edit");
+  const [announce, setAnnounce] = useState("");
+  const buttons = useRef(new Map<MoveKey, HTMLButtonElement>());
+  const [focusAfterMove, setFocusAfterMove] = useState<{ id: string; dir: -1 | 1 } | null>(null);
+
+  // After a move React re-orders the slips; put focus back on the same button of the moved item,
+  // or on its other button when it reached the end of the list.
+  useEffect(() => {
+    if (!focusAfterMove) return;
+    const { id, dir } = focusAfterMove;
+    const same = buttons.current.get(`${id}:${dir}`);
+    const other = buttons.current.get(`${id}:${dir === 1 ? -1 : 1}`);
+    (same && !same.disabled ? same : other)?.focus();
+  }, [focusAfterMove]);
+
+  const move = (id: string, dir: -1 | 1) => {
+    const next = draft.move(id, dir);
+    if (!next) return;
+    const found = findComponent(next, id);
+    const { place, total } = movablePlace(next, id);
+    if (found) setAnnounce(wf.editor.moved(nameOf(found.component), place, total));
+    setFocusAfterMove({ id, dir });
+  };
+
+  const save = () => {
+    const result = validateWireframe(draft.spec);
+    if (result.ok) onSave(result.spec);
+  };
+
+  const status = draft.hasErrors
+    ? wf.editor.fixFirst
+    : draft.dirty
+      ? wf.editor.unsaved
+      : wf.editor.noChanges;
+
+  return (
+    <section aria-labelledby={titleId} dir="rtl" className="flex min-w-0 flex-col gap-4">
+      <header className="flex flex-col gap-1">
+        <h2 id={titleId} className="text-xl font-semibold text-ink">
+          {wf.editor.heading}
+        </h2>
+        <p className="text-sm text-muted">{wf.editor.hint}</p>
+      </header>
+
+      {/* Below lg the sketch and the form share the space: a two-way switch. */}
+      <div className="flex gap-1 self-start rounded-md bg-surface-2 p-1 lg:hidden">
+        {PANES.map((p) => (
+          <button
+            key={p}
+            type="button"
+            aria-pressed={pane === p}
+            onClick={() => setPane(p)}
+            className={cx(
+              "min-h-11 rounded-sm px-4 text-sm font-medium transition-colors",
+              pane === p ? "bg-surface text-ink shadow-1" : "text-muted hover:text-ink",
+            )}
+          >
+            {p === "edit" ? wf.editor.editTab : wf.editor.previewTab}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] lg:items-start">
+        <div className={cx("min-w-0 flex-col", pane === "edit" ? "flex" : "hidden lg:flex")}>
+          <div className="rounded-lg border border-line bg-surface px-4 shadow-1">
+            <div className="border-b border-line py-4">
+              <EditorField
+                label={wf.fields.title}
+                max={60}
+                value={draft.value({ kind: "title" })}
+                error={draft.errors.title}
+                onChange={(t) => draft.edit({ kind: "title" }, t)}
+              />
+            </div>
+            <EditorList
+              spec={draft.spec}
+              value={draft.value}
+              errors={draft.errors}
+              onEdit={draft.edit}
+              onMove={move}
+              buttonRef={(key, el) => {
+                if (el) buttons.current.set(key, el);
+                else buttons.current.delete(key);
+              }}
+            />
+          </div>
+        </div>
+
+        <aside
+          aria-label={wf.editor.preview}
+          className={cx(
+            "min-w-0 flex-col gap-2 lg:sticky lg:top-4",
+            pane === "preview" ? "flex" : "hidden lg:flex",
+          )}
+        >
+          <WireframeView spec={draft.spec} />
+        </aside>
+      </div>
+
+      <p role="status" aria-live="polite" className="sr-only">
+        {announce}
+      </p>
+
+      <div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-2 border-t border-line bg-paper/95 px-1 pt-3 pb-4 backdrop-blur-sm">
+        {error && (
+          <p role="alert" className="rounded-sm bg-danger-soft px-3 py-2 text-sm text-ink">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button
+            variant="primary"
+            onClick={save}
+            disabled={!draft.canSave}
+            loading={saving}
+            loadingLabel={wf.editor.saving}
+          >
+            {wf.editor.save}
+          </Button>
+          <Button variant="ghost" onClick={draft.discard} disabled={!draft.dirty || saving}>
+            {wf.editor.discard}
+          </Button>
+          <p className={cx("text-sm", draft.hasErrors ? "text-danger" : "text-muted")}>{status}</p>
+        </div>
+      </div>
+    </section>
+  );
+}
