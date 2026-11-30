@@ -147,6 +147,8 @@ The first sign-in shows the onboarding slider; later sign-ins skip it.
 
 `npm test` (Vitest) · `npm run lint` · `npm run typecheck` · `npm run format` · `npm run build`
 
+`npm run test:rules` runs the Firestore rules tests on the emulator (Java needed); on Windows it points Java's socket folder (`jdk.net.unixdomain.tmpdir`) at a temporary `.uds-*` folder in the project, because sockets under `%LOCALAPPDATA%\Temp` can fail there, and deletes it afterwards.
+
 `npm run evals` runs the Empathy evals in `evals/empathy/` against the REAL Gemini (costs a little; needs `.env.local`; paced, and a turn that hits the rate limit is re-sent after a wait):
 
 - the 8 single-turn scenarios (`scenarios/`, one model call each), and

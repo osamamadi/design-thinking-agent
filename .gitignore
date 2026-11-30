@@ -48,6 +48,8 @@ ui-debug.log
 database-debug.log
 .claude/worktrees/
 .qa-screenshots/
+# socket folder of `npm run test:rules` on Windows (deleted after each run)
+/.uds-*/
 
 # never publish
 public/templates/sela-form.pdf
