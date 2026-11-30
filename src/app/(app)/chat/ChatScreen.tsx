@@ -4,6 +4,7 @@ import Link from "next/link";
 import { he } from "@/i18n/he";
 import {
   useAuth,
+  useBrief,
   useChat,
   useFlowActions,
   useMyTeam,
@@ -25,6 +26,7 @@ export function ChatScreen() {
   const chat = useChat(projectId);
   const stageActions = useStageActions(projectId);
   const { status: projectStatus, project } = useProject(team?.projectId);
+  const brief = useBrief(projectId, project?.brief ?? null);
   const { leaveTeam, setRoomPassword } = useFlowActions();
   const reload = () => window.location.reload();
   // Out of the room: the team listener empties and the flow gate sends the student to /team.
@@ -79,6 +81,14 @@ export function ChatScreen() {
       stageActions={stageActions}
       onLeave={leave}
       onSetPassword={setPassword}
+      brief={{
+        status: projectStatus === "loading" ? "loading" : brief.status,
+        brief: brief.brief,
+        based: project?.brief?.qualifies === true,
+        onRetry: brief.refresh,
+        editHref: "/brief",
+        myUid: user?.uid ?? null,
+      }}
     />
   );
 }

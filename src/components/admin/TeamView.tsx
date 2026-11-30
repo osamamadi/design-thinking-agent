@@ -7,6 +7,8 @@ import { Avatar } from "@/components/ui/Avatar";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { textDir } from "@/components/ui/bidi";
+import { briefQualifies } from "@/components/brief/draft";
+import { RealDataLabel } from "@/components/brief/RealDataLabel";
 import { AdminPage, RefreshControl, StaleBanner, type RefreshControlProps } from "./AdminPage";
 import { PasswordStatus, StageTag } from "./bits";
 import { EventsTimeline } from "./EventsTimeline";
@@ -61,11 +63,17 @@ export function TeamView({ status, error, data, refreshing, onRetry, initialTab 
               </div>
               <RefreshControl {...refreshing} />
             </div>
-            <dl className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-8">
+            <dl className="grid gap-4 sm:grid-cols-[auto_auto_minmax(0,1fr)] sm:gap-x-8">
               <div className="flex flex-col gap-1">
                 <dt className="text-xs text-faint">{he.admin.passwordLabel}</dt>
                 <dd className="flex min-h-11 items-center">
                   <PasswordStatus set={team.passwordSet} />
+                </dd>
+              </div>
+              <div className="flex flex-col gap-1">
+                <dt className="text-xs text-faint">{he.brief.sourceLabel}</dt>
+                <dd className="flex min-h-11 items-center">
+                  <RealDataLabel based={briefQualifies(data.brief)} />
                 </dd>
               </div>
               <div className="flex min-w-0 flex-col gap-1">
@@ -116,7 +124,7 @@ export function TeamView({ status, error, data, refreshing, onRetry, initialTab 
             {tab === "stages" && (
               <StageHistory history={data.project.stageHistory} current={data.project.stage} />
             )}
-            {tab === "work" && <TeamWork artifacts={data.project.artifacts} />}
+            {tab === "work" && <TeamWork artifacts={data.project.artifacts} brief={data.brief} />}
             {tab === "events" && <EventsTimeline events={data.events} members={team.members} />}
           </Tabs>
         </>
