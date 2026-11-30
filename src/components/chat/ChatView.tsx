@@ -13,7 +13,7 @@ import { BadgeUnlock } from "@/components/gamification/BadgeUnlock";
 import { firstName } from "@/components/team/MemberStack";
 import { SetPasswordBanner } from "@/components/team/SetPasswordBanner";
 import { UpdateAnnouncer } from "@/components/artifacts/UpdateAnnouncer";
-import { WorkSheet, WorkSidePanel } from "@/components/artifacts/WorkPanel";
+import { WorkSheet, WorkSidePanel, type PanelBriefProps } from "@/components/artifacts/WorkPanel";
 import { WorkToggle } from "@/components/artifacts/WorkToggle";
 import { useWorkPanel } from "@/components/artifacts/useWorkPanel";
 import { ChatHeader } from "./ChatHeader";
@@ -40,6 +40,8 @@ export interface ChatViewProps {
   onLeave?: () => Promise<string | null>;
   /** "Change room password" (team panel + the "set a password" banner): null = saved. */
   onSetPassword?: (password: string) => Promise<string | null>;
+  /** The brief section at the top of the work panel (from useBrief + the project pointer). */
+  brief?: PanelBriefProps;
 }
 
 /**
@@ -150,8 +152,15 @@ export function ChatView(props: ChatViewProps) {
             open={work.wide && work.sideOpen}
             onCollapse={collapse}
             board={board}
+            brief={props.brief}
           />
-          <WorkSheet id={ids.sheet} open={work.sheetOpen} onClose={work.closeSheet} board={board} />
+          <WorkSheet
+            id={ids.sheet}
+            open={work.sheetOpen}
+            onClose={work.closeSheet}
+            board={board}
+            brief={props.brief}
+          />
           <UpdateAnnouncer updated={work.updated} />
         </>
       )}

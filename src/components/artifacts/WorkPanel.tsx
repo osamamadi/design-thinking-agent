@@ -7,19 +7,26 @@ import { he } from "@/i18n/he";
 import { scrim, transition } from "@/components/motion";
 import { trapTab } from "@/components/shell/Drawer";
 import { IconButton } from "@/components/ui/IconButton";
+import {
+  BriefPanelSection,
+  type BriefPanelSectionProps,
+} from "@/components/brief/BriefPanelSection";
 import { ArtifactsBoard, type ArtifactsBoardProps } from "./ArtifactsBoard";
 
 type BoardProps = Omit<ArtifactsBoardProps, "audience" | "wide" | "headingLevel">;
+/** The brief section at the top of the panel (Phase 5). */
+export type PanelBriefProps = Omit<BriefPanelSectionProps, "compact" | "headingLevel">;
 
 export interface WorkSidePanelProps {
   id: string;
   open: boolean;
   onCollapse: () => void;
   board: BoardProps;
+  brief?: PanelBriefProps;
 }
 
 /** md+: a column on the inline END of the chat (the nav sidebar owns the start). */
-export function WorkSidePanel({ id, open, onCollapse, board }: WorkSidePanelProps) {
+export function WorkSidePanel({ id, open, onCollapse, board, brief }: WorkSidePanelProps) {
   const titleId = useId();
   // Width is layout, not a transform, so MotionConfig does not drop it: switch it off ourselves.
   const still = useReducedMotion();
@@ -42,7 +49,7 @@ export function WorkSidePanel({ id, open, onCollapse, board }: WorkSidePanelProp
               icon={<PanelLeftClose aria-hidden className="ltr:-scale-x-100" />}
             />
             <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-4">
-              <ArtifactsBoard {...board} audience="team" />
+              <PanelBody board={board} brief={brief} />
             </div>
           </div>
         </motion.aside>
@@ -56,13 +63,14 @@ export interface WorkSheetProps {
   open: boolean;
   onClose: () => void;
   board: BoardProps;
+  brief?: PanelBriefProps;
 }
 
 /**
  * Phones: a modal bottom sheet. Focus moves in and is trapped, Escape and the scrim close it,
  * focus returns to the toggle, and the bottom padding clears the home indicator.
  */
-export function WorkSheet({ id, open, onClose, board }: WorkSheetProps) {
+export function WorkSheet({ id, open, onClose, board, brief }: WorkSheetProps) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
 
@@ -117,12 +125,26 @@ export function WorkSheet({ id, open, onClose, board }: WorkSheetProps) {
               icon={<X aria-hidden />}
             />
             <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8 pt-4">
-              <ArtifactsBoard {...board} audience="team" />
+              <PanelBody board={board} brief={brief} />
             </div>
           </motion.div>
         </div>
       )}
     </AnimatePresence>
+  );
+}
+
+/** The brief first (what the team knows about the customer), then the wall of saved work. */
+function PanelBody({ board, brief }: { board: BoardProps; brief?: PanelBriefProps }) {
+  return (
+    <div className="flex flex-col gap-7">
+      {brief && (
+        <div className="border-b border-line pb-7">
+          <BriefPanelSection {...brief} compact />
+        </div>
+      )}
+      <ArtifactsBoard {...board} audience="team" />
+    </div>
   );
 }
 

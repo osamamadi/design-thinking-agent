@@ -493,6 +493,113 @@ export const he = {
     whyLabel: "למה דווקא הוא",
     chosenMissing: "הרעיון שנבחר כבר לא מופיע על הלוח.",
   },
+  // Phase 5: the customer brief (/brief, the work panel, the admin team view).
+  brief: {
+    title: "תקציר הפרויקט",
+    lede: "מה שאתם יודעים על הלקוח ועל האנשים שלו. המלווה קורא את התקציר ונעזר בו בשיחה. כל חברי הצוות יכולים לערוך.",
+    backToChat: "חזרה לשיחה",
+    formLabel: "טופס תקציר הפרויקט",
+    fields: {
+      customer: {
+        label: "הלקוח",
+        help: "מי ביקש את הפרויקט, ומה הוא מבקש מכם.",
+      },
+      stakeholders: {
+        label: "בעלי עניין",
+        help: "מי עוד מושפע מהבעיה או משפיע עליה. תפקידים, לא שמות.",
+      },
+      problems: {
+        label: "בעיות שאנשים העלו",
+        help: "מה סיפרו לכם שקשה, מתסכל או חסר. במילים שלהם, עוד בלי פתרונות.",
+      },
+      findings: {
+        label: "ציטוטים וממצאים",
+        help: "משפטים ששמעתם, דברים שראיתם או מספרים שמצאתם. כתבו מי אמר לפי תפקיד, למשל ״אחות במחלקה״.",
+      },
+      unknowns: {
+        label: "מה עוד לא ידוע לנו",
+        help: "שאלות פתוחות שכדאי לברר בראיון או בתצפית הבאה.",
+      },
+      notes: {
+        label: "הערות",
+        help: "כל דבר אחר שכדאי שהמלווה יידע.",
+      },
+    },
+    sourceLegend: "מאיפה המידע?",
+    sourceHelp: "בחרו את המקור העיקרי של מה שכתבתם.",
+    sources: {
+      interviews: "ראיונות",
+      observations: "תצפיות",
+      data: "נתונים קיימים",
+      none: "עוד אין מקור",
+    },
+    privacyTitle: "בלי פרטים מזהים",
+    privacyBody:
+      "אל תכתבו שמות, מספרי טלפון, כתובות מייל או כל פרט אחר שמזהה אדם. במקום שם, כתבו תפקיד. כתובות מייל ומספרי טלפון יוסרו לפני השמירה.",
+    qualifyHint:
+      "כדי שהתקציר ייחשב מבוסס על נתונים אמיתיים צריך מקור (ראיונות, תצפיות או נתונים) ולפחות ציטוט או ממצא אחד.",
+    basedOnRealData: "מבוסס על נתונים אמיתיים",
+    notBasedOnRealData: "לא מבוסס על נתונים אמיתיים",
+    count: (n: string, max: string) => `${n} / ${max}`,
+    countLabel: (n: string, max: string) => `${n} מתוך ${max} תווים`,
+    tooLong: (over: string) => `ארוך מדי ב‑${over} תווים. קצרו כדי לשמור.`,
+    save: "שמירת התקציר",
+    saving: "שומרים…",
+    saved: (version: number) => `התקציר נשמר (גרסה ${version}).`,
+    emptyCantSave: "כתבו משהו באחד השדות כדי לשמור.",
+    unsaved: "יש שינויים שעוד לא נשמרו.",
+    leaveConfirm: "יש בתקציר שינויים שלא נשמרו. לצאת בלי לשמור?",
+    version: (n: number) => `גרסה ${n}`,
+    savedBy: (name: string) => `נשמרה על ידי ${iso(name)}`,
+    savedByYou: "נשמרה על ידיכם",
+    noBriefTitle: "עוד אין תקציר",
+    noBriefBody:
+      "כתבו מה אתם יודעים על הלקוח: מי הוא, מה שמעתם מאנשים ומה עוד לא ידוע. אפשר להתחיל משדה אחד ולהשלים אחר כך.",
+    loadError: "לא הצלחנו לטעון את התקציר.",
+    adminTitle: "התקציר נכתב על ידי הצוותים",
+    adminBody: "את התקציר של כל צוות אפשר לקרוא במסך הצוות, בלשונית ״תוצרים״.",
+    noTeamBody: "התקציר שייך לצוות. היכנסו לחדר של הצוות כדי לכתוב אותו.",
+    // A teammate's newer version: refused save (conflict) or saved while this form was open.
+    conflictTitle: (name: string) => `גרסה חדשה נשמרה לפניכם, על ידי ${iso(name)}`,
+    conflictBody:
+      "השינויים שלכם לא נשמרו, אבל הם עדיין כאן. בכל שדה שבו הגרסאות שונות, בחרו אם לקחת את הטקסט החדש או להמשיך עם שלכם, ואז שמרו שוב.",
+    teammateTitle: (name: string) => `גרסה חדשה נשמרה עכשיו על ידי ${iso(name)}`,
+    teammateBody: "השדות שערכתם לא השתנו. בשדות שבהם הגרסאות שונות אפשר לבחור איזה טקסט להשאיר.",
+    teammateQuiet: (name: string, version: number) =>
+      `גרסה ${version} נשמרה על ידי ${iso(name)}. הטופס מציג אותה עכשיו.`,
+    differs: (n: number) => (n === 1 ? "שדה אחד שונה" : `${n} שדות שונים`),
+    yours: "הטקסט שלכם",
+    theirs: (name: string) => `הגרסה של ${iso(name)}`,
+    theirsEmpty: "השדה ריק בגרסה הזאת.",
+    takeTheirs: "לקחת את הטקסט הזה",
+    keepMine: "להמשיך עם שלי",
+    sourceTheirs: (label: string) => `בגרסה החדשה: ${label}`,
+    resolved: "כל השדות טופלו. אפשר לשמור.",
+    removed: (emails: number, phones: number) => {
+      const e = emails === 0 ? "" : emails === 1 ? "כתובת מייל אחת" : `${emails} כתובות מייל`;
+      const p = phones === 0 ? "" : phones === 1 ? "מספר טלפון אחד" : `${phones} מספרי טלפון`;
+      // "ו" joins a word directly, and a digit with a non-breaking hyphen ("ו‑3").
+      const both = e && p ? `${e} ו${phones > 1 ? "‑" : ""}${p}` : e || p;
+      return `הסרנו מהתקציר ${both} לפני השמירה. כך נראה מה שנשמר.`;
+    },
+    errors: {
+      unauthorized: "פג תוקף ההתחברות. רעננו את הדף והתחברו שוב. הטקסט שלכם עדיין כאן.",
+      forbidden: "אין לכם גישה לתקציר של הצוות הזה.",
+      not_found: "הפרויקט לא נמצא. רעננו את הדף.",
+      invalid_request: "השמירה לא התקבלה. רעננו את הדף ונסו שוב.",
+      empty: "התקציר ריק. כתבו משהו באחד השדות כדי לשמור.",
+      too_long: "התקציר ארוך מדי. קצרו אותו ונסו שוב.",
+      network: "אין חיבור לשרת. הטקסט שלכם עדיין כאן, נסו לשמור שוב.",
+      unknown: "השמירה לא הצליחה. הטקסט שלכם עדיין כאן, נסו שוב.",
+    },
+    // Work panel + admin.
+    panelTitle: "תקציר הפרויקט",
+    edit: "עריכת התקציר",
+    write: "כתיבת התקציר",
+    panelEmptyBody: "כתבו מה אתם יודעים על הלקוח. המלווה ישתמש בזה בשיחה.",
+    adminEmpty: "הצוות עוד לא כתב תקציר.",
+    sourceLabel: "מקור המידע",
+  },
   stages: {
     empathy: {
       name: "Empathy",
@@ -614,6 +721,7 @@ export const he = {
       shortcuts: "בקשות קיצור דרך",
       activity: "פעילות אחרונה",
       persona: "פרסונה",
+      realData: "מקור המידע",
     },
     personaYes: "נשמרה",
     personaNo: "עוד לא",
@@ -829,6 +937,21 @@ export const he = {
     leaveFails: "יציאה נכשלת",
     noPassword: "חדר בלי סיסמה",
     passwordFails: "שמירת סיסמה נכשלת",
+    briefTitle: "תצוגת תקציר הפרויקט",
+    briefViews: { form: "טופס", panel: "פאנל העבודה", admin: "ניהול: צוות", table: "ניהול: טבלה" },
+    briefScenarios: {
+      loading: "טעינה",
+      loadError: "שגיאת טעינה",
+      none: "אין תקציר",
+      filled: "תקציר מלא",
+      overLimit: "מעל המגבלה",
+      saving: "בשמירה",
+      saveError: "שגיאת שמירה",
+      conflict: "התנגשות",
+      teammate: "חבר צוות שמר",
+      removed: "פרטי קשר הוסרו",
+    },
+    briefAuto: "לחיצה על שמירה קורית לבד בתרחישים של שמירה",
   },
   errors: {
     unauthorized: "פג תוקף ההתחברות. התחברו שוב ונסו שוב.",
