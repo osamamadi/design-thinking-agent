@@ -53,10 +53,22 @@ click or retry is not a conflict), even when `baseVersionId` is stale.
 
 ### Contact removal (pure, unit-tested)
 
-Replace emails and phone numbers in all six fields with `[פרט קשר הוסר]` and count them. A phone number is a run of
-9–15 digits that starts with `+` or `0`, allowing spaces, dots, dashes and parentheses between digits; Arabic-Indic
-and Persian digits count as digits. Test that these are NOT removed: `2025-2026`, `5 מתוך 7`, `16:00-18:00`,
-`30.11.2026`, prices, and short ids.
+Replace emails and phone numbers in all six fields with `[פרט קשר הוסר]` and count them.
+
+**Amended after QA, 2026-11-30.** Recognise phone *shapes*, not just any long digit run:
+- Israeli numbers: mobile `05X` + 7 digits, landline `0X` + 7 digits, `07X` + 7 digits, `1-700` / `1-800`;
+- international: `+` and 9-15 digits, and `972` without `+` followed by a valid Israeli number.
+Between digit groups allow ordinary, no-break, thin and narrow spaces, every common dash (ASCII, U+2010-U+2015, minus,
+Hebrew maqaf), dots, parentheses and a slash after the prefix, including repeated separators such as `050 - 123 - 4567`
+and `(050) - 1234567`. Invisible direction marks inside a number are ignored. Full-width, Arabic-Indic and Persian
+digits count as digits.
+**Dates, times and ranges must never be changed**, alone or next to other numbers: `30.11.2026`,
+`05.03.2026-07.03.2026`, `30.09.2026-02.10.2026`, `05.11.2026 12 משתתפים`, `ב30.05.2026 150 איש`, `16:00-18:00`,
+`בשעה 16:00 2025-2026`, `09.00 12.00 14.00`, `2025-2026`, `5 מתוך 7`, prices, ISBNs and short ids.
+Removal must take linear time, and a very large raw body is refused before removal runs.
+Emails also include Hebrew or other non-ASCII local parts and domains.
+Findings made only of invisible characters count as empty.
+The form's counter must count the text the server will store (after removal).
 
 ## Evidence (source of information)
 
@@ -144,6 +156,9 @@ such old documents.
   768px, stacked at 375px), field by field for fields that differ, with who saved it and when. For each such field the
   user can take the teammate's text or keep editing their own; nothing is merged automatically. Saving again uses
   `current.versionId` as the base. A second conflict works the same way.
+  **Amended after QA:** an unresolved comparison is never dropped: a later teammate version keeps every unresolved field
+  (showing the newest text) and adds new ones, and a restored or reopened draft keeps them too. **Save is disabled while
+  any comparison is unresolved**, with a Hebrew line saying why; "take theirs" or "keep mine" resolves a field.
 - **Teammate saves while the form is open** (`project.brief.versionId` changes): do not overwrite fields the user
   edited; show a short notice and the same comparison. A form with no edits simply shows the new version.
 - **Removed contacts:** when `removed` has a count above zero, show a Hebrew message saying how many email addresses

@@ -25,8 +25,9 @@ Nothing from `phase-5` has been deployed, and the new Firestore rules have not b
 
 - **Approved plan:** [docs/roadmap.md](docs/roadmap.md) (Phases 5-15), [docs/tools.md](docs/tools.md) (tools per
   stage), [docs/prompt-changes.md](docs/prompt-changes.md) (approved prompt text; only Part A is applied so far).
-- **Phase 5, customer Project Brief** ([contract](docs/phase-5-contract.md)): **built and merged, in full QA, not
-  finished.** The `/brief` form (save conflicts, restored unsaved text, removal of emails and phone numbers), the brief
+- **Phase 5, customer Project Brief** ([contract](docs/phase-5-contract.md)): **built and merged, not finished:** full QA
+  failed on 2026-11-30 (lost conflict comparisons, phone removal damaging dates, keyboard focus under the footer, and
+  smaller defects); repair round 1 of 3 is running. The `/brief` form (save conflicts, restored unsaved text, removal of emails and phone numbers), the brief
   in the companion's prompt, versions recorded on messages and stage moves, server-only storage, admin view, export.
 - **A fix for `npm run dev`:** Tailwind now searches only `src/`. Without this, the dev server in the main folder
   never finished loading a page, probably because it searched the copies in `.claude/worktrees/`.
