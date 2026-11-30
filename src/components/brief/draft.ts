@@ -62,6 +62,8 @@ export interface MergeResult {
   draft: BriefContent;
   /** Keys the user edited AND the newer version also changed differently: compare them. */
   compare: BriefKey[];
+  /** Keys only the newer version changed: filled in from it, and named on screen. */
+  auto: BriefKey[];
 }
 
 /**
@@ -76,17 +78,40 @@ export function mergeIncoming(
 ): MergeResult {
   const next: BriefContent = { ...draft };
   const compare: BriefKey[] = [];
+  const auto: BriefKey[] = [];
   for (const key of BRIEF_KEYS) {
     const edited = !same(draft, base, key);
     if (!edited) {
       if (key === "source") next.source = incoming.source;
       else next[key] = incoming[key];
+      if (!same(base, incoming, key)) auto.push(key);
     } else if (!same(base, incoming, key) && !same(draft, incoming, key)) {
       // Both changed it, differently. (Edited here but untouched there: the edit simply stays.)
       compare.push(key);
     }
   }
-  return { draft: next, compare };
+  return { draft: next, compare, auto };
+}
+
+export interface Restored extends MergeResult {
+  /** The saved brief changed since the draft was stored (the merge ran). */
+  moved: boolean;
+}
+
+/**
+ * A draft found in storage when /brief opens. null = nothing worth restoring (it equals its base,
+ * or what is saved now). If the saved brief moved on, the same merge as a teammate's save runs.
+ */
+export function restoreDraft(
+  stored: { draft: BriefContent; base: BriefContent; baseVersionId: string | null },
+  current: Brief | null,
+): Restored | null {
+  if (!isDirty(stored.draft, stored.base)) return null;
+  const now = contentOf(current);
+  if (!isDirty(stored.draft, now)) return null;
+  if ((current?.versionId ?? null) === stored.baseVersionId)
+    return { draft: stored.draft, compare: [], auto: [], moved: false };
+  return { ...mergeIncoming(stored.draft, stored.base, now), moved: true };
 }
 
 /** Takes the newer version's value for one key. */

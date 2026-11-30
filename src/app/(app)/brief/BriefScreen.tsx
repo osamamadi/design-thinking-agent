@@ -46,6 +46,7 @@ export function BriefScreen() {
       brief={brief.brief}
       based={project?.brief?.qualifies === true}
       myUid={user?.uid ?? null}
+      projectId={projectId}
       onSave={brief.save}
       // A failed brief request retries in place; a failed team/project listener needs a reload.
       onRetry={brief.status === "error" && projectStatus !== "error" ? brief.refresh : reload}

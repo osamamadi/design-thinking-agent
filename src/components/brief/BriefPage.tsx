@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { BriefForm } from "./BriefForm";
+import { draftKey } from "./draft-storage";
 import { RealDataLabel } from "./RealDataLabel";
 
 export interface BriefPageProps {
@@ -21,6 +22,8 @@ export interface BriefPageProps {
   myUid?: string | null;
   onSave: (input: BriefSaveInput) => Promise<BriefSaveResult>;
   onRetry?: () => void;
+  /** With `myUid`, keys the unsaved draft kept in sessionStorage. */
+  projectId?: string;
   /** /dev only: start the form with these edits. */
   initialDraft?: Partial<BriefContent>;
 }
@@ -30,7 +33,7 @@ export interface BriefPageProps {
  * teammate saved) must never swap it for a skeleton and drop what the user typed.
  */
 export function BriefPage(props: BriefPageProps) {
-  const { status, brief, based, myUid, onSave, onRetry, initialDraft } = props;
+  const { status, brief, based, myUid, onSave, onRetry, initialDraft, projectId } = props;
   const [shown, setShown] = useState(false);
   if (status === "ready" && !shown) setShown(true);
   const view = shown ? "ready" : status;
@@ -71,7 +74,13 @@ export function BriefPage(props: BriefPageProps) {
           ) : view === "error" ? (
             <ErrorState title={b.loadError} body={he.common.loadErrorHint} onRetry={onRetry} />
           ) : (
-            <BriefForm brief={brief} onSave={onSave} myUid={myUid} initialDraft={initialDraft} />
+            <BriefForm
+              brief={brief}
+              onSave={onSave}
+              myUid={myUid}
+              initialDraft={initialDraft}
+              storageKey={draftKey(projectId ?? "", myUid ?? "")}
+            />
           )}
         </div>
       </div>

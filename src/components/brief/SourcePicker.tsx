@@ -4,6 +4,7 @@ import { useId } from "react";
 import { he } from "@/i18n/he";
 import { BRIEF_SOURCES, type BriefSource } from "@/lib/types";
 import { cx } from "@/components/ui/cx";
+import { AutoMark } from "./BriefFieldInput";
 
 export interface SourcePickerProps {
   value: BriefSource;
@@ -11,15 +12,20 @@ export interface SourcePickerProps {
   disabled?: boolean;
   /** The teammate's choice, when it differs from the user's edited one. */
   compare?: React.ReactNode;
+  /** Filled in from a teammate's newer version (see BriefFieldInput). */
+  updated?: boolean;
 }
 
 /** The four sources as one radio group: 2 x 2 on phones, one row from sm. Native radios (arrow keys). */
-export function SourcePicker({ value, onChange, disabled, compare }: SourcePickerProps) {
+export function SourcePicker({ value, onChange, disabled, compare, updated }: SourcePickerProps) {
   const id = useId();
   const b = he.brief;
   return (
     <fieldset className="flex flex-col gap-1.5" aria-describedby={`${id}-help`}>
-      <legend className="text-base font-semibold text-ink">{b.sourceLegend}</legend>
+      <legend className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold text-ink">
+        {b.sourceLegend}
+        {updated && <AutoMark />}
+      </legend>
       <p id={`${id}-help`} className="text-sm text-muted">
         {b.sourceHelp}
       </p>

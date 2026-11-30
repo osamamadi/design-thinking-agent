@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { messageLength } from "@/lib/chat/validate";
 import type {
   Brief,
@@ -13,15 +13,19 @@ import type {
 } from "@/lib/types";
 import {
   briefLength,
+  changedKeys,
   cleanContent,
   contentOf,
   isDirty,
   mergeIncoming,
+  restoreDraft,
   takeKey,
   type BriefKey,
 } from "./draft";
+import { clearDraft, readDraft, writeDraft } from "./draft-storage";
 
-export type Incoming = { brief: Brief; reason: "conflict" | "teammate" };
+/** "restored": a stored draft came back and the saved brief had moved on since. */
+export type Incoming = { brief: Brief; reason: "conflict" | "teammate" | "restored" };
 export type SaveOutcome =
   | { kind: "saved"; version: number; removed: RemovedContacts }
   | { kind: "error"; code: BriefErrorCode };
@@ -35,6 +39,13 @@ interface State {
   incoming: Incoming | null;
   /** A teammate's save replaced an untouched form (short notice only). */
   quiet: Brief | null;
+  /**
+   * Fields filled in from a newer version because only it changed them: named in the notice and
+   * marked on the field until the next successful save or the next incoming version.
+   */
+  auto: BriefKey[];
+  /** The draft came back from storage (note + "discard"). */
+  restored: boolean;
   outcome: SaveOutcome | null;
   saving: boolean;
 }
@@ -46,29 +57,25 @@ function withIncoming(s: State, next: Brief, reason: Incoming["reason"]): State 
     base: next,
     draft: r.draft,
     compare: r.compare,
+    auto: r.auto,
+    quiet: null,
     incoming: { brief: next, reason },
   };
 }
 
 /**
  * Form state for the brief. Never loses typed text: a teammate's newer version (a refused save or
- * a save while the form is open) only fills fields the user did not touch, and lists the rest
- * for a side-by-side choice. `initialDraft` is for the /dev lab only (start with edits).
+ * a save while the form is open) only fills fields the user did not touch, names them, and lists
+ * the rest for a side-by-side choice. Unsaved text is also kept in sessionStorage (`storageKey`)
+ * and restored when the page opens again. `initialDraft` is for the /dev lab only.
  */
 export function useBriefDraft(
   brief: Brief | null,
   onSave: (input: BriefSaveInput) => Promise<BriefSaveResult>,
-  initialDraft?: Partial<BriefContent>,
+  options: { initialDraft?: Partial<BriefContent>; storageKey?: string | null } = {},
 ) {
-  const [s, setS] = useState<State>(() => ({
-    base: brief,
-    draft: { ...contentOf(brief), ...initialDraft },
-    compare: [],
-    incoming: null,
-    quiet: null,
-    outcome: null,
-    saving: false,
-  }));
+  const { initialDraft, storageKey = null } = options;
+  const [s, setS] = useState<State>(() => initialState(brief, initialDraft, storageKey));
   const pasted = useRef(0);
 
   // A newer version arrived through the hook (a teammate saved): adjust state while rendering
@@ -82,13 +89,34 @@ export function useBriefDraft(
         if (prev.saving || prev.base?.versionId === brief.versionId) return prev;
         if (prev.base && brief.versionNumber < prev.base.versionNumber) return prev;
         if (!isDirty(prev.draft, contentOf(prev.base)))
-          return { ...prev, base: brief, draft: contentOf(brief), quiet: brief, compare: [] };
-        return { ...withIncoming(prev, brief, "teammate"), quiet: null };
+          return {
+            ...prev,
+            base: brief,
+            draft: contentOf(brief),
+            quiet: brief,
+            compare: [],
+            incoming: null,
+            auto: changedKeys(contentOf(prev.base), contentOf(brief)),
+          };
+        return withIncoming(prev, brief, "teammate");
       });
   }
 
+  const dirty = isDirty(s.draft, contentOf(s.base));
+  // Keep the unsaved draft (with the version it started from) until it is saved or discarded.
+  useEffect(() => {
+    if (!storageKey) return;
+    if (dirty)
+      writeDraft(storageKey, {
+        draft: s.draft,
+        base: contentOf(s.base),
+        baseVersionId: s.base?.versionId ?? null,
+      });
+    else clearDraft(storageKey);
+  }, [storageKey, dirty, s.draft, s.base]);
+
   const edit = (patch: Partial<BriefContent>) =>
-    setS((prev) => ({ ...prev, draft: { ...prev.draft, ...patch }, outcome: null, quiet: null }));
+    setS((prev) => ({ ...prev, draft: { ...prev.draft, ...patch }, outcome: null }));
 
   const resolve = (key: BriefKey, take: boolean) =>
     setS((prev) => {
@@ -98,6 +126,19 @@ export function useBriefDraft(
           : prev.draft;
       return { ...prev, draft, compare: prev.compare.filter((k) => k !== key) };
     });
+
+  /** Drops the restored draft: the form shows the saved version again. */
+  const discard = () => {
+    clearDraft(storageKey);
+    setS((prev) => ({
+      ...prev,
+      draft: contentOf(prev.base),
+      compare: [],
+      auto: [],
+      incoming: null,
+      restored: false,
+    }));
+  };
 
   const save = async () => {
     if (s.saving) return;
@@ -121,10 +162,12 @@ export function useBriefDraft(
         compare: [],
         incoming: null,
         quiet: null,
+        auto: [],
+        restored: false,
         outcome: { kind: "saved", version: res.brief.versionNumber, removed: res.removed },
       }));
     } else if (res.code === "conflict") {
-      setS((prev) => ({ ...withIncoming({ ...prev, saving: false }, res.current, "conflict") }));
+      setS((prev) => withIncoming({ ...prev, saving: false }, res.current, "conflict"));
     } else {
       setS((prev) => ({ ...prev, saving: false, outcome: { kind: "error", code: res.code } }));
     }
@@ -132,7 +175,7 @@ export function useBriefDraft(
 
   return {
     ...s,
-    dirty: isDirty(s.draft, contentOf(s.base)),
+    dirty,
     length: briefLength(s.draft),
     edit,
     setField: (key: BriefField, value: string) => {
@@ -141,9 +184,39 @@ export function useBriefDraft(
       edit(patch);
     },
     resolve,
+    discard,
     save,
     onPaste: (text: string) => {
       pasted.current += messageLength(text);
     },
+  };
+}
+
+function initialState(
+  brief: Brief | null,
+  initialDraft: Partial<BriefContent> | undefined,
+  storageKey: string | null,
+): State {
+  const state: State = {
+    base: brief,
+    draft: { ...contentOf(brief), ...initialDraft },
+    compare: [],
+    incoming: null,
+    quiet: null,
+    auto: [],
+    restored: false,
+    outcome: null,
+    saving: false,
+  };
+  const stored = readDraft(storageKey);
+  const r = stored && restoreDraft(stored, brief);
+  if (!r) return state;
+  return {
+    ...state,
+    draft: r.draft,
+    compare: r.compare,
+    auto: r.auto,
+    restored: true,
+    incoming: r.moved && brief ? { brief, reason: "restored" } : null,
   };
 }

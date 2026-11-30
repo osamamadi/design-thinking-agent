@@ -575,6 +575,16 @@ export const he = {
     keepMine: "להמשיך עם שלי",
     sourceTheirs: (label: string) => `בגרסה החדשה: ${label}`,
     resolved: "כל השדות טופלו. אפשר לשמור.",
+    // Fields filled in from the newer version because only the teammate changed them.
+    autoUpdated: (labels: string) => `עודכנו מהגרסה החדשה, כי רק בה הם השתנו: ${labels}.`,
+    autoMark: "עודכן מהגרסה החדשה",
+    listJoin: ", ",
+    // A draft kept in this browser tab, restored when /brief opens again.
+    restoredTitle: "החזרנו טקסט שעוד לא נשמר",
+    restoredBody: "כתבתם אותו כאן קודם ולא שמרתם. אפשר להמשיך ממנו ולשמור, או למחוק אותו.",
+    restoredMovedTitle: "החזרנו טקסט שעוד לא נשמר, ומאז נשמרה גרסה חדשה",
+    restoredMovedBody: "בשדות שבהם גם אתם וגם הגרסה החדשה שיניתם, בחרו איזה טקסט להשאיר, ואז שמרו.",
+    discard: "מחיקת הטקסט שלא נשמר",
     removed: (emails: number, phones: number) => {
       const e = emails === 0 ? "" : emails === 1 ? "כתובת מייל אחת" : `${emails} כתובות מייל`;
       const p = phones === 0 ? "" : phones === 1 ? "מספר טלפון אחד" : `${phones} מספרי טלפון`;
@@ -950,6 +960,7 @@ export const he = {
       conflict: "התנגשות",
       teammate: "חבר צוות שמר",
       removed: "פרטי קשר הוסרו",
+      restored: "טיוטה שחזרה",
     },
     briefAuto: "לחיצה על שמירה קורית לבד בתרחישים של שמירה",
   },

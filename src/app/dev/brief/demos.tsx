@@ -7,6 +7,7 @@ import { TeamsTable } from "@/components/admin/TeamsTable";
 import { BriefPage } from "@/components/brief/BriefPage";
 import { BriefPanelSection } from "@/components/brief/BriefPanelSection";
 import { briefQualifies } from "@/components/brief/draft";
+import { draftKey, writeDraft } from "@/components/brief/draft-storage";
 import { teamDetail, workshopDetail } from "../admin/mocks";
 import { ME } from "../flow/mocks";
 import type { Scenario } from "./BriefLab";
@@ -22,6 +23,7 @@ import {
   teammateVersion,
 } from "./mocks";
 
+const DEV_PROJECT = "dev-brief-project";
 const AUTO_SAVE: ReadonlySet<Scenario> = new Set(["saving", "saveError", "conflict", "removed"]);
 
 function startBrief(scenario: Scenario, long: boolean): Brief | null {
@@ -42,6 +44,21 @@ function startDraft(scenario: Scenario): Partial<BriefContent> | undefined {
 export function BriefFormDemo({ scenario, long }: { scenario: Scenario; long: boolean }) {
   const [brief, setBrief] = useState<Brief | null>(() => startBrief(scenario, long));
   const draft = useMemo(() => startDraft(scenario), [scenario]);
+  // "restored": a draft left in this tab's storage against an older version (v2), so the merge
+  // runs. The form mounts only after storage is written (client only, so no hydration mismatch).
+  const restored = scenario === "restored";
+  const [stored, setStored] = useState(!restored);
+  useEffect(() => {
+    if (!restored) return;
+    const older = { ...FILLED, customer: "הספרייה העירונית.", findings: "ציטוט ישן." };
+    writeDraft(draftKey(DEV_PROJECT, ME), {
+      draft: { ...older, ...MY_EDITS },
+      base: older,
+      baseVersionId: "v2-mock",
+    });
+    const t = window.setTimeout(() => setStored(true), 0);
+    return () => window.clearTimeout(t);
+  }, [restored]);
 
   // "A teammate saved while the form is open": a newer version arrives through the hook.
   useEffect(() => {
@@ -84,10 +101,11 @@ export function BriefFormDemo({ scenario, long }: { scenario: Scenario; long: bo
   };
 
   const status: LoadStatus =
-    scenario === "loading" ? "loading" : scenario === "loadError" ? "error" : "ready";
+    scenario === "loading" || !stored ? "loading" : scenario === "loadError" ? "error" : "ready";
   return (
     <BriefPage
       status={status}
+      projectId={restored ? DEV_PROJECT : undefined}
       brief={brief}
       based={briefQualifies(brief)}
       myUid={ME}

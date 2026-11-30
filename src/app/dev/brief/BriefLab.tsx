@@ -20,6 +20,7 @@ export const SCENARIOS = [
   "conflict",
   "teammate",
   "removed",
+  "restored",
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 

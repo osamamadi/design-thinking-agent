@@ -5,7 +5,7 @@ import { he } from "@/i18n/he";
 import type { Brief, BriefContent, BriefSaveInput, BriefSaveResult } from "@/lib/types";
 import { BriefFieldInput } from "./BriefFieldInput";
 import { BriefFooter } from "./BriefFooter";
-import { IncomingNotice, IntroNotice, QuietNotice } from "./BriefNotices";
+import { IncomingNotice, IntroNotice, QuietNotice, RestoredNotice } from "./BriefNotices";
 import { ComparePanel } from "./ComparePanel";
 import { SourcePicker } from "./SourcePicker";
 import { contentOf, isEmptyContent, type BriefKey } from "./draft";
@@ -19,6 +19,8 @@ export interface BriefFormProps {
   myUid?: string | null;
   /** /dev only: start with these edits (over limit, teammate-saved demos). */
   initialDraft?: Partial<BriefContent>;
+  /** sessionStorage key for the unsaved draft (see draftKey); null = not kept. */
+  storageKey?: string | null;
 }
 
 // The prompt's order: the source sits right before the notes.
@@ -28,8 +30,9 @@ const BEFORE_SOURCE = ["customer", "stakeholders", "problems", "findings", "unkn
  * The brief as one sheet: privacy warning first, the six fields with the source, then a sticky
  * footer with the counter and Save. Typed text is never dropped (see useBriefDraft).
  */
-export function BriefForm({ brief, onSave, myUid, initialDraft }: BriefFormProps) {
-  const f = useBriefDraft(brief, onSave, initialDraft);
+export function BriefForm(props: BriefFormProps) {
+  const { brief, onSave, myUid, initialDraft, storageKey } = props;
+  const f = useBriefDraft(brief, onSave, { initialDraft, storageKey });
   const b = he.brief;
   useUnsavedGuard(f.dirty, b.leaveConfirm);
 
@@ -55,6 +58,7 @@ export function BriefForm({ brief, onSave, myUid, initialDraft }: BriefFormProps
       onPaste={f.onPaste}
       disabled={f.saving}
       compare={compareFor(key, b.fields[key].label)}
+      updated={f.auto.includes(key)}
     />
   );
 
@@ -74,10 +78,14 @@ export function BriefForm({ brief, onSave, myUid, initialDraft }: BriefFormProps
             incoming={f.incoming}
             name={theirName}
             open={f.compare.length}
+            auto={f.auto}
             myUid={myUid}
+            onDiscard={f.restored ? f.discard : undefined}
           />
+        ) : f.restored ? (
+          <RestoredNotice onDiscard={f.discard} />
         ) : f.quiet ? (
-          <QuietNotice brief={f.quiet} />
+          <QuietNotice brief={f.quiet} auto={f.auto} />
         ) : (
           !f.base && <IntroNotice />
         )}
@@ -97,6 +105,7 @@ export function BriefForm({ brief, onSave, myUid, initialDraft }: BriefFormProps
             onChange={(source) => f.edit({ source })}
             disabled={f.saving}
             compare={compareFor("source", b.sourceLegend)}
+            updated={f.auto.includes("source")}
           />
           <p className="text-xs text-faint">{b.qualifyHint}</p>
         </div>

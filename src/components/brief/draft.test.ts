@@ -43,6 +43,8 @@ describe("mergeIncoming", () => {
     expect(r.draft.source).toBe("interviews");
     expect(r.draft.findings).toBe("ציטוט שלי");
     expect(r.compare).toEqual(["findings"]);
+    // Named on screen: filled in because only the teammate changed them.
+    expect(r.auto).toEqual(["customer", "source"]);
   });
 
   it("keeps an edit the teammate did not touch, without comparing it", () => {
