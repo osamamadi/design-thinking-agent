@@ -6,10 +6,12 @@ Gemini API. Deployed on Vercel: https://design-thinking-agent.vercel.app
 
 ## Where the project stands (updated 2026-11-30)
 
-**Read this first if you are coming back to the project.** The newest work is on the branch **`phase-5`**, pushed to
-GitHub on 2026-11-30. It has **not** been merged into `master`, and `master` stops before it. It is unfinished: Phase 5
-failed QA and is not fixed yet. It has not been released to the production site, and the new Firestore rules have not
-been deployed. The wireframe work is on a separate branch, also on GitHub and not yet merged into `phase-5`.
+**Read this first if you are coming back to the project.** On 2026-11-30 all the work was merged into **`master`**
+at the owner's request, including **unfinished parts with known defects** (see "Known defects in what was released").
+The new Firestore rules were **not** deployed separately.
+
+> ⚠️ **While Gemini is on the free tier, type only made-up data**, in the project brief too. Do not use the live site
+> with real students or real customer information until Phase 5 is fixed and the paid key is in use.
 
 ### Done and on `master`
 
@@ -22,52 +24,55 @@ been deployed. The wireframe work is on a separate branch, also on GitHub and no
 - Mock pages for a new design under `/dev/redesign`. The look was **approved on 2026-11-30**; it is not on the real
   screens yet (Phase 7).
 
-### On `phase-5`, not yet on `master`
+### Added on 2026-11-30
 
 - **Approved plan:** [docs/roadmap.md](docs/roadmap.md) (Phases 5-15), [docs/tools.md](docs/tools.md) (tools per
   stage), [docs/prompt-changes.md](docs/prompt-changes.md) (approved prompt text; only Part A is applied so far).
-- **Phase 5, customer Project Brief** ([contract](docs/phase-5-contract.md)): **built and merged, not finished:** full QA
-  failed on 2026-11-30 (lost conflict comparisons, phone removal damaging dates, keyboard focus under the footer, and
-  smaller defects); repair round 1 of 3 was **stopped before any fix was made** (paused on 2026-11-30). The `/brief` form (save conflicts, restored unsaved text, removal of emails and phone numbers), the brief
-  in the companion's prompt, versions recorded on messages and stage moves, server-only storage, admin view, export.
-- **A fix for `npm run dev`:** Tailwind now searches only `src/`. Without this, the dev server in the main folder
-  never finished loading a page, probably because it searched the copies in `.claude/worktrees/`.
-- Checks run on the merged code on 2026-11-30: typecheck, lint, 634 tests, `evals:dry` and build passed;
-  14 emulator security-rules tests passed (see the Java note below).
+- **Phase 5, customer Project Brief** ([contract](docs/phase-5-contract.md)), **on the live app, but it failed full
+  QA and is not fixed:** the `/brief` form (save conflicts, restored unsaved text, removal of emails and phone
+  numbers), the brief in the companion's prompt, versions recorded on messages and stage moves, server-only storage,
+  admin view and export.
+- **JSON wireframes** ([contract](docs/wireframe-contract.md)): validator, renderer and editor. **Visible only on
+  `/dev/wireframe` in local development**, not on the live site. First QA failed (4 medium and 10 low defects); the
+  fixes are in, but **the second QA was never completed**. Saving wireframes and the companion tool come in Phase 10.
+- **Development fixes:** Tailwind now searches only `src/` (before that, `npm run dev` in the main folder never
+  finished loading a page, probably because it searched the copies in `.claude/worktrees/`), and
+  `npm run test:rules` now works on Windows with no Java setup.
+- Checks on the combined code before the merge into `master` (2026-11-30): typecheck, lint, 749 tests,
+  `evals:dry`, 14 emulator security-rules tests and the production build all passed.
 
-### In progress, on its own branch
+### Known defects in what was released
 
-- **JSON wireframes** ([contract](docs/wireframe-contract.md)): validator, renderer, editor and `/dev/wireframe`, on
-  branch `worktree-agent-a9772edd75c93c729` (on GitHub, not merged). First full QA **failed** (4 medium and 10 low defects; the 5
-  acceptance criteria passed). Layout, right-to-left and logic fixes are now committed there (repair round 1 of 3). The
-  second QA was **stopped before it reported** (2026-11-30). It still needs that QA and a merge into `phase-5`. Saving wireframes and the companion tool come in Phase 10.
+From the Phase 5 full QA. **Nothing here is fixed yet.**
 
-### Paused here (2026-11-30): how to pick it up
+- **Serious:** a later teammate save, or reopening a restored draft, silently drops an unresolved conflict comparison,
+  so saving can **overwrite a teammate's work** without showing it.
+- **Serious:** contact removal on `/brief` **damages some dates and times**, which are then saved as "removed contact".
+- Some ordinary phone formats are **not** removed, so they are stored and sent to Gemini.
+- Also: keyboard focus hides under the sticky footer on `/brief`; focus is lost after conflict buttons and Save; the
+  saved / removed-contacts message may not be announced; the counter can disagree with the server; the pasted count
+  is lost with a restored draft; contact removal is slow on very large input; the work panel can briefly show
+  "not based on real data"; a very long name overflows; invisible-only findings count as a finding; the rules tests
+  try no delete.
+- The question about how a finding was obtained can quote a few words of the brief, and companion replies are in the
+  message export.
 
-All coding and testing agents are stopped. All their work is committed, and nothing is left running.
+### How to pick it up
 
-1. **Fix Phase 5** (nothing fixed yet). The defects from full QA:
-   - serious: a later teammate save, or reopening a restored draft, silently drops an unresolved conflict comparison;
-     phone removal damages dates and times;
-   - also: some ordinary phone formats are kept; keyboard focus hides under the sticky footer on `/brief`; focus is
-     lost after conflict buttons and Save; the saved / removed-contacts message may not be announced; the counter can
-     disagree with the server; the pasted count is lost with a restored draft; contact removal is slow on very large
-     input; the work panel can briefly show "not based on real data"; a very long name overflows; invisible-only
-     findings count as a finding; the rules tests try no delete.
-   - The [Phase 5 contract](docs/phase-5-contract.md) already has the new rules ("Amended after QA"): recognise real
-     phone shapes without touching dates, and keep Save disabled while a comparison is unresolved.
-   - Order: logic first, then layout and focus, then full QA again.
-2. **Wireframes:** run the second full QA on branch `worktree-agent-a9772edd75c93c729`, then merge it into `phase-5`.
+All coding and testing agents are stopped.
+
+1. **Fix Phase 5**, logic first, then layout and keyboard focus, then full QA again. The
+   [Phase 5 contract](docs/phase-5-contract.md) already has the new rules ("Amended after QA"): recognise real phone
+   shapes without touching dates, and keep Save disabled while a comparison is unresolved.
+2. **Wireframes:** run the second full QA.
 3. **Then Phase 6.**
 
-### How to run what is on `phase-5`
+### How to run it locally
 
-- `git checkout phase-5`, then `npm run dev`. Pages with made-up data (development only): `/dev/brief`,
-  `/dev/artifacts`, `/dev/admin`, `/dev/flow`, `/dev/gamification`, `/dev/redesign`.
+- `npm run dev`. Pages with made-up data, **development only** (they return 404 on the live site): `/dev/brief`,
+  `/dev/wireframe`, `/dev/redesign`, `/dev/artifacts`, `/dev/admin`, `/dev/flow`, `/dev/gamification`.
 - `npm run test:rules` runs the Firestore rules tests in the local emulator (needs Java 21; never touches the real
-  project). On the current Windows machine it fails unless Java is given a suitable temp folder
-  (`JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<folder>`, a folder outside `%LOCALAPPDATA%`). A fix that needs no
-  setup is committed on the wireframe branch and arrives when that branch is merged.
+  project).
 - **Local development writes to the real Firebase project.** Use a test workshop.
 - **While Gemini is on the free tier, type only made-up data.** Google may use free-tier content and have people
   review it. Do not put real students or real customer information in, locally or on the deployed site.
@@ -81,7 +86,7 @@ All coding and testing agents are stopped. All their work is committed, and noth
 
 ### What is next, in order
 
-1. Finish Phase 5 QA and fixes; finish the wireframe fixes, re-test and merge them into `phase-5`.
+1. Fix Phase 5 and re-test it; run the second wireframe QA.
 2. **Phase 6:** one AI layer for Gemini and OpenAI (add the `openai` package, approved), one tool per saved item,
    and `LLM_PROVIDER=mock` (development only) to click through every stage without tokens.
 3. **Phase 7:** apply the approved design.
