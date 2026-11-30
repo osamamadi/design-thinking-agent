@@ -18,6 +18,8 @@ export const wf = {
     nav_bar: "סרגל ניווט",
     row: "שורה",
   } satisfies Record<ComponentType, string>,
+  /** Types whose Hebrew name above is feminine (verb agreement: "עברה"). */
+  feminine: ["header", "row", "list", "image"] as readonly ComponentType[],
 
   /** Read before each sketch control by screen readers (the sketch has no real controls). */
   inputTypes: {
@@ -70,7 +72,9 @@ export const wf = {
     moveDown: (name: string) => `הזזת ${name} למטה`,
     moveEarlier: (name: string) => `הזזת ${name} מקום אחד קודם בשורה`,
     moveLater: (name: string) => `הזזת ${name} מקום אחד אחר כך בשורה`,
-    moved: (name: string, pos: number, total: number) => `${name} עבר למקום ${pos} מתוך ${total}`,
+    /** `feminine`: the component's Hebrew name is feminine (see `wf.feminine`). */
+    moved: (name: string, pos: number, total: number, feminine: boolean) =>
+      `${name} ${feminine ? "עברה" : "עבר"} למקום ${pos} מתוך ${total}`,
     name: (type: string, snippet: string) => (snippet ? `${type} „${snippet}”` : type),
     unsaved: "יש שינויים שעוד לא נשמרו",
     noChanges: "אין שינויים לשמור",

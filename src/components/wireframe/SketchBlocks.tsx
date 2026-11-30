@@ -3,14 +3,14 @@
 
 import { ChevronDown, Search } from "lucide-react";
 import { wf } from "@/i18n/wireframe.he";
-import { textDir } from "@/components/ui/bidi";
+import { specDir } from "./dir";
 import { cx } from "@/components/ui/cx";
 import type { NavBarComponent, RowChild, WireframeComponent } from "@/lib/wireframe/types";
 
 /** Spec text: plain text, its own direction, long unbroken words wrap. */
 export function T({ text, className }: { text: string; className?: string }) {
   return (
-    <span dir={textDir(text)} className={cx("break-anywhere", className)}>
+    <span dir={specDir(text)} className={cx("break-anywhere", className)}>
       {text}
     </span>
   );

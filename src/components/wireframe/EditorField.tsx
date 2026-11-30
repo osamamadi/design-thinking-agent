@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { wf } from "@/i18n/wireframe.he";
-import { textDir } from "@/components/ui/bidi";
+import { specDir } from "./dir";
 import { cx } from "@/components/ui/cx";
 import { codePointLength } from "@/lib/wireframe/clean";
 import type { OpErrorCode } from "@/lib/wireframe/ops";
@@ -56,7 +56,7 @@ export function EditorField({ label, value, max, optional, error, onChange }: Ed
           id={id}
           value={value}
           rows={3}
-          dir={textDir(value)}
+          dir={specDir(value)}
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={error ? true : undefined}
           aria-describedby={`${id}-count${error ? ` ${id}-err` : ""}`}
@@ -67,7 +67,7 @@ export function EditorField({ label, value, max, optional, error, onChange }: Ed
           id={id}
           type="text"
           value={value}
-          dir={textDir(value)}
+          dir={specDir(value)}
           autoComplete="off"
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={error ? true : undefined}

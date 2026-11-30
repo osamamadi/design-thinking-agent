@@ -10,6 +10,7 @@ import type { WireframeSpec } from "@/lib/wireframe/types";
 import { EditorField } from "./EditorField";
 import { EditorList, type MoveKey } from "./EditorList";
 import { nameOf } from "./editorModel";
+import { useStickyBar } from "./useStickyBar";
 import { useWireframeDraft } from "./useWireframeDraft";
 import { WireframeView } from "./WireframeView";
 import { WireframeInvalid } from "./WireframeStates";
@@ -41,6 +42,7 @@ export function WireframeEditor({ spec, onSave, saving, error }: WireframeEditor
 function Editor({ spec, onSave, saving, error }: WireframeEditorProps) {
   const draft = useWireframeDraft(spec);
   const titleId = useId();
+  const { sectionRef, barRef } = useStickyBar<HTMLElement, HTMLDivElement>();
   const [pane, setPane] = useState<Pane>("edit");
   const [announce, setAnnounce] = useState("");
   const buttons = useRef(new Map<MoveKey, HTMLButtonElement>());
@@ -61,7 +63,10 @@ function Editor({ spec, onSave, saving, error }: WireframeEditorProps) {
     if (!next) return;
     const found = findComponent(next, id);
     const { place, total } = movablePlace(next, id);
-    if (found) setAnnounce(wf.editor.moved(nameOf(found.component), place, total));
+    if (found) {
+      const c = found.component;
+      setAnnounce(wf.editor.moved(nameOf(c), place, total, wf.feminine.includes(c.type)));
+    }
     setFocusAfterMove({ id, dir });
   };
 
@@ -77,7 +82,14 @@ function Editor({ spec, onSave, saving, error }: WireframeEditorProps) {
       : wf.editor.noChanges;
 
   return (
-    <section aria-labelledby={titleId} dir="rtl" className="flex min-w-0 flex-col gap-4">
+    <section
+      ref={sectionRef}
+      aria-labelledby={titleId}
+      dir="rtl"
+      // A container: the layout follows the editor's own width (page or side panel), not the
+      // viewport. Every descendant keeps clear of the sticky save bar when scrolled into view.
+      className="@container flex min-w-0 flex-col gap-4 [&_*]:scroll-mb-[calc(var(--wf-bar,0px)+1rem)]"
+    >
       <header className="flex flex-col gap-1">
         <h2 id={titleId} className="text-xl font-semibold text-ink">
           {wf.editor.heading}
@@ -85,8 +97,8 @@ function Editor({ spec, onSave, saving, error }: WireframeEditorProps) {
         <p className="text-sm text-muted">{wf.editor.hint}</p>
       </header>
 
-      {/* Below lg the sketch and the form share the space: a two-way switch. */}
-      <div className="flex gap-1 self-start rounded-md bg-surface-2 p-1 lg:hidden">
+      {/* In a narrow container the sketch and the form share the space: a two-way switch. */}
+      <div className="flex gap-1 self-start rounded-md bg-surface-2 p-1 @4xl:hidden">
         {PANES.map((p) => (
           <button
             key={p}
@@ -103,8 +115,8 @@ function Editor({ spec, onSave, saving, error }: WireframeEditorProps) {
         ))}
       </div>
 
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] lg:items-start">
-        <div className={cx("min-w-0 flex-col", pane === "edit" ? "flex" : "hidden lg:flex")}>
+      <div className="grid min-w-0 gap-6 @4xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] @4xl:items-start">
+        <div className={cx("min-w-0 flex-col", pane === "edit" ? "flex" : "hidden @4xl:flex")}>
           <div className="rounded-lg border border-line bg-surface px-4 shadow-1">
             <div className="border-b border-line py-4">
               <EditorField
@@ -129,11 +141,16 @@ function Editor({ spec, onSave, saving, error }: WireframeEditorProps) {
           </div>
         </div>
 
+        {/* Side by side, a tall sketch scrolls inside its own box (keyboard: focus it, then
+            arrow keys), so it is always reachable while the form scrolls. */}
         <aside
           aria-label={wf.editor.preview}
+          tabIndex={0}
           className={cx(
-            "min-w-0 flex-col gap-2 lg:sticky lg:top-4",
-            pane === "preview" ? "flex" : "hidden lg:flex",
+            "min-w-0 flex-col gap-2 rounded-xl p-1",
+            "@4xl:sticky @4xl:top-4 @4xl:max-h-[calc(100dvh-var(--wf-bar,0px)-2rem)]",
+            "@4xl:overflow-y-auto @4xl:overscroll-contain scrollbar-thin",
+            pane === "preview" ? "flex" : "hidden @4xl:flex",
           )}
         >
           <WireframeView spec={draft.spec} />
@@ -144,7 +161,10 @@ function Editor({ spec, onSave, saving, error }: WireframeEditorProps) {
         {announce}
       </p>
 
-      <div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-2 border-t border-line bg-paper/95 px-1 pt-3 pb-4 backdrop-blur-sm">
+      <div
+        ref={barRef}
+        className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-2 border-t border-line bg-paper/95 px-1 pt-3 pb-4 backdrop-blur-sm"
+      >
         {error && (
           <p role="alert" className="rounded-sm bg-danger-soft px-3 py-2 text-sm text-ink">
             {error}

@@ -98,7 +98,7 @@ function Slip({ c, place, count, inRow, value, errors, onEdit, onMove, buttonRef
           </ol>
         </div>
       ) : (
-        <div className="flex flex-col gap-3 ps-0 sm:ps-[2.625rem]">
+        <div className="flex flex-col gap-3 ps-0 @md:ps-[2.625rem]">
           {fieldsOf(c).map((f) => (
             <EditorField
               key={targetKey(f.target)}
