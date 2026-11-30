@@ -1,59 +1,38 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import {
-  getText,
-  moveComponent,
-  setText,
-  type OpErrorCode,
-  type TextTarget,
-} from "@/lib/wireframe/ops";
+import { useCallback, useMemo, useState } from "react";
+import { getText, moveComponent, type TextTarget } from "@/lib/wireframe/ops";
 import type { WireframeSpec } from "@/lib/wireframe/types";
+import {
+  applyEdit,
+  freshDraft,
+  hasErrors,
+  isChanged,
+  isDirty,
+  rebase,
+  specKey,
+  targetKey,
+} from "./draftState";
 
-export const targetKey = (t: TextTarget) =>
-  t.kind === "title"
-    ? "title"
-    : t.kind === "item"
-      ? `${t.id}.items.${t.index}`
-      : `${t.id}.${t.field}`;
-
-interface DraftState {
-  base: WireframeSpec;
-  /** Always a valid spec: the last edit that passed the validator. */
-  spec: WireframeSpec;
-  /** What each touched field shows, as typed (may be invalid, untrimmed). */
-  drafts: Record<string, string>;
-  errors: Record<string, OpErrorCode>;
-}
-
-const fresh = (base: WireframeSpec): DraftState => ({ base, spec: base, drafts: {}, errors: {} });
+export { targetKey };
 
 /**
  * Editing state for WireframeEditor. Text edits go through `setText`: a valid edit updates the
  * spec, an invalid one keeps the typed text in the field with its error and leaves the spec as it
- * was. Moves go through `moveComponent`. A new `base` (after a save) resets everything.
+ * was. Moves go through `moveComponent`. A new `base` is merged by `rebase`: equal specs change
+ * nothing, and unsaved edits (also those typed while a save was in flight) are never dropped.
  */
 export function useWireframeDraft(base: WireframeSpec) {
-  const [state, setState] = useState<DraftState>(() => fresh(base));
-  if (state.base !== base) setState(fresh(base));
-  const current = state.base === base ? state : fresh(base);
+  const baseKey = useMemo(() => specKey(base), [base]);
+  const [state, setState] = useState(() => freshDraft(base, baseKey));
+  // Adjust state during render when the parent passes another spec (no effect, no flash).
+  const current = state.base === base ? state : rebase(state, base, baseKey);
+  if (current !== state) setState(current);
 
   const value = (t: TextTarget) => current.drafts[targetKey(t)] ?? getText(current.spec, t) ?? "";
 
   const edit = useCallback((t: TextTarget, text: string) => {
-    setState((s) => {
-      const key = targetKey(t);
-      const result = setText(s.spec, t, text);
-      const errors = { ...s.errors };
-      if (result.ok) delete errors[key];
-      else errors[key] = result.errors[0]?.code ?? "bad_value";
-      return {
-        ...s,
-        spec: result.ok ? result.spec : s.spec,
-        drafts: { ...s.drafts, [key]: text },
-        errors,
-      };
-    });
+    setState((s) => applyEdit(s, t, text));
   }, []);
 
   /** Returns the moved spec, or null when the move is not possible. */
@@ -64,11 +43,15 @@ export function useWireframeDraft(base: WireframeSpec) {
     return result.spec;
   };
 
-  const discard = useCallback(() => setState((s) => fresh(s.base)), []);
+  /** Remembers what was handed to onSave, so its return as the new base keeps later edits. */
+  const markSent = useCallback((spec: WireframeSpec) => {
+    setState((s) => ({ ...s, sentKey: specKey(spec) }));
+  }, []);
 
-  const hasErrors = Object.keys(current.errors).length > 0;
-  const changed = JSON.stringify(current.spec) !== JSON.stringify(current.base);
-  const dirty = changed || hasErrors;
+  const discard = useCallback(() => setState((s) => freshDraft(s.base, s.baseKey)), []);
+
+  const errorsFound = hasErrors(current);
+  const changed = isChanged(current);
 
   return {
     spec: current.spec,
@@ -76,10 +59,13 @@ export function useWireframeDraft(base: WireframeSpec) {
     value,
     edit,
     move,
+    markSent,
     discard,
-    hasErrors,
+    hasErrors: errorsFound,
     /** Something differs from the saved spec (also typed-but-invalid text). */
-    dirty,
-    canSave: changed && !hasErrors,
+    dirty: isDirty(current),
+    canSave: changed && !errorsFound,
+    /** A newer spec arrived while there were unsaved edits; the edits were kept. */
+    replaced: current.replaced,
   };
 }

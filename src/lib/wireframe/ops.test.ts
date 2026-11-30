@@ -45,6 +45,28 @@ describe("setText", () => {
     expect(!title.ok && title.errors[0].code).toBe("empty");
   });
 
+  it("a huge paste gets the field's too_long error, not the whole-spec too_large", () => {
+    const spec = load("form");
+    const huge = fill("א", 100_000);
+    const targets = [
+      { kind: "title" },
+      { kind: "field", id: "c3", field: "label" },
+      { kind: "item", id: "c3", index: 0 },
+    ] as const;
+    expect(setText(spec, targets[0], huge)).toMatchObject({ errors: [{ code: "too_long" }] });
+    expect(setText(spec, targets[1], huge)).toMatchObject({ errors: [{ code: "too_long" }] });
+    const list = load("list");
+    expect(setText(list, targets[2], huge)).toMatchObject({ errors: [{ code: "too_long" }] });
+    const quotes = '"'.repeat(50_000);
+    expect(setText(spec, targets[1], quotes)).toMatchObject({ errors: [{ code: "too_long" }] });
+  });
+
+  it("stores the cleaned text", () => {
+    const spec = load("form");
+    const r = setText(spec, { kind: "field", id: "c3", field: "label" }, " \nשם‮ ");
+    expect(r.ok && getText(r.spec, { kind: "field", id: "c3", field: "label" })).toBe("שם");
+  });
+
   it("clearing an optional field removes it", () => {
     const spec = load("form");
     const r = setText(spec, { kind: "field", id: "c3", field: "placeholder" }, "");

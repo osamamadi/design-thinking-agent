@@ -1,10 +1,10 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ChangeEvent, type KeyboardEvent } from "react";
 import { wf } from "@/i18n/wireframe.he";
 import { specDir } from "./dir";
 import { cx } from "@/components/ui/cx";
-import { codePointLength } from "@/lib/wireframe/clean";
+import { cleanText, codePointLength, flattenLines } from "@/lib/wireframe/clean";
 import type { OpErrorCode } from "@/lib/wireframe/ops";
 
 export interface EditorFieldProps {
@@ -22,11 +22,35 @@ function message(code: OpErrorCode, max: number) {
   return wf.fieldErrors.other;
 }
 
-/** One text of the spec: label, counter, inline error. Long texts get a textarea. */
+/**
+ * Spec texts are one line (the validator turns line breaks into spaces). Show that while typing:
+ * a pasted line break becomes a space in the field itself, one for one so the caret stays put.
+ */
+function changeHandler(onChange: (value: string) => void) {
+  return (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const el = e.target;
+    const flat = flattenLines(el.value);
+    if (flat !== el.value) {
+      const { selectionStart, selectionEnd } = el;
+      el.value = flat;
+      el.setSelectionRange(selectionStart, selectionEnd);
+    }
+    onChange(flat);
+  };
+}
+
+/** Enter would add a line break that is never saved, so it does nothing in the textarea. */
+function blockEnter(e: KeyboardEvent<HTMLTextAreaElement>) {
+  if (e.key === "Enter" && !e.nativeEvent.isComposing) e.preventDefault();
+}
+
+/** One text of the spec: label, counter, inline error. Long texts get a (wrapping) textarea. */
 export function EditorField({ label, value, max, optional, error, onChange }: EditorFieldProps) {
   const id = useId();
-  const used = codePointLength(value.trim());
+  // Counts what will be saved: the cleaned text, as the validator measures it.
+  const used = codePointLength(cleanText(value));
   const multiline = max > 80;
+  const handleChange = changeHandler(onChange);
   const field = cx(
     "w-full min-w-0 rounded-sm border bg-surface px-3 text-base text-ink break-anywhere",
     "placeholder:text-faint focus-visible:outline-offset-0",
@@ -57,7 +81,8 @@ export function EditorField({ label, value, max, optional, error, onChange }: Ed
           value={value}
           rows={3}
           dir={specDir(value)}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={handleChange}
+          onKeyDown={blockEnter}
           aria-invalid={error ? true : undefined}
           aria-describedby={`${id}-count${error ? ` ${id}-err` : ""}`}
           className={cx(field, "min-h-24 resize-y py-2")}
@@ -69,7 +94,7 @@ export function EditorField({ label, value, max, optional, error, onChange }: Ed
           value={value}
           dir={specDir(value)}
           autoComplete="off"
-          onChange={(e) => onChange(e.target.value)}
+          onChange={handleChange}
           aria-invalid={error ? true : undefined}
           aria-describedby={`${id}-count${error ? ` ${id}-err` : ""}`}
           className={cx(field, "min-h-11")}

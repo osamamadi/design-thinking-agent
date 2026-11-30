@@ -2,9 +2,11 @@
 // mutated. Every result passes validateWireframe; an invalid edit returns errors instead.
 // Components cannot be added or removed.
 
+import { cleanText, codePointLength } from "./clean";
 import { validateWireframe } from "./schema";
 import {
   FIELDS,
+  LIMITS,
   type TextField,
   type WireframeComponent,
   type WireframeErrorCode,
@@ -65,12 +67,23 @@ export function getText(spec: WireframeSpec, target: TextTarget): string | undef
 }
 
 /**
+ * Checks the cleaned value against its field's limit first, so a huge paste gets that field's
+ * "too long" error instead of the whole-spec size error.
+ */
+function tooLong(value: string, max: number | undefined, path: string): OpResult | null {
+  return max !== undefined && codePointLength(value) > max ? fail("too_long", path) : null;
+}
+
+/**
  * Changes one text. The value is cleaned like any spec text (trimmed, control characters
  * removed); an empty optional field (placeholder, card text, ...) is removed.
  */
-export function setText(spec: WireframeSpec, target: TextTarget, value: string): OpResult {
+export function setText(spec: WireframeSpec, target: TextTarget, raw: string): OpResult {
+  const value = cleanText(raw);
   const next = structuredClone(spec);
   if (target.kind === "title") {
+    const long = tooLong(value, LIMITS.title, "title");
+    if (long) return long;
     next.title = value;
     return finish(next);
   }
@@ -86,12 +99,16 @@ export function setText(spec: WireframeSpec, target: TextTarget, value: string):
     if (!Number.isInteger(target.index) || target.index < 0 || target.index >= items.length) {
       return fail("not_found");
     }
+    const long = tooLong(value, rules.items.max, "items");
+    if (long) return long;
     items[target.index] = value;
     return finish(next);
   }
 
   const rule = Object.hasOwn(rules, target.field) ? rules[target.field] : undefined;
   if (!rule || rule.kind !== "string") return fail("not_editable");
+  const long = tooLong(value, rule.max, target.field);
+  if (long) return long;
   record[target.field] = value;
   return finish(next);
 }

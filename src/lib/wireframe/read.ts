@@ -40,18 +40,46 @@ const MAX_DEPTH = 8;
 const MAX_ARRAY = 200;
 
 /**
- * Rough serialised size of the input, or Infinity when it is too deep, too wide or cyclic.
- * Walks own data properties only, so it cannot run code the input carries.
+ * Length of `JSON.stringify(value)` for a string: quotes, two-character escapes (\" \\ \n ...),
+ * six-character escapes (other controls, lone surrogates). Infinity once past `budget`.
+ */
+export function jsonStringLength(value: string, budget = Infinity): number {
+  if (value.length + 2 > budget) return Infinity; // escaping only ever adds
+  let size = 2;
+  for (let i = 0; i < value.length; i++) {
+    const c = value.charCodeAt(i);
+    if (c === 0x22 || c === 0x5c || c === 0x08 || c === 0x09 || c === 0x0a) size += 2;
+    else if (c === 0x0c || c === 0x0d) size += 2;
+    else if (c < 0x20) size += 6;
+    else if (c >= 0xd800 && c <= 0xdbff) {
+      const next = value.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        size += 2;
+        i++;
+      } else size += 6;
+    } else if (c >= 0xdc00 && c <= 0xdfff) size += 6;
+    else size += 1;
+    if (size > budget) return Infinity;
+  }
+  return size;
+}
+
+/**
+ * Serialised size of the input: for plain JSON data exactly `JSON.stringify(value).length`, or
+ * Infinity when it is past `budget`, too deep, too wide or cyclic. Walks own data properties
+ * only, so it cannot run code the input carries.
  */
 export function measure(value: unknown, budget: number, depth = 0): number {
   if (depth > MAX_DEPTH) return Infinity;
-  if (typeof value === "string") return value.length + 2;
-  if (typeof value === "number" || typeof value === "boolean" || value === null) return 8;
+  if (typeof value === "string") return jsonStringLength(value, budget);
+  if (typeof value === "number") return Number.isFinite(value) ? String(value).length : 4;
+  if (typeof value === "boolean") return value ? 4 : 5;
+  if (value === null) return 4;
   if (Array.isArray(value)) {
     const desc = Object.getOwnPropertyDescriptor(value, "length");
     const length = desc && "value" in desc ? (desc.value as number) : 0;
     if (length > MAX_ARRAY) return Infinity;
-    let size = 2;
+    let size = length > 0 ? 1 : 2; // brackets, plus one comma between each pair of items
     for (const item of readArray(value) ?? []) {
       size += measure(item, budget - size, depth + 1) + 1;
       if (size > budget) return Infinity;
@@ -60,9 +88,9 @@ export function measure(value: unknown, budget: number, depth = 0): number {
   }
   const obj = readObject(value);
   if (!obj) return 8; // undefined, functions, class instances: refused later as wrong types
-  let size = 2;
+  let size = obj.size > 0 ? 1 : 2; // braces, plus one comma between each pair of entries
   for (const [key, item] of obj) {
-    size += key.length + 3 + measure(item, budget - size, depth + 1);
+    size += jsonStringLength(key) + 2 + measure(item, budget - size, depth + 1);
     if (size > budget) return Infinity;
   }
   return size;

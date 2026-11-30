@@ -106,3 +106,21 @@ export function nameOf(c: WireframeComponent): string {
   const snippet = chars.length > SNIPPET ? `${chars.slice(0, SNIPPET).join("")}…` : main;
   return wf.editor.name(wf.types[c.type], snippet);
 }
+
+/**
+ * Accessible names of a slip's up/down buttons. They include the place (and, inside a row, the
+ * row's own place), so they stay unique even for rows or identical truncated texts.
+ */
+export function moveLabels(
+  c: WireframeComponent,
+  place: number,
+  rowPlace?: number,
+): { up: string; down: string } {
+  const name = nameOf(c);
+  return rowPlace === undefined
+    ? { up: wf.editor.moveUp(name, place), down: wf.editor.moveDown(name, place) }
+    : {
+        up: wf.editor.moveEarlier(name, place, rowPlace),
+        down: wf.editor.moveLater(name, place, rowPlace),
+      };
+}

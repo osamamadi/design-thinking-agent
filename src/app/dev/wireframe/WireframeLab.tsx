@@ -115,6 +115,7 @@ export function WireframeLab() {
                   onSave={onSave}
                   saving={saving}
                   error={saveError}
+                  onDiscard={() => setSaveError(undefined)}
                 />
                 <section className="flex min-w-0 flex-col gap-2">
                   <h2 className="text-sm font-semibold text-ink">{d.sent}</h2>

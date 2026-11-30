@@ -22,6 +22,8 @@ export interface WireframeEditorProps {
   saving?: boolean;
   /** Shown above the save button when the last save failed. */
   error?: string;
+  /** Called after the user discards the changes: clear `error` here. */
+  onDiscard?: () => void;
 }
 
 const PANES = ["edit", "preview"] as const;
@@ -32,31 +34,37 @@ type Pane = (typeof PANES)[number];
  * a two-way switch (below lg). Reorder with up/down buttons; focus stays on the moved item and
  * the new place is announced. Save is enabled only when something changed and all is valid.
  */
-export function WireframeEditor({ spec, onSave, saving, error }: WireframeEditorProps) {
-  // Memoised: the draft resets whenever this object changes.
-  const valid = useMemo(() => validateWireframe(spec), [spec]);
+export function WireframeEditor(props: WireframeEditorProps) {
+  // The draft compares specs by value, so a new but equal object never resets it.
+  const valid = useMemo(() => validateWireframe(props.spec), [props.spec]);
   if (!valid.ok) return <WireframeInvalid />;
-  return <Editor spec={valid.spec} onSave={onSave} saving={saving} error={error} />;
+  return <Editor {...props} spec={valid.spec} />;
 }
 
-function Editor({ spec, onSave, saving, error }: WireframeEditorProps) {
+function Editor({ spec, onSave, saving, error, onDiscard }: WireframeEditorProps) {
   const draft = useWireframeDraft(spec);
   const titleId = useId();
-  const { sectionRef, barRef } = useStickyBar<HTMLElement, HTMLDivElement>();
+  const { sectionRef, barRef, reveal } = useStickyBar<HTMLElement, HTMLDivElement>();
   const [pane, setPane] = useState<Pane>("edit");
   const [announce, setAnnounce] = useState("");
   const buttons = useRef(new Map<MoveKey, HTMLButtonElement>());
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const [focusAfterMove, setFocusAfterMove] = useState<{ id: string; dir: -1 | 1 } | null>(null);
 
   // After a move React re-orders the slips; put focus back on the same button of the moved item,
-  // or on its other button when it reached the end of the list.
+  // or on its other button when it reached the end of the list. The button may have stayed
+  // focused while its slip moved (focus() then does nothing), so reveal it explicitly, clear of
+  // the save bar, in the page or a side panel.
   useEffect(() => {
     if (!focusAfterMove) return;
     const { id, dir } = focusAfterMove;
     const same = buttons.current.get(`${id}:${dir}`);
     const other = buttons.current.get(`${id}:${dir === 1 ? -1 : 1}`);
-    (same && !same.disabled ? same : other)?.focus();
-  }, [focusAfterMove]);
+    const target = same && !same.disabled ? same : other;
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    reveal(target);
+  }, [focusAfterMove, reveal]);
 
   const move = (id: string, dir: -1 | 1) => {
     const next = draft.move(id, dir);
@@ -70,9 +78,22 @@ function Editor({ spec, onSave, saving, error }: WireframeEditorProps) {
     setFocusAfterMove({ id, dir });
   };
 
+  // Save and discard disable the button that was pressed; keep keyboard focus in the bar on the
+  // status line (it is read out) instead of letting it fall to the page.
+  const keepFocus = () => statusRef.current?.focus({ preventScroll: true });
+
   const save = () => {
     const result = validateWireframe(draft.spec);
-    if (result.ok) onSave(result.spec);
+    if (!result.ok) return;
+    draft.markSent(result.spec);
+    keepFocus();
+    onSave(result.spec);
+  };
+
+  const discard = () => {
+    draft.discard();
+    keepFocus();
+    onDiscard?.();
   };
 
   const status = draft.hasErrors
@@ -170,6 +191,11 @@ function Editor({ spec, onSave, saving, error }: WireframeEditorProps) {
             {error}
           </p>
         )}
+        {draft.replaced && (
+          <p role="status" className="rounded-sm bg-surface-2 px-3 py-2 text-sm text-ink">
+            {wf.editor.replaced}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button
             variant="primary"
@@ -180,10 +206,19 @@ function Editor({ spec, onSave, saving, error }: WireframeEditorProps) {
           >
             {wf.editor.save}
           </Button>
-          <Button variant="ghost" onClick={draft.discard} disabled={!draft.dirty || saving}>
+          <Button variant="ghost" onClick={discard} disabled={!draft.dirty || saving}>
             {wf.editor.discard}
           </Button>
-          <p className={cx("text-sm", draft.hasErrors ? "text-danger" : "text-muted")}>{status}</p>
+          <p
+            ref={statusRef}
+            tabIndex={-1}
+            className={cx(
+              "rounded-xs text-sm focus-visible:outline-offset-2",
+              draft.hasErrors ? "text-danger" : "text-muted",
+            )}
+          >
+            {status}
+          </p>
         </div>
       </div>
     </section>

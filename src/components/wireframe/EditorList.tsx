@@ -8,7 +8,7 @@ import { cx } from "@/components/ui/cx";
 import type { OpErrorCode, TextTarget } from "@/lib/wireframe/ops";
 import type { WireframeComponent, WireframeSpec } from "@/lib/wireframe/types";
 import { EditorField } from "./EditorField";
-import { fieldsOf, iconFor, nameOf } from "./editorModel";
+import { fieldsOf, iconFor, moveLabels } from "./editorModel";
 import { targetKey } from "./useWireframeDraft";
 
 export type MoveKey = `${string}:${-1 | 1}`;
@@ -27,14 +27,13 @@ interface SlipProps extends Omit<EditorListProps, "spec"> {
   c: WireframeComponent;
   place: number;
   count: number;
-  inRow?: boolean;
+  /** The place of the row this slip sits in (row children only). */
+  rowPlace?: number;
 }
 
-function Slip({ c, place, count, inRow, value, errors, onEdit, onMove, buttonRef }: SlipProps) {
-  const name = nameOf(c);
+function Slip({ c, place, count, rowPlace, value, errors, onEdit, onMove, buttonRef }: SlipProps) {
   const fixed = c.type === "nav_bar";
-  const up = inRow ? wf.editor.moveEarlier(name) : wf.editor.moveUp(name);
-  const down = inRow ? wf.editor.moveLater(name) : wf.editor.moveDown(name);
+  const { up, down } = moveLabels(c, place, rowPlace);
 
   return (
     <li className="flex min-w-0 flex-col gap-3 py-4 not-first:border-t not-first:border-line">
@@ -91,7 +90,7 @@ function Slip({ c, place, count, inRow, value, errors, onEdit, onMove, buttonRef
                 c={child}
                 place={i + 1}
                 count={c.children.length}
-                inRow
+                rowPlace={place}
                 {...{ value, errors, onEdit, onMove, buttonRef }}
               />
             ))}

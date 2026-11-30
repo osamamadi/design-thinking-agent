@@ -68,10 +68,13 @@ export const wf = {
     position: (n: number) => `מקום ${n}`,
     inRow: "זה לצד זה בשורה",
     navFixed: "תמיד בתחתית המסך",
-    moveUp: (name: string) => `הזזת ${name} למעלה`,
-    moveDown: (name: string) => `הזזת ${name} למטה`,
-    moveEarlier: (name: string) => `הזזת ${name} מקום אחד קודם בשורה`,
-    moveLater: (name: string) => `הזזת ${name} מקום אחד אחר כך בשורה`,
+    // Move labels carry the place (and the row's place), so no two buttons share a name.
+    moveUp: (name: string, place: number) => `הזזת ${name}, מקום ${place}, למעלה`,
+    moveDown: (name: string, place: number) => `הזזת ${name}, מקום ${place}, למטה`,
+    moveEarlier: (name: string, place: number, row: number) =>
+      `הזזת ${name}, מקום ${place} בשורה שבמקום ${row}, מקום אחד קודם`,
+    moveLater: (name: string, place: number, row: number) =>
+      `הזזת ${name}, מקום ${place} בשורה שבמקום ${row}, מקום אחד אחר כך`,
     /** `feminine`: the component's Hebrew name is feminine (see `wf.feminine`). */
     moved: (name: string, pos: number, total: number, feminine: boolean) =>
       `${name} ${feminine ? "עברה" : "עבר"} למקום ${pos} מתוך ${total}`,
@@ -83,6 +86,8 @@ export const wf = {
     saving: "שומרים…",
     discard: "ביטול השינויים",
     saveError: "השמירה לא הצליחה. השינויים עדיין כאן, נסו שוב.",
+    replaced:
+      "בזמן שערכתם הגיעה גרסה חדשה של הסקיצה. השינויים שלכם נשארו כאן: שמירה תחליף את הגרסה החדשה, וביטול השינויים יטען אותה.",
   },
 
   states: {
