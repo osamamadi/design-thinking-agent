@@ -13,8 +13,8 @@ Status: **approved on 2026-11-30 with four changes** (with [tools.md](tools.md) 
 3. **Browser mock mode (Phase 6).** `LLM_PROVIDER=mock` gives scripted replies with tool calls for every stage. Development
    only; the app refuses to start with it in production. A `/dev` page picks the scenario for each stage. Each later
    stage phase adds its scripts.
-4. **Screenshots of `/dev/redesign`** (light and dark, 375px) are shown before Phase 7 starts. Phase 7 waits for the
-   answer.
+4. **Screenshots of `/dev/redesign`** (light and dark, 375px): shown on 2026-11-30 and **the look was approved** for
+   Phase 7.
 
 ## Rules for every phase
 
