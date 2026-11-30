@@ -9,7 +9,7 @@ Gemini API. Deployed on Vercel: https://design-thinking-agent.vercel.app
 **Read this first if you are coming back to the project.** The newest work is on the branch **`phase-5`**, pushed to
 GitHub on 2026-11-30. It has **not** been merged into `master`, and `master` stops before it. It is unfinished: Phase 5
 failed QA and is not fixed yet. It has not been released to the production site, and the new Firestore rules have not
-been deployed. The wireframe work is on a separate branch that exists **only on the owner's computer**.
+been deployed. The wireframe work is on a separate branch, also on GitHub and not yet merged into `phase-5`.
 
 ### Done and on `master`
 
@@ -38,7 +38,7 @@ been deployed. The wireframe work is on a separate branch that exists **only on 
 ### In progress, on its own branch
 
 - **JSON wireframes** ([contract](docs/wireframe-contract.md)): validator, renderer, editor and `/dev/wireframe`, on
-  branch `worktree-agent-a9772edd75c93c729` (local only, not on GitHub). First full QA **failed** (4 medium and 10 low defects; the 5
+  branch `worktree-agent-a9772edd75c93c729` (on GitHub, not merged). First full QA **failed** (4 medium and 10 low defects; the 5
   acceptance criteria passed). Layout, right-to-left and logic fixes are now committed there (repair round 1 of 3). The
   second QA was **stopped before it reported** (2026-11-30). It still needs that QA and a merge into `phase-5`. Saving wireframes and the companion tool come in Phase 10.
 
