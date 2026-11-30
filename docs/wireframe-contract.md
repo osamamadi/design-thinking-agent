@@ -60,7 +60,10 @@ an invalid edit (empty required label, too long) returns an error and leaves the
   tokens), `dir="rtl"`, `dir="auto"` for text, light and dark, no sideways scroll at 375px, long Hebrew and long
   unbroken words wrap. Controls in the sketch are not interactive and are hidden from the tab order; the sketch has a
   sensible reading order and an accessible name.
-- `WireframeEditor({ spec, onSave, saving?, error? })`: edit labels and the order. Up/down buttons (keyboard and touch;
+- `WireframeEditor({ spec, onSave, saving?, error?, onDiscard? })`: edit labels and the order. `spec` is compared
+  by value (an equal spec as a new object changes nothing); edits made while a save is in flight stay as unsaved
+  changes, and a different spec arriving over unsaved edits keeps them and says so. `onDiscard` lets the parent clear
+  its `error`. Up/down buttons (keyboard and touch;
   drag is not required), focus stays on the moved item, moves are announced. A live preview. Save and discard; save is
   disabled when nothing changed or something is invalid. `onSave(spec)` gets a validated spec.
 - Also Loading, Empty (no wireframe yet) and Error states, including "this saved wireframe is not valid".
