@@ -80,12 +80,16 @@ describe("admin workshop detail", () => {
       shortcutRequests: 2,
       lastActivityAt: 2_000,
       hasPersona: true,
+
+      basedOnRealData: false,
     });
     expect(rows[1]).toMatchObject({
       teamId: quiet.id,
       messageCount: 0,
       lastActivityAt: 500,
       hasPersona: false,
+
+      basedOnRealData: false,
       stage: "empathy",
     });
   });

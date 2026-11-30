@@ -4,7 +4,7 @@ rules_version = '2';
 // rooms: docs/rooms-contract.md).
 // Every write except two goes through the server (Admin SDK, bypasses these rules): workshops,
 // join codes, teams (rooms), room password hashes, room summaries, throttles, projects, messages,
-// events, roles, consent, the active workshop, stats and badges. The browser may only:
+// events, project briefs, roles, consent, the active workshop, stats and badges. The browser may only:
 //   - read its own user doc, create it in its initial shape (newUserDoc in src/lib/data/users.ts)
 //     and set onboardingCompleted;
 //   - read the team docs it is a member of, and that team's project, messages and events.
@@ -68,6 +68,17 @@ service cloud.firestore {
 
     match /throttles/{key} {
       allow read, write: if false;
+    }
+
+    // Project brief (docs/phase-5-contract.md): the current version and every saved version are
+    // server only. Members read the brief through GET /api/brief; the project doc holds only a
+    // pointer (version id, number, time, qualifies), which members read with the project.
+    match /briefs/{projectId} {
+      allow read, write: if false;
+
+      match /versions/{versionId} {
+        allow read, write: if false;
+      }
     }
 
     match /teams/{teamId} {

@@ -31,6 +31,10 @@ describe("toProject", () => {
       xp: 6,
       replyInProgress: null,
       memberActivity: {},
+
+      brief: null,
+
+      briefOriginAskedAt: null,
     });
   });
 
@@ -117,10 +121,50 @@ describe("toMessage", () => {
       status: "complete",
       authorUid: "u1",
       authorName: "Dana Levi",
+      // An older message without the field reads as "no brief".
+      briefVersionId: null,
     });
-    const reply = toMessage("m1_r", { ...doc, role: "companion" });
+    const reply = toMessage("m1_r", { ...doc, role: "companion", briefVersionId: "v1" });
     expect(reply).not.toHaveProperty("authorUid");
     expect(reply).not.toHaveProperty("authorName");
+    expect(reply.briefVersionId).toBe("v1");
+  });
+});
+
+describe("Phase 5 fields on older documents", () => {
+  it("project: no brief, never asked; evidence without origin is from the chat", () => {
+    const old = toProject("p1", {
+      createdAt: 1,
+      evidence: { source: "interviews", recordedAt: 5 },
+      stageHistory: [{ from: "empathy", to: "define", at: 3, initiatedBy: "agent" }],
+    });
+    expect(old.brief).toBeNull();
+    expect(old.briefOriginAskedAt).toBeNull();
+    expect(old.evidence).toEqual({ source: "interviews", recordedAt: 5, origin: "chat" });
+    expect(old.stageHistory[0].briefVersionId).toBeNull();
+  });
+
+  it("project: reads the brief pointer, the origin time and brief evidence", () => {
+    const project = toProject("p1", {
+      brief: {
+        versionId: "v2",
+        versionNumber: 2,
+        savedAt: { toMillis: () => 40 },
+        qualifies: true,
+      },
+      briefOriginAskedAt: { toMillis: () => 90 },
+      evidence: { source: "data", recordedAt: 40, origin: "brief" },
+    });
+    expect(project.brief).toEqual({
+      versionId: "v2",
+      versionNumber: 2,
+      savedAt: 40,
+      qualifies: true,
+    });
+    expect(project.briefOriginAskedAt).toBe(90);
+    expect(project.evidence?.origin).toBe("brief");
+    expect(toProject("p1", { brief: { versionNumber: 1 } }).brief).toBeNull();
+    expect(toProject("p1", { brief: null }).brief).toBeNull();
   });
 });
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { he } from "@/i18n/he";
 import type { AdminTeamRow } from "@/lib/types";
 import { textDir } from "@/components/ui/bidi";
+import { RealDataLabel } from "@/components/brief/RealDataLabel";
 import { Ago, PasswordStatus, StageTag } from "./bits";
 import { RoomMembers, SeatCount, type MemberActionsProps } from "./RoomMembers";
 import { RoomPasswordReset } from "./RoomPasswordReset";
@@ -100,8 +101,11 @@ export function TeamsTable({ teams, memberActions, onResetPassword }: TeamsTable
             <th scope="col" className="px-3 py-2.5 text-start font-normal">
               {c.activity}
             </th>
-            <th scope="col" className="px-4 py-2.5 text-start font-normal">
+            <th scope="col" className="px-3 py-2.5 text-start font-normal">
               {c.persona}
+            </th>
+            <th scope="col" className="px-4 py-2.5 text-start font-normal">
+              {c.realData}
             </th>
           </tr>
         </thead>
@@ -136,13 +140,16 @@ export function TeamsTable({ teams, memberActions, onResetPassword }: TeamsTable
                 <td className="px-3 py-3.5 text-muted">
                   <Ago ms={t.lastActivityAt} />
                 </td>
-                <td className="px-4 py-3.5">
+                <td className="px-3 py-3.5">
                   <Persona saved={t.hasPersona} />
+                </td>
+                <td className="w-36 px-4 py-3.5">
+                  <RealDataLabel based={t.basedOnRealData} />
                 </td>
               </tr>
               {panel?.teamId === t.teamId && (
                 <tr className="bg-paper/60">
-                  <td colSpan={7} className="px-4 pb-4 pt-1">
+                  <td colSpan={8} className="px-4 pb-4 pt-1">
                     {panelFor(t)}
                   </td>
                 </tr>
@@ -183,6 +190,9 @@ export function TeamsTable({ teams, memberActions, onResetPassword }: TeamsTable
                 </Fact>
                 <Fact label={c.persona}>
                   <Persona saved={t.hasPersona} />
+                </Fact>
+                <Fact label={c.realData} className="col-span-full">
+                  <RealDataLabel based={t.basedOnRealData} />
                 </Fact>
               </dl>
             </div>

@@ -1,6 +1,7 @@
 // Read models of the admin pages (server only, framework-free: tested on the memory store).
 // No composite indexes: every query is a single-field one, sorting happens in memory
 // (classroom scale: a few workshops, ~10 teams, a few hundred messages each).
+import { createBriefRepository } from "@/lib/data/briefs";
 import { createEventRepository } from "@/lib/data/events";
 import { createMessageRepository } from "@/lib/data/messages";
 import { createProjectRepository } from "@/lib/data/projects";
@@ -77,6 +78,7 @@ async function teamRow(store: DocStore, team: Team): Promise<AdminTeamRow> {
     shortcutRequests: project?.shortcutRequests ?? 0,
     lastActivityAt: lastActivityOf(team, messages),
     hasPersona: Boolean(project?.artifacts.persona),
+    basedOnRealData: project?.brief?.qualifies === true,
   };
 }
 
@@ -100,10 +102,11 @@ export async function buildTeamDetail(
   const team = await createTeamRepository(store).get(teamId);
   if (!team || !team.projectId) return null;
   const ref = { projectId: team.projectId };
-  const [project, messages, events] = await Promise.all([
+  const [project, messages, events, brief] = await Promise.all([
     createProjectRepository(store).get(ref),
     createMessageRepository(store).listAll(ref),
     createEventRepository(store).list(ref),
+    createBriefRepository(store).current(ref),
   ]);
   if (!project) return null;
   return {
@@ -125,5 +128,6 @@ export async function buildTeamDetail(
     },
     messages,
     events,
+    brief,
   };
 }

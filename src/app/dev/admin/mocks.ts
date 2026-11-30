@@ -7,6 +7,7 @@ import type {
   Message,
   ProjectEvent,
 } from "@/lib/types";
+import { mockBrief } from "../brief/mocks";
 
 // Fixed times: Date.now() during render breaks prerendering (cacheComponents).
 const T0 = Date.UTC(2026, 10, 25, 7, 0);
@@ -68,6 +69,7 @@ const row = (
   shortcutRequests,
   lastActivityAt: min(-minutesAgo),
   hasPersona,
+  basedOnRealData: hasPersona,
 });
 
 export function workshopDetail(long: boolean, empty: boolean): AdminWorkshopDetail {
@@ -267,5 +269,6 @@ export function teamDetail(long: boolean, empty: boolean): AdminTeamDetail {
     },
     messages: empty ? [] : MESSAGES,
     events: empty ? [] : EVENTS,
+    brief: empty ? null : mockBrief(3),
   };
 }

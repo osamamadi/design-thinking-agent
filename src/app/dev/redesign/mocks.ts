@@ -48,6 +48,7 @@ const row = (
   shortcutRequests,
   lastActivityAt: ago(minutesAgo),
   hasPersona: stage !== "empathy",
+  basedOnRealData: stage !== "empathy",
 });
 
 /** Five teams in five stages: one long Hebrew name, one LTR name, one without a password. */

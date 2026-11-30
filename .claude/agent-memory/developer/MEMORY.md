@@ -6,4 +6,5 @@
 - [Local ports](local-ports.md) — other projects hold 3000/4000; how to run the emulators + next on free ports for e2e
 - [View-as + quota](view-as-and-quota-gotchas.md) — 2 roles only (staff removed); checks use caller.role; requestHeaders() on every fetch; quota=rate_limited; testing routes w/ mocked admin
 - [Hebrew text guards](hebrew-text-guards-gotchas.md) — final letters break prefixes; compare all prefix forms; level word order; vitest hides console.log
+- [Emulator + worktree gotchas](emulator-and-worktree-gotchas.md) — AF_UNIX sockets fail under %LOCALAPPDATA% (scripts/test-rules.mjs fix); worktree build needs npm ci; \u escapes get unescaped by Write
 - [Rooms gotchas](rooms-gotchas.md) — no unicode escapes via tooling; pure code/password-format; BodyError; fake hasher in tests; throttle up-front; pending join

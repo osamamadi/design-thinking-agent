@@ -7,6 +7,7 @@
 import { TOOL_DECLARATIONS } from "@/lib/agent/tools";
 import { isAbortError, streamModelReply, type ModelReply } from "@/lib/agent/reply";
 import { beginTurn, releaseReplyLock } from "@/lib/data/begin-turn";
+import { createBriefRepository } from "@/lib/data/briefs";
 import { createMessageRepository, HISTORY_LIMIT } from "@/lib/data/messages";
 import type { ProjectRef } from "@/lib/data/paths";
 import type { DocStore } from "@/lib/data/store";
@@ -102,6 +103,11 @@ export async function startChatTurn(
 
   const encoder = new TextEncoder();
   let closed = false;
+  /** The brief version this turn's prompt was built with, and whether it asked the origin question. */
+  let turnBrief: { versionId: string | null; originQuestionDue: boolean } = {
+    versionId: null,
+    originQuestionDue: false,
+  };
 
   return new ReadableStream<Uint8Array>({
     start(controller) {
@@ -137,9 +143,17 @@ export async function startChatTurn(
           previousCompanionText(recent, student),
         );
         const recentStudentMessages = recentStudentMessagesOf(recent, student);
-        const systemPrompt = await deps.systemPrompt(
-          promptStateFor(project, questionAnswered, recentStudentMessages),
-        );
+        // Exactly the version the turn's project snapshot points to, so the prompt and the
+        // recorded id always agree (versions are never changed).
+        const brief = project.brief
+          ? await createBriefRepository(deps.store).version(ref, project.brief.versionId)
+          : null;
+        const promptState = promptStateFor(project, questionAnswered, recentStudentMessages, brief);
+        turnBrief = {
+          versionId: brief?.versionId ?? null,
+          originQuestionDue: promptState.originQuestionDue,
+        };
+        const systemPrompt = await deps.systemPrompt(promptState);
 
         const reply = await streamModelReply({
           provider: deps.provider,
@@ -203,6 +217,8 @@ export async function startChatTurn(
           toolCalls,
           recentStudentTexts: recentStudentMessages.map((m) => m.text),
           recentStudentMessages,
+          briefVersionId: turnBrief.versionId,
+          originQuestionDue: turnBrief.originQuestionDue,
         });
 
       // Every exit (saved reply, error, abort, model failure) releases the lock if it is still

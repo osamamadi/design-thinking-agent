@@ -12,6 +12,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:rules": "node scripts/test-rules.mjs",
     "evals": "vitest run --config vitest.evals.config.ts evals/empathy",
     "evals:dry": "vitest run --config vitest.evals.config.ts --mode dry",
     "evals:phase4": "vitest run --config vitest.evals.config.ts evals/phase4"

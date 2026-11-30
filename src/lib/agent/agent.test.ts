@@ -162,7 +162,7 @@ describe("applyToolCalls", () => {
     ).toEqual({});
     const said = ["ערכנו חמישה ראיונות עם סטודנטים בספרייה"];
     expect(applyToolCalls(none, call, 5, { recentStudentTexts: said }).effects).toEqual({
-      evidence: { source: "interviews", recordedAt: 5 },
+      evidence: { source: "interviews", recordedAt: 5, origin: "chat" },
     });
     // a pasted brief that mentions interviews is not the team's own source
     const pasted = [

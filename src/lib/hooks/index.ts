@@ -7,3 +7,4 @@ export { useFlowActions, useStudentFlow } from "./flow";
 export { usePendingJoin, usePendingJoinActive } from "./pending-join";
 export { useRooms } from "./rooms";
 export { useAdminActions, useAdminTeam, useAdminWorkshop, useAdminWorkshops } from "./admin";
+export { useBrief } from "./brief";

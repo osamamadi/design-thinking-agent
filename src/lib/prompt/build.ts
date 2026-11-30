@@ -2,6 +2,7 @@
 // base, guardrails, stage file, then the artifacts block (if any) and the state block.
 // The last 20 messages are sent as chat history, not as part of this string.
 import { stageFileName } from "@/lib/stage/order";
+import { briefBlock } from "./brief-block";
 import { artifactsBlock, stateBlock, type PromptState } from "./state";
 
 /** Reads a prompt file by its path relative to `prompts/` (e.g. `stages/empathy.md`). */
@@ -24,7 +25,15 @@ export async function buildSystemPrompt(
     read(GUARDRAILS_FILE),
     read(stageFile(state)),
   ]);
-  const layers = [base, guardrails, stage, artifactsBlock(state), stateBlock(state)];
+  // The brief block (if any) sits between the stage file and the artifacts block.
+  const layers = [
+    base,
+    guardrails,
+    stage,
+    briefBlock(state.brief),
+    artifactsBlock(state),
+    stateBlock(state),
+  ];
   return layers
     .map((layer) => layer?.trim())
     .filter((layer): layer is string => Boolean(layer))

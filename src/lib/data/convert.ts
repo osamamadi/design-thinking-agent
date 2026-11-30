@@ -21,6 +21,7 @@ import {
   type UserRole,
 } from "@/lib/types";
 import { toArtifacts } from "./convert-artifacts";
+import { toBriefPointer } from "./convert-brief";
 import type { DocData } from "./store";
 
 /** Anything with toMillis() (client or Admin Timestamp), a Date, or epoch ms. */
@@ -52,16 +53,26 @@ function toHistoryEntry(value: unknown): StageHistoryEntry[] {
       to: value.to,
       at: toMillis(value.at),
       initiatedBy: value.initiatedBy === "agent" ? "agent" : "student",
+      briefVersionId: briefVersionIdOf(value.briefVersionId),
       messagesInStage: num(value.messagesInStage),
     },
   ];
 }
 
+/** A stored brief version id; absent / empty (older documents) = null. */
+const briefVersionIdOf = (value: unknown): string | null =>
+  typeof value === "string" && value ? value : null;
+
 function toEvidence(value: unknown): EvidenceRecord | null {
   if (!isRecord(value) || !(EVIDENCE_SOURCES as readonly unknown[]).includes(value.source)) {
     return null;
   }
-  return { source: value.source as EvidenceSource, recordedAt: toMillis(value.recordedAt) };
+  return {
+    source: value.source as EvidenceSource,
+    recordedAt: toMillis(value.recordedAt),
+    // Older records have no origin: they came from the chat.
+    origin: value.origin === "brief" ? "brief" : "chat",
+  };
 }
 
 function toPendingTransition(value: unknown): PendingTransition | null {
@@ -93,6 +104,7 @@ export function toMessage(id: string, data: DocData): Message {
     text: str(data.text),
     createdAt: toMillis(data.createdAt),
     status: data.status === "stopped" ? "stopped" : "complete",
+    briefVersionId: briefVersionIdOf(data.briefVersionId),
   };
   if (message.role === "student") {
     if (typeof data.authorUid === "string") message.authorUid = data.authorUid;
@@ -126,6 +138,11 @@ export function toProject(id: string, data: DocData): Project {
     xp: num(data.xp),
     replyInProgress: toReplyInProgress(data.replyInProgress),
     memberActivity: toMemberActivity(data.memberActivity),
+    brief: toBriefPointer(data.brief),
+    briefOriginAskedAt:
+      data.briefOriginAskedAt === undefined || data.briefOriginAskedAt === null
+        ? null
+        : toMillis(data.briefOriginAskedAt),
   };
 }
 

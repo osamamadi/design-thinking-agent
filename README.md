@@ -4,78 +4,119 @@ A Socratic AI companion that guides student teams through a Design Thinking work
 Next.js + Firebase (Auth + Firestore) + Gemini. The app always runs against the real Firebase project and the real
 Gemini API. Deployed on Vercel: https://design-thinking-agent.vercel.app
 
-## Project status (updated 2026-11-24, production-ready cleanup)
+## Where the project stands (updated 2026-11-30)
 
-**Phase 1 is built and merged into `master`, but not finished.** All fake and mock code has been removed (no fake
-Gemini provider, no dev mock mode, no `dev:all`): the app talks to the real Firebase project and real Gemini only.
-The Firebase emulators remain configured in `firebase.json` for automated tests only.
+**Read this first if you are coming back to the project.** On 2026-11-30 all the work was merged into **`master`**
+at the owner's request, including **unfinished parts with known defects** (see "Known defects in what was released").
+The new Firestore rules were **not** deployed separately.
 
-### What we did in the first session
+> ⚠️ **While Gemini is on the free tier, type only made-up data**, in the project brief too. Do not use the live site
+> with real students or real customer information until Phase 5 is fixed and the paid key is in use.
 
-1. **Planned first.** Read `docs/phase-1.md` (the spec) and `docs/PLAN.md` (the product plan, in Arabic), inspected the
-   existing Next.js 16 project, asked the owner three questions (extra dependencies, `src/` layout, saving the student
-   message first) and got an approved plan.
-2. **Foundation** (committed on `phase-1`):
-   - Moved the app from `app/` to `src/app/` and changed the `@/*` alias to `./src/*`.
-   - Installed the approved dependencies: `firebase`, `firebase-admin`, `@google/genai`, `framer-motion`, `react-markdown`,
-     `remark-gfm`, `lucide-react`; dev: `firebase-tools`, `vitest`, `prettier`, `eslint-config-prettier`.
-   - Added Firebase config (`firebase.json`, `.firebaserc`, `firestore.rules`), Prettier, ESLint and Vitest.
-   - Wrote `CLAUDE.md` (project conventions) and `docs/phase-1-contract.md` (the contract both agents built against).
-3. **Two agents built in parallel**, each in its own git worktree, and both were merged into `phase-1`:
-   - **developer:** Google sign-in, the Firestore data layer (`src/lib/data/`), `/api/chat` (token check, streaming,
-     retry with 1s/2s/4s backoff, stop, student message saved first), the real hooks, and unit tests.
-   - **ui-designer:** the design system ("workshop wall" look, Rubik font, light and dark, Hebrew RTL), sign-in,
-     onboarding slider, app shell with right-side sidebar, home, chat, stage journey bar, progress ring, badges and
-     celebration, plus a dev-only `/dev/gamification` page.
-4. **Merged and checked:** typecheck, lint, 65 tests and the production build pass. `npm ci` works on a fresh clone.
-5. **Full QA in a real browser** (before the cleanup, against a scripted test model). Result: **FAIL**, with one high-severity bug and a
-   few smaller ones (below). The rest passed: sign-in and redirects, onboarding, streaming chat, stop, retry,
-   Firestore data and security rules, reduced motion, responsive layout, dark mode.
-6. **Started fix loop 1 of 3, then stopped on purpose** at the owner's request. The fixes are unfinished.
+### Done and on `master`
 
-### What we have now
+- Google sign-in, onboarding, research consent, workshops with 6-digit join codes, team rooms with passwords.
+- Shared team chat with streamed replies, a 50-replies-per-day team limit, and a safety stop after a Gemini 429.
+- The six-stage bar. Stage changes are decided by server code and confirmed by the team.
+- Companion prompts and server checks for Empathy, Define, Ideate (divergent) and Ideate (convergent), with the
+  "העבודה שלנו" panel and badges. Prototype and Test still have draft prompts only.
+- Admin pages, CSV research export, "View as student".
+- Mock pages for a new design under `/dev/redesign`. The look was **approved on 2026-11-30**; it is not on the real
+  screens yet (Phase 7).
 
-- A working local app on branch `phase-1`: sign in with Google -> onboarding (first time only) -> home -> chat with
-  streamed replies, stop and retry -> conversations in the sidebar that survive refresh -> stage bar, progress ring and
-  badges with a celebration.
-- Phase 2 (done on `master`): stage state on the conversation, Stage Manager rules, intensity levels, Gemini function
-  calling (`update_artifact`, `record_evidence`, `suggest_stage_transition`, `flag_shortcut_request`), `POST /api/stage`, the full Empathy
-  prompt and drafts for the other five stages (`prompts/`), and Empathy evals. See `docs/phase-2.md` and `docs/phase-2-contract.md`.
-- Real Gemini and real Firebase are being connected step by step (see the git history).
+### Added on 2026-11-30
 
-### Known bugs (found by QA, not fixed yet)
+- **Approved plan:** [docs/roadmap.md](docs/roadmap.md) (Phases 5-15), [docs/tools.md](docs/tools.md) (tools per
+  stage), [docs/prompt-changes.md](docs/prompt-changes.md) (approved prompt text; only Part A is applied so far).
+- **Phase 5, customer Project Brief** ([contract](docs/phase-5-contract.md)), **on the live app, but it failed full
+  QA and is not fixed:** the `/brief` form (save conflicts, restored unsaved text, removal of emails and phone
+  numbers), the brief in the companion's prompt, versions recorded on messages and stage moves, server-only storage,
+  admin view and export.
+- **JSON wireframes** ([contract](docs/wireframe-contract.md)): validator, renderer and editor. **Visible only on
+  `/dev/wireframe` in local development**, not on the live site. First QA failed (4 medium and 10 low defects); the
+  fixes are in, but **the second QA was never completed**. Saving wireframes and the companion tool come in Phase 10.
+- **Development fixes:** Tailwind now searches only `src/` (before that, `npm run dev` in the main folder never
+  finished loading a page, probably because it searched the copies in `.claude/worktrees/`), and
+  `npm run test:rules` now works on Windows with no Java setup.
+- Checks on the combined code before the merge into `master` (2026-11-30): typecheck, lint, 749 tests,
+  `evals:dry`, 14 emulator security-rules tests and the production build all passed.
 
-| Bug                                                                                            | Severity | Area   |
-| ---------------------------------------------------------------------------------------------- | -------- | ------ |
-| First `/api/chat` call after server start took about 24s (probably a metadata-server probe)    | Medium   | logic  |
-| Stage tooltip is clipped at the screen edges at 375px                                          | Medium   | visual |
-| Composer has no 4000-character limit, so Retry on a too-long message never works               | Low      | UI     |
-| Composer placeholder is left-aligned in RTL, and a stray scrollbar shows in the empty composer | Low      | visual |
-| Unknown routes show Next's English 404 page                                                    | Low      | visual |
-| After a reload, a message whose reply failed has no retry button                               | Low      | logic  |
-| Loading screens never time out when Firestore is unreachable                                   | Low      | logic  |
-| `javascript:` links in markdown render as a dead link; the "not sent" label is inaccurate      | Low      | UI     |
+### Known defects in what was released
 
-### What is still to do (next session)
+From the Phase 5 full QA. **Nothing here is fixed yet.**
 
-1. **Finish connecting the real services** (Firebase env, Gemini, rules deploy, Vercel env vars).
-2. **Finish fix loop 1.** Two unfinished, uncommitted drafts are still on disk under `.claude/worktrees/`
-   (`agent-af29485de6a665376` = developer logic fixes, `agent-a79ae3f3540d9ac49` = UI fixes). Do not delete them.
-   Review them, finish them, merge them into `phase-1`.
-3. **Re-run full QA** in a real browser. At most 2 more fix loops, then ask the owner.
-4. **Test what was not tested:** real Gemini end to end, real touch swipe, Safari and Firefox, a screen reader.
-5. `master` is the main branch; the `phase-1` branch is kept for history.
-6. Then **Phase 2** (not started): teams and projects, Stage Manager and stage logic, Socratic prompts and function
-   calling, file uploads and the Project Brief, wireframes, admin page, research events. See `docs/PLAN.md`.
+- **Serious:** a later teammate save, or reopening a restored draft, silently drops an unresolved conflict comparison,
+  so saving can **overwrite a teammate's work** without showing it.
+- **Serious:** contact removal on `/brief` **damages some dates and times**, which are then saved as "removed contact".
+- Some ordinary phone formats are **not** removed, so they are stored and sent to Gemini.
+- Also: keyboard focus hides under the sticky footer on `/brief`; focus is lost after conflict buttons and Save; the
+  saved / removed-contacts message may not be announced; the counter can disagree with the server; the pasted count
+  is lost with a restored draft; contact removal is slow on very large input; the work panel can briefly show
+  "not based on real data"; a very long name overflows; invisible-only findings count as a finding; the rules tests
+  try no delete.
+- The question about how a finding was obtained can quote a few words of the brief, and companion replies are in the
+  message export.
+
+### How to pick it up
+
+All coding and testing agents are stopped.
+
+1. **Fix Phase 5**, logic first, then layout and keyboard focus, then full QA again. The
+   [Phase 5 contract](docs/phase-5-contract.md) already has the new rules ("Amended after QA"): recognise real phone
+   shapes without touching dates, and keep Save disabled while a comparison is unresolved.
+2. **Wireframes:** run the second full QA.
+3. **Then Phase 6.**
+
+### How to run it locally
+
+- `npm run dev`. Pages with made-up data, **development only** (they return 404 on the live site): `/dev/brief`,
+  `/dev/wireframe`, `/dev/redesign`, `/dev/artifacts`, `/dev/admin`, `/dev/flow`, `/dev/gamification`.
+- `npm run test:rules` runs the Firestore rules tests in the local emulator (needs Java 21; never touches the real
+  project).
+- **Local development writes to the real Firebase project.** Use a test workshop.
+- **While Gemini is on the free tier, type only made-up data.** Google may use free-tier content and have people
+  review it. Do not put real students or real customer information in, locally or on the deployed site.
+
+### Not tested yet
+
+- **The AI with a real model.** No phase waits for it. The cases to try later are listed in
+  [docs/LIVE_CHECKS.md](docs/LIVE_CHECKS.md). The Phase 4 real Gemini check was also never confirmed complete.
+- Signed-in screens for Phase 5 (they need a Google sign-in), real phones and touch, screen readers, Safari and
+  Firefox.
+
+### What is next, in order
+
+1. Fix Phase 5 and re-test it; run the second wireframe QA.
+2. **Phase 6:** one AI layer for Gemini and OpenAI (add the `openai` package, approved), one tool per saved item,
+   and `LLM_PROVIDER=mock` (development only) to click through every stage without tokens.
+3. **Phase 7:** apply the approved design.
+4. **Phases 8-11:** deeper Empathy and Define, both Ideate stages, Prototype (with wireframes), Test.
+   Text checks warn and never reject.
+5. **Phases 12-14:** delayed suggestions, research events and the end survey (needs the paper's questionnaire file
+   and the consent text), PDF/Word upload (new libraries need approval), polish.
+6. **Phase 15:** switch to OpenAI with the lecturer's paid key, run the live checks, tune prompts, set a spending
+   limit, pilot.
+
+Merging into `master`, pushing and deploying always wait for the owner's approval.
+
+### Older known bugs
+
+From the Phase 1 QA, not rechecked since (Phase 14 will recheck them): slow first `/api/chat` call; no 4000-character
+limit in the chat composer; composer placeholder alignment and a stray scrollbar in right-to-left; no retry button
+after a reload for a failed reply; loading screens never time out when Firestore is unreachable; `javascript:` links
+show as dead links. The git history shows later work on two others (clipped tooltips at 375px, English 404 page).
 
 ### Things to remember
 
 - **Do not add or upgrade dependencies without asking.** Vitest is pinned to 4.1.12 because Vitest 5 needs
   `@types/node` 22+, and this project uses `@types/node` 20.
-- **Do not edit files in `prompts/` without asking.**
+- **Do not edit files in `prompts/` without asking.** (Edits listed in the approved plan are allowed.)
 - `.env.local` is git-ignored. Never commit it, and never put a secret in a `NEXT_PUBLIC_` variable.
 - `public/templates/sela-form.pdf` is unrelated and stays uncommitted.
-- More detail: `docs/progress-2026-11-24.md`, `docs/phase-1.md` (spec), `docs/phase-1-contract.md`, `CLAUDE.md`.
+- Folders under `.claude/worktrees/` are working copies used by the coding agents. Two old ones
+  (`agent-af29485de6a665376`, `agent-a79ae3f3540d9ac49`) hold unfinished Phase 1 drafts; do not delete them without
+  checking.
+- History of the first sessions: `docs/progress-2026-11-24.md`, `docs/phase-1.md` to `docs/phase-4-report.md`.
 
 ## Run locally
 
@@ -146,6 +187,8 @@ The first sign-in shows the onboarding slider; later sign-ins skip it.
 ### Other commands
 
 `npm test` (Vitest) · `npm run lint` · `npm run typecheck` · `npm run format` · `npm run build`
+
+`npm run test:rules` runs the Firestore rules tests on the emulator (Java needed); on Windows it points Java's socket folder (`jdk.net.unixdomain.tmpdir`) at a temporary `.uds-*` folder in the project, because sockets under `%LOCALAPPDATA%\Temp` can fail there, and deletes it afterwards.
 
 `npm run evals` runs the Empathy evals in `evals/empathy/` against the REAL Gemini (costs a little; needs `.env.local`; paced, and a turn that hits the rate limit is re-sent after a wait):
 
