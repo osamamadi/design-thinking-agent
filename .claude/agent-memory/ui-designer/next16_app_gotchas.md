@@ -22,4 +22,8 @@ metadata:
 - sr-only spans (position:absolute) inside an overflow-x scroller escape it when the scroller is not positioned; under a `backdrop-blur` header they widened the whole page (blank 375 screenshot, scrollWidth 775). Give scrollers `relative`.
 - `<bdi dir="ltr"><kbd>` around key names fixes scrambled "Enter ... Shift+Enter" hints in RTL; one Hebrew string with Latin keys does not.
 
+- Worktree dev server has no .env.local (never read it): the root AuthProvider throws auth/invalid-api-key and every page errors. Start `next dev` with dummy NEXT_PUBLIC_FIREBASE_* values (project id demo-dta) to view /dev labs. The built-in browser pane CAN open localhost here. Theme in labs follows the ThemeToggle (data-theme), not emulated prefers-color-scheme.
+- Never edit CRLF files with PowerShell Get/Set-Content -Raw replace: multi-line matches fail and PS 5.1 `-Encoding utf8` adds a BOM. Use the Edit tool.
+- eslint react-hooks/set-state-in-effect: sync state to a changing prop by "adjust during render" (`const [seen,setSeen]=useState(prop); if (prop!==seen){setSeen(prop); setX(...)}`).
+
 **Why:** cost real time in Phase 1. **How to apply:** check these first when a page errors in dev or screenshots are needed. Related: [[design-tokens-workshop-wall]].

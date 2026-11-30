@@ -1,2 +1,2 @@
-- [Workshop-wall design tokens](design_tokens_workshop_wall.md) — palette, stage colours, Rubik, radii, phase 1-4 patterns, rooms v2 + 2026-11-27 redesign ("one sheet on the wall", /dev/redesign)
-- [Next 16 + QA gotchas](next16_app_gotchas.md) — dropped-segment error, Suspense for pathname, stale HMR, playwright-core via n8n, Date.now in render, prettier CRLF, worktree node_modules + Tailwind loader, Intl relative-time hydration
+- [Workshop-wall design tokens](design_tokens_workshop_wall.md) — palette, stage colours, Rubik, radii, phase 1-5 patterns (brief), rooms v2 + 2026-11-27 redesign ("one sheet on the wall", /dev/redesign)
+- [Next 16 + QA gotchas](next16_app_gotchas.md) — dropped-segment error, Suspense for pathname, stale HMR, playwright-core via n8n, Date.now in render, prettier CRLF, worktree node_modules + Tailwind loader, Intl relative-time hydration, dummy Firebase env for worktree dev
