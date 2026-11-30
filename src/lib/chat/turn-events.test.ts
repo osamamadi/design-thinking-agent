@@ -20,7 +20,7 @@ describe("research events of a chat turn", () => {
       type: "message_sent",
       at: NOON,
       authorUid: "u1",
-      data: { stage: "empathy", length: 8, pasted: true, pastedLength: 8 },
+      data: { stage: "empathy", length: 8, pasted: true, pastedLength: 8, briefVersionId: "" },
     });
 
     await collect(await w.send(replyProvider(), "m2", { text: "עוד", pastedLength: 3 }));

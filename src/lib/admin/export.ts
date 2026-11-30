@@ -97,6 +97,16 @@ export const EXPORTED_EVENT_KEYS = [
   "kind",
   "type",
   "version",
+  // Phase 5 (brief_saved, brief_origin_asked, briefVersionId on messages / transitions).
+  // Counts and ids only: the brief text and the saver's name are never in an event.
+  "briefVersionId",
+  "versionNumber",
+  "source",
+  "qualifies",
+  "filledFields",
+  "chars",
+  "removedEmails",
+  "removedPhones",
 ] as const;
 
 /** Every identifier of the workshop that must never appear in a file. */
@@ -137,10 +147,22 @@ export function sanitizeEventData(
     }
     out[key] = value;
   }
+  // brief_saved: pasted characters never exceed the brief's own length (also capped when saved).
+  if (typeof out.pastedLength === "number" && typeof out.chars === "number") {
+    out.pastedLength = Math.min(out.pastedLength, out.chars);
+  }
   return out;
 }
 
-export const MESSAGES_HEADER = ["team", "participant", "role", "created_at", "text"] as const;
+/** `brief_version` is last so earlier analysis scripts keep their column positions. */
+export const MESSAGES_HEADER = [
+  "team",
+  "participant",
+  "role",
+  "created_at",
+  "text",
+  "brief_version",
+] as const;
 export const EVENTS_HEADER = ["team", "participant", "type", "at", "data"] as const;
 export const PARTICIPANTS_HEADER = ["participant", "team", "consent_date"] as const;
 
@@ -152,6 +174,7 @@ export function messagesCsv(input: WorkshopExportInput, p = assignPseudonyms(inp
       m.role,
       iso(m.createdAt),
       m.text,
+      m.briefVersionId ?? "",
     ]),
   );
   return toCsv(MESSAGES_HEADER, rows);

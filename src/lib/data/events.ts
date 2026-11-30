@@ -28,7 +28,9 @@ export const eventIds = {
     type === "persona"
       ? `artifact_saved-${replyMessageId}`
       : `artifact_saved-${type}-${replyMessageId}`,
-  /** stage_transition / transition_declined: one per action, no natural key. */
+  /** Once per project, written with the reply that was told to ask it. */
+  briefOriginAsked: (replyMessageId: string) => `brief_origin_asked-${replyMessageId}`,
+  /** stage_transition / transition_declined / brief_saved: one per action, no natural key. */
   auto: () => newId(),
 };
 

@@ -52,7 +52,13 @@ const ok = (
 
 const transition = (project: Project, to: StageId, initiatedBy: StageInitiator): StageEvent => ({
   type: "stage_transition",
-  data: { from: project.stage, to, initiatedBy, messagesInStage: project.messagesInStage },
+  data: {
+    from: project.stage,
+    to,
+    initiatedBy,
+    messagesInStage: project.messagesInStage,
+    briefVersionId: project.brief?.versionId ?? "",
+  },
 });
 const refuse = (detail: string, write: DocData | null = null): Decision => ({
   write,

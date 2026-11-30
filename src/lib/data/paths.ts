@@ -27,4 +27,10 @@ export const paths = {
   message: (ref: ProjectRef, messageId: string) => `${paths.messages(ref)}/${messageId}`,
   events: (ref: ProjectRef) => `${paths.project(ref)}/events`,
   event: (ref: ProjectRef, eventId: string) => `${paths.events(ref)}/${eventId}`,
+  briefs: () => "briefs",
+  /** The current `Brief` of a project (server only, docs/phase-5-contract.md). */
+  brief: ({ projectId }: ProjectRef) => `briefs/${projectId}`,
+  /** Every saved version of the brief, never changed or deleted (server only). */
+  briefVersions: (ref: ProjectRef) => `${paths.brief(ref)}/versions`,
+  briefVersion: (ref: ProjectRef, versionId: string) => `${paths.briefVersions(ref)}/${versionId}`,
 };

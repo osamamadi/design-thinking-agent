@@ -38,6 +38,8 @@ export function newProjectDoc(input: NewProjectInput) {
     xp: 0,
     replyInProgress: null,
     memberActivity: {},
+    brief: null,
+    briefOriginAskedAt: null,
   };
 }
 

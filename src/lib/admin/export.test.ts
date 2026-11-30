@@ -75,12 +75,12 @@ describe("consent filter", () => {
     const { w } = await classroom();
     const csv = messagesCsv(await loadWorkshopExport(w.store, w.workshop.id));
     const rows = lines(csv);
-    expect(rows[0]).toBe("team,participant,role,created_at,text");
+    expect(rows[0]).toBe("team,participant,role,created_at,text,brief_version");
     expect(rows).toHaveLength(1 + 2); // header + message (its newline stays inside the quotes) + reply
     expect(csv).toContain(
-      `T01,P001,student,1970-01-01T00:00:01.000Z,"${HEBREW.replace(/"/g, '""')}"`,
+      `T01,P001,student,1970-01-01T00:00:01.000Z,"${HEBREW.replace(/"/g, '""')}",`,
     );
-    expect(csv).toContain("T01,,companion,1970-01-01T00:00:01.001Z,reply to Dana");
+    expect(csv).toContain("T01,,companion,1970-01-01T00:00:01.001Z,reply to Dana,");
     expect(csv).not.toMatch(/Omer|Noa/);
   });
 
