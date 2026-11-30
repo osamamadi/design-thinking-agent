@@ -27,7 +27,7 @@ Nothing from `phase-5` has been deployed, and the new Firestore rules have not b
   stage), [docs/prompt-changes.md](docs/prompt-changes.md) (approved prompt text; only Part A is applied so far).
 - **Phase 5, customer Project Brief** ([contract](docs/phase-5-contract.md)): **built and merged, not finished:** full QA
   failed on 2026-11-30 (lost conflict comparisons, phone removal damaging dates, keyboard focus under the footer, and
-  smaller defects); repair round 1 of 3 is running. The `/brief` form (save conflicts, restored unsaved text, removal of emails and phone numbers), the brief
+  smaller defects); repair round 1 of 3 was **stopped before any fix was made** (paused on 2026-11-30). The `/brief` form (save conflicts, restored unsaved text, removal of emails and phone numbers), the brief
   in the companion's prompt, versions recorded on messages and stage moves, server-only storage, admin view, export.
 - **A fix for `npm run dev`:** Tailwind now searches only `src/`. Without this, the dev server in the main folder
   never finished loading a page, probably because it searched the copies in `.claude/worktrees/`.
@@ -38,8 +38,26 @@ Nothing from `phase-5` has been deployed, and the new Firestore rules have not b
 
 - **JSON wireframes** ([contract](docs/wireframe-contract.md)): validator, renderer, editor and `/dev/wireframe`, on
   branch `worktree-agent-a9772edd75c93c729`. First full QA **failed** (4 medium and 10 low defects; the 5
-  acceptance criteria passed). Layout, right-to-left and logic fixes are now committed there (repair round 1 of 3). It
-  still needs a second QA and a merge into `phase-5`. Saving wireframes and the companion tool come in Phase 10.
+  acceptance criteria passed). Layout, right-to-left and logic fixes are now committed there (repair round 1 of 3). The
+  second QA was **stopped before it reported** (2026-11-30). It still needs that QA and a merge into `phase-5`. Saving wireframes and the companion tool come in Phase 10.
+
+### Paused here (2026-11-30): how to pick it up
+
+All coding and testing agents are stopped. All their work is committed, and nothing is left running.
+
+1. **Fix Phase 5** (nothing fixed yet). The defects from full QA:
+   - serious: a later teammate save, or reopening a restored draft, silently drops an unresolved conflict comparison;
+     phone removal damages dates and times;
+   - also: some ordinary phone formats are kept; keyboard focus hides under the sticky footer on `/brief`; focus is
+     lost after conflict buttons and Save; the saved / removed-contacts message may not be announced; the counter can
+     disagree with the server; the pasted count is lost with a restored draft; contact removal is slow on very large
+     input; the work panel can briefly show "not based on real data"; a very long name overflows; invisible-only
+     findings count as a finding; the rules tests try no delete.
+   - The [Phase 5 contract](docs/phase-5-contract.md) already has the new rules ("Amended after QA"): recognise real
+     phone shapes without touching dates, and keep Save disabled while a comparison is unresolved.
+   - Order: logic first, then layout and focus, then full QA again.
+2. **Wireframes:** run the second full QA on branch `worktree-agent-a9772edd75c93c729`, then merge it into `phase-5`.
+3. **Then Phase 6.**
 
 ### How to run what is on `phase-5`
 
