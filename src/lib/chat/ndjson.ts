@@ -15,6 +15,7 @@ export const CHAT_ERROR_CODES: readonly ChatErrorCode[] = [
   "not_found",
   "reply_in_progress",
   "daily_limit",
+  "workshop_closed",
 ];
 
 export function encodeEvent(event: ChatStreamEvent): string {

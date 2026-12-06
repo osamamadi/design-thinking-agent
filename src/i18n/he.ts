@@ -113,7 +113,7 @@ export const he = {
   },
   flow: {
     trailLabel: "הכניסה לסדנה",
-    steps: { consent: "מחקר", workshop: "סדנה", team: "צוות" },
+    steps: { consent: "מחקר", workshop: "סדנה", team: "צוות", end: "סיום" },
     stepState: (label: string, n: number, total: number, state: string) =>
       `${label}, שלב ${n} מתוך ${total}, ${state}`,
     done: "הושלם",
@@ -426,6 +426,7 @@ export const he = {
       forbidden: "אין לכם גישה לפרויקט הזה.",
       reply_in_progress: "המלווה עונה עכשיו. נסו שוב בעוד רגע.",
       daily_limit: "הצוות הגיע למכסת התשובות להיום. נמשיך מחר.",
+      workshop_closed: "הסדנה נסגרה. אפשר לראות את הסיכום.",
     },
   },
   artifacts: {
@@ -743,7 +744,12 @@ export const he = {
     exportTitle: "ייצוא למחקר",
     exportNote:
       "הקבצים עוברים התממה: קודים במקום שמות (P001, T01), בלי כתובות מייל, ורק משתתפים שהסכימו להשתתף במחקר.",
-    exportFiles: { messages: "הודעות", events: "אירועים", participants: "משתתפים" },
+    exportFiles: {
+      messages: "הודעות",
+      events: "אירועים",
+      participants: "משתתפים",
+      questionnaire: "תשובות לשאלון",
+    },
     exportButton: (label: string, file: string) => `הורדת ${label} (${file})`,
     exporting: "מורידים…",
     exportError: "ההורדה לא הצליחה. נסו שוב.",
@@ -775,6 +781,9 @@ export const he = {
       session_start: "תחילת מפגש",
       brief_saved: "תקציר הפרויקט נשמר",
       brief_origin_asked: "המלווה שאל על מקור הממצא",
+      wireframe_version: "גרסה חדשה של השרטוט",
+      text_warning: "אזהרה על טקסט",
+      questionnaire_submitted: "השאלון נשמר",
     },
     eventData: {
       inStage: (label: string) => `בשלב ${label}`,
@@ -976,6 +985,7 @@ export const he = {
     not_found: "הפרויקט לא נמצא. רעננו את הדף.",
     reply_in_progress: "המלווה עדיין עונה להודעה קודמת. חכו רגע ונסו שוב.",
     daily_limit: `הצוות שלכם השתמש היום בכל ${DAILY_REPLY_LIMIT} התשובות של המלווה. נתראה מחר.`,
+    workshop_closed: "הסדנה נסגרה, ולכן המלווה כבר לא עונה. אפשר לראות את הסיכום.",
   },
   /** Redesign mocks (/dev/redesign): only copy that has no key elsewhere yet. Phase B may move it. */
   redesign: {

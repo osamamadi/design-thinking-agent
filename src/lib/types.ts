@@ -4,6 +4,7 @@
 
 // Project Brief (Phase 5, docs/phase-5-contract.md).
 import type { Brief, BriefPointer } from "./brief/types";
+import type { WireframeSpec } from "./wireframe/types";
 export * from "./brief/types";
 
 export const STAGES = [
@@ -141,6 +142,91 @@ export interface ChosenIdeaArtifact extends ArtifactVersion {
   justification: string;
 }
 
+// ---- Prototype and Test (docs/must-list-contract.md) ----
+
+/** What the team will build and test, in its own words (Prototype). */
+export interface PrototypePlanArtifact extends ArtifactVersion {
+  description: string;
+  users: string;
+  task: string;
+  testGoal: string;
+  successSignal: string;
+}
+
+/** One saved wireframe (a JSON spec drawn by our own renderer; never HTML or code). */
+export interface WireframeVersion {
+  /** Server generated and stable ("w1", "w2", ...). */
+  id: string;
+  /** 1 for the first version, +1 for each later one. */
+  number: number;
+  spec: WireframeSpec;
+  author: "companion" | "team";
+  /** First name of the student who edited it (team versions). */
+  authorName?: string;
+  changeNote: string;
+  createdAt: number;
+}
+export interface WireframesArtifact extends ArtifactVersion {
+  items: WireframeVersion[];
+}
+
+/** A stakeholder reaction the companion imagined. Always shown as a simulation, never as evidence. */
+export interface SimulatedReaction {
+  id: string;
+  stakeholder: string;
+  designDecision: string;
+  reaction: string;
+  /** How the team can check it with the real customer. */
+  checkQuestion: string;
+  /** The wireframe it reacts to; null when none. */
+  wireframeId: string | null;
+  createdAt: number;
+}
+export interface SimulationsArtifact extends ArtifactVersion {
+  items: SimulatedReaction[];
+}
+
+export interface TestQuestion {
+  id: string;
+  question: string;
+  stakeholder?: string;
+  authorName?: string;
+  createdAt: number;
+}
+export interface TestQuestionsArtifact extends ArtifactVersion {
+  items: TestQuestion[];
+}
+
+export type FeedbackKind = "quote" | "observed_behaviour";
+/** Feedback from a real person, as the team reports it (the server cannot verify the meeting). */
+export interface TestFeedbackItem {
+  id: string;
+  stakeholder: string;
+  feedback: string;
+  kind: FeedbackKind;
+  /** Soft warning: saved anyway; the companion digs deeper. */
+  warning?: "vague";
+  authorName?: string;
+  createdAt: number;
+}
+export interface TestFeedbackArtifact extends ArtifactVersion {
+  items: TestFeedbackItem[];
+}
+
+export type ChangeDecisionKind = "accepted" | "rejected" | "modified";
+export interface ChangeDecision {
+  id: string;
+  feedbackId: string;
+  change: string;
+  decision: ChangeDecisionKind;
+  reason: string;
+  authorName?: string;
+  createdAt: number;
+}
+export interface ChangeDecisionsArtifact extends ArtifactVersion {
+  items: ChangeDecision[];
+}
+
 /** Accumulated outputs of the stages (server-written only). */
 export interface Artifacts {
   persona?: PersonaArtifact;
@@ -149,6 +235,12 @@ export interface Artifacts {
   ideas?: IdeasArtifact;
   ratings?: RatingsArtifact;
   chosenIdea?: ChosenIdeaArtifact;
+  prototypePlan?: PrototypePlanArtifact;
+  wireframes?: WireframesArtifact;
+  simulations?: SimulationsArtifact;
+  testQuestions?: TestQuestionsArtifact;
+  testFeedback?: TestFeedbackArtifact;
+  changeDecisions?: ChangeDecisionsArtifact;
 }
 
 /** Where the team's information about its users comes from. */
@@ -204,6 +296,11 @@ export interface Team {
   projectId: string;
   /** Companion replies counted today (Asia/Jerusalem day, "YYYY-MM-DD"); server-written. */
   dailyReplies: { day: string; count: number };
+  /**
+   * Mirrors the workshop status (the admin close / reopen writes it on every team of the workshop), so the
+   * browser's team listener can move students to the end screen. Missing = false.
+   */
+  workshopClosed?: boolean;
   createdBy: string;
   createdAt: number;
 }
@@ -268,6 +365,9 @@ export const EVENT_TYPES = [
   "session_start",
   "brief_saved",
   "brief_origin_asked",
+  "wireframe_version", // data: author ("companion" | "team"), number, components, stage
+  "text_warning", // data: kind ("vague_feedback"), stage
+  "questionnaire_submitted", // data: answered (number of items answered)
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
@@ -316,7 +416,8 @@ export type ChatErrorCode =
   | "forbidden" // 403: not a member of this project's team
   | "not_found" // 404: unknown project
   | "reply_in_progress" // 409: the companion is still answering another message
-  | "daily_limit"; // 429: the team used its DAILY_REPLY_LIMIT companion replies today
+  | "daily_limit" // 429: the team used its DAILY_REPLY_LIMIT companion replies today
+  | "workshop_closed"; // 409: the admin closed the workshop; the students see the end screen
 
 /** POST /api/chat request body. The ID token goes in `Authorization: Bearer <token>`. */
 export interface ChatRequestBody {
@@ -416,7 +517,8 @@ export interface UseChatResult {
 
 // ---- Student flow (Step 4): consent -> workshop -> team -> project ----
 
-export type FlowStep = "consent" | "workshop" | "team" | "ready";
+/** "end" = the team's workshop is closed: summary and questionnaire (docs/must-list-contract.md). */
+export type FlowStep = "consent" | "workshop" | "team" | "end" | "ready";
 
 export type FlowErrorCode =
   | "unauthorized"
@@ -568,7 +670,7 @@ export type AdminErrorCode =
 export type AdminResult<T extends object = object> =
   ({ ok: true } & T) | { ok: false; code: AdminErrorCode };
 
-export type ExportFile = "messages" | "events" | "participants";
+export type ExportFile = "messages" | "events" | "participants" | "questionnaire";
 
 /** Admin hooks (import from "@/lib/hooks"). Reads poll every 30 s; `refresh()` reloads now. */
 export interface UseAdminResult<T> {
@@ -591,4 +693,83 @@ export interface UseAdminActionsResult {
   removeMember: (teamId: string, uid: string) => Promise<AdminResult<{ deleted: boolean }>>;
   /** Fetches the CSV with the ID token and saves it through the browser (admin only). */
   downloadExport: (workshopId: string, file: ExportFile) => Promise<AdminResult>;
+}
+
+// ---- Questionnaire and wireframe saving (docs/must-list-contract.md) ----
+
+export const QUESTIONNAIRE_ANSWERS = ["agree", "disagree"] as const;
+export type QuestionnaireAnswer = (typeof QUESTIONNAIRE_ANSWERS)[number];
+
+/** One item of the paper's reflection questionnaire, in its original wording. Never translated. */
+export interface QuestionnaireItem {
+  id: string;
+  text: string;
+}
+
+/** The questionnaire definition (src/lib/questionnaire/items.ts). `verified` = the owner's exact items are in. */
+export interface QuestionnaireDefinition {
+  source: string;
+  verified: boolean;
+  /** The two answer words exactly as the paper words them. */
+  answerLabels: Record<QuestionnaireAnswer, string>;
+  items: QuestionnaireItem[];
+}
+
+export type QuestionnaireErrorCode =
+  | "unauthorized"
+  | "forbidden"
+  | "invalid_request"
+  | "not_available" // the definition is not verified in production
+  | "no_team"
+  | "unknown";
+export type QuestionnaireResult<T extends object = object> =
+  ({ ok: true } & T) | { ok: false; code: QuestionnaireErrorCode };
+
+/** POST /api/questionnaire body. Voluntary: any non-empty subset of the items. */
+export interface QuestionnaireBody {
+  answers: Record<string, QuestionnaireAnswer>;
+}
+/** GET /api/questionnaire: the caller's own saved answers (empty object = none yet). */
+export type QuestionnaireState = QuestionnaireResult<{
+  available: boolean;
+  answers: Record<string, QuestionnaireAnswer>;
+  submittedAt: number | null;
+}>;
+
+export interface UseQuestionnaireResult {
+  status: LoadStatus;
+  /** False in production while the definition is not verified: do not show the card. */
+  available: boolean;
+  answers: Record<string, QuestionnaireAnswer>;
+  submittedAt: number | null;
+  submit: (answers: Record<string, QuestionnaireAnswer>) => Promise<QuestionnaireResult>;
+  refresh: () => void;
+}
+
+export type WireframeErrorCode =
+  | "unauthorized"
+  | "forbidden"
+  | "not_found"
+  | "invalid_request"
+  | "workshop_closed"
+  | "not_allowed" // wrong stage, or no plan / wireframe to edit yet
+  | "invalid_spec"
+  | "limit" // 20 versions
+  | "conflict" // the base version is not the latest; `latest` carries it
+  | "unknown";
+export type WireframeSaveResult =
+  | { ok: true; wireframe: WireframeVersion }
+  | { ok: false; code: WireframeErrorCode; latest?: WireframeVersion };
+
+/** POST /api/wireframe body (a team member's edit of labels and order). */
+export interface WireframeSaveBody {
+  projectId: string;
+  baseWireframeId: string | null;
+  spec: WireframeSpec;
+}
+
+export interface UseWireframeActionsResult {
+  saving: boolean;
+  /** Never throws; network errors resolve with `{ ok: false, code: "unknown" }`. */
+  saveWireframe: (baseWireframeId: string | null, spec: WireframeSpec) => Promise<WireframeSaveResult>;
 }

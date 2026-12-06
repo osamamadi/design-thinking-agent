@@ -4,6 +4,8 @@ A Socratic AI companion that guides student teams through a Design Thinking work
 (implements the "AI Companion Agent" from Unkelos-Shpigel et al., Media and Communication, 2026).
 Full product plan (Arabic): `docs/PLAN.md`. Current phase spec: `docs/phase-1.md`. Contract: `docs/phase-1-contract.md`.
 
+Product context, rules and decisions: `docs/CONTEXT.md` (read it first). Current state: `docs/STATUS-REPORT.md`. Work in progress: `docs/must-list-contract.md`.
+
 Read `AGENTS.md` too: this is Next.js 16 with breaking changes. Check `node_modules/next/dist/docs/` before using any Next API.
 
 ## Project context

@@ -40,6 +40,9 @@ const ICONS: Record<EventType, LucideIcon> = {
   brief_saved: Clipboard,
   brief_origin_asked: Lightbulb,
   session_start: PlayCircle,
+  wireframe_version: Save,
+  text_warning: Hand,
+  questionnaire_submitted: Clipboard,
 };
 
 /** Research signals worth spotting while scanning get a tint; plain messages stay quiet. */

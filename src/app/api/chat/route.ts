@@ -23,6 +23,7 @@ const STATUS: Record<ChatErrorCode, number> = {
   not_found: 404,
   reply_in_progress: 409,
   daily_limit: 429,
+  workshop_closed: 409,
 };
 
 function errorResponse(code: ChatErrorCode): Response {

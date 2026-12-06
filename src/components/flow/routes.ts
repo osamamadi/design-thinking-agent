@@ -16,6 +16,7 @@ export const FLOW_PATH: Record<FlowScreen, string> = {
   consent: "/consent",
   workshop: "/join",
   team: "/team",
+  end: "/end",
 };
 
 /** Where a student at `step` belongs; "ready" = the app home. */

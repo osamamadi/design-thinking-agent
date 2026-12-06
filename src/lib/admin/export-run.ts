@@ -66,6 +66,8 @@ const BUILDERS: Record<ExportFile, (input: WorkshopExportInput) => string> = {
   messages: messagesCsv,
   events: eventsCsv,
   participants: participantsCsv,
+  // STUB (Team Lead): track A replaces this with the real questionnaire export.
+  questionnaire: () => "",
 };
 
 /** The CSV (with UTF-8 BOM) for an admin; not_found for everyone else and unknown workshops. */
