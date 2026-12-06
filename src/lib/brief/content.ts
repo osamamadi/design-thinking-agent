@@ -1,6 +1,7 @@
 // Brief content rules shared by the server and the form (pure, docs/phase-5-contract.md):
 // trimming, counting, qualifying and validating a POST /api/brief body.
 import { isValidId } from "@/lib/ids";
+import { isBlank } from "@/lib/wireframe/clean";
 import {
   BRIEF_FIELDS,
   BRIEF_MAX_CHARS,
@@ -19,9 +20,14 @@ export const BRIEF_MAX_BODY_BYTES = 64 * 1024;
 export const isBriefSource = (value: unknown): value is BriefSource =>
   (BRIEF_SOURCES as readonly unknown[]).includes(value);
 
-/** Trims the outside of a field and turns CRLF / CR line breaks into LF (inner breaks stay). */
+/**
+ * Trims the outside of a field and turns CRLF / CR line breaks into LF (inner breaks stay). A field
+ * made only of spaces and invisible characters (zero-width space, direction marks, Hangul filler,
+ * braille blank...) is empty: it never counts as a finding.
+ */
 export function normalizeField(value: string): string {
-  return value.replace(/\r\n?/g, "\n").trim();
+  const text = value.replace(/\r\n?/g, "\n").trim();
+  return isBlank(text) ? "" : text;
 }
 
 export function normalizeContent(content: BriefContent): BriefContent {
@@ -37,9 +43,9 @@ export function briefLength(content: Pick<BriefContent, (typeof BRIEF_FIELDS)[nu
   return total;
 }
 
-/** Text fields that are not empty. */
+/** Text fields that are not empty (invisible-only text is empty). */
 export function filledFields(content: BriefContent): number {
-  return BRIEF_FIELDS.filter((field) => content[field].trim() !== "").length;
+  return BRIEF_FIELDS.filter((field) => normalizeField(content[field]) !== "").length;
 }
 
 export const isBriefEmpty = (content: BriefContent) => filledFields(content) === 0;
@@ -47,7 +53,7 @@ export const isBriefTooLong = (content: BriefContent) => briefLength(content) > 
 
 /** A real source (interviews, observations, data) AND at least one quote or finding. */
 export function briefQualifies(content: BriefContent): boolean {
-  return content.source !== "none" && content.findings.trim() !== "";
+  return content.source !== "none" && normalizeField(content.findings) !== "";
 }
 
 /** The evidence source a qualifying brief records (null for "none"). */
@@ -119,6 +125,15 @@ export function parseBriefSaveBody(
 export type BriefCheck =
   | { ok: true; content: BriefContent; removed: RemovedContacts }
   | { ok: false; code: "empty" | "too_long" };
+
+/**
+ * What the server will store, as the form sees it: trimmed (invisible-only fields empty) and with
+ * contact details removed. The form's counter is `briefLength(storedContent(draft))`, the exact
+ * number the server checks against BRIEF_MAX_CHARS.
+ */
+export function storedContent(content: BriefContent): BriefContent {
+  return cleanContacts(normalizeContent(content)).content;
+}
 
 /** Trim, remove contact details, then the empty and length checks (contract order). */
 export function prepareBriefContent(content: BriefContent): BriefCheck {

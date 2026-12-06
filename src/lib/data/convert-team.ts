@@ -44,6 +44,8 @@ export function toTeam(id: string, data: DocData): Team {
     members: toMembers(data.members),
     projectId: str(data.projectId),
     dailyReplies: toDailyReplies(data.dailyReplies),
+    // Mirrors the workshop status (written on every team when the admin closes / reopens it).
+    workshopClosed: data.workshopClosed === true,
     createdBy: str(data.createdBy),
     createdAt: toMillis(data.createdAt),
   };

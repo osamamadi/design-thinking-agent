@@ -22,9 +22,25 @@ describe("draftKey", () => {
 });
 
 describe("parseStoredDraft", () => {
-  const ok = { draft: c({ notes: "x" }), base: c({}), baseVersionId: null };
-  it("reads a valid draft", () => {
+  const ok = {
+    draft: c({ notes: "x" }),
+    base: c({}),
+    baseVersionId: null,
+    compare: ["notes" as const],
+    pasted: 12,
+  };
+  it("reads a valid draft, with its open comparisons and pasted count", () => {
     expect(parseStoredDraft(JSON.stringify(ok))).toEqual(ok);
+  });
+  it("reads a draft stored before compare / pasted existed", () => {
+    const { compare: _c, pasted: _p, ...old } = ok;
+    void _c;
+    void _p;
+    expect(parseStoredDraft(JSON.stringify(old))).toEqual({ ...old, compare: [], pasted: 0 });
+  });
+  it("drops unknown compare keys and odd pasted counts", () => {
+    const odd = { ...ok, compare: ["notes", "hack", 3], pasted: -4 };
+    expect(parseStoredDraft(JSON.stringify(odd))).toEqual({ ...ok, compare: ["notes"], pasted: 0 });
   });
   it("treats corrupt or odd values as no draft", () => {
     expect(parseStoredDraft(null)).toBeNull();
@@ -50,7 +66,13 @@ describe("storage access", () => {
         removeItem: (k: string) => store.delete(k),
       },
     });
-    const value = { draft: c({ notes: "x" }), base: c({}), baseVersionId: "v1" };
+    const value = {
+      draft: c({ notes: "x" }),
+      base: c({}),
+      baseVersionId: "v1",
+      compare: [],
+      pasted: 7,
+    };
     writeDraft("k", value);
     expect(readDraft("k")).toEqual(value);
     clearDraft("k");
@@ -63,7 +85,7 @@ describe("storage access", () => {
     };
     vi.stubGlobal("window", { sessionStorage: { getItem: boom, setItem: boom, removeItem: boom } });
     expect(readDraft("k")).toBeNull();
-    expect(() => writeDraft("k", { draft: c({}), base: c({}), baseVersionId: null })).not.toThrow();
+    expect(() => writeDraft("k", { draft: c({}), base: c({}), baseVersionId: null, compare: [], pasted: 0 })).not.toThrow();
     expect(() => clearDraft("k")).not.toThrow();
   });
 });
@@ -92,6 +114,48 @@ describe("restoreDraft", () => {
     expect(r?.draft.findings).toBe("שלי");
     expect(r?.compare).toEqual(["findings"]);
     expect(r?.auto).toEqual(["customer"]);
+  });
+
+  it("keeps an open comparison when a reopened draft did not move", () => {
+    // The stored base is the teammate's version the comparison is against.
+    const draft = c({ ...base, findings: "שלי" });
+    const r = restoreDraft(
+      { draft, base, baseVersionId: "v1", compare: ["findings"] },
+      brief("v1", base),
+    );
+    expect(r).toEqual({ draft, compare: ["findings"], auto: [], moved: false });
+  });
+
+  it("keeps an open comparison when the brief moved on without touching that field", () => {
+    const draft = c({ ...base, findings: "שלי" });
+    const now = c({ ...base, customer: "עיריית חיפה" }); // findings untouched in the newer version
+    const r = restoreDraft(
+      { draft, base, baseVersionId: "v1", compare: ["findings"] },
+      brief("v2", now),
+    );
+    expect(r?.compare).toEqual(["findings"]);
+    expect(r?.draft.findings).toBe("שלי");
+  });
+
+  it("keeps an open comparison when a reopened draft did not move", () => {
+    // The stored base is the teammate's version the comparison is against.
+    const draft = c({ ...base, findings: "שלי" });
+    const r = restoreDraft(
+      { draft, base, baseVersionId: "v1", compare: ["findings"] },
+      brief("v1", base),
+    );
+    expect(r).toEqual({ draft, compare: ["findings"], auto: [], moved: false });
+  });
+
+  it("keeps an open comparison when the brief moved on without touching that field", () => {
+    const draft = c({ ...base, findings: "שלי" });
+    const now = c({ ...base, customer: "עיריית חיפה" }); // findings untouched in the newer version
+    const r = restoreDraft(
+      { draft, base, baseVersionId: "v1", compare: ["findings"] },
+      brief("v2", now),
+    );
+    expect(r?.compare).toEqual(["findings"]);
+    expect(r?.draft.findings).toBe("שלי");
   });
 
   it("restores a first draft (no brief yet)", () => {

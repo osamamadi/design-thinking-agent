@@ -21,6 +21,7 @@ import type {
   Project,
 } from "@/lib/types";
 import { toProject } from "./convert";
+import { toTeam } from "./convert-team";
 import { briefDoc, briefPointerDoc, toBrief } from "./convert-brief";
 import { eventIds, writeEvent } from "./events";
 import { paths, type ProjectRef } from "./paths";
@@ -91,24 +92,34 @@ export async function readBriefForMember(
 }
 
 /**
+ * A save refused because the admin closed the workshop (HTTP 409). Not in `BriefErrorCode` yet
+ * (a Team Lead type): the client reads it as an unknown error until the type and its Hebrew text exist.
+ */
+export type BriefSaveOutcome = BriefSaveResult | { ok: false; code: "workshop_closed" };
+
+/**
  * POST /api/brief after the body shape was checked: trim, remove contacts, `empty`, `too_long`,
- * then (in the transaction) membership and the version check. Saving the same content as the
+ * then (in the transaction) membership, a closed workshop and the version check. Saving the same content as the
  * current version creates nothing and answers ok, even with a stale base (a retry or double click).
  */
 export async function saveBrief(
   store: DocStore,
   request: SaveBriefRequest,
-): Promise<BriefSaveResult> {
+): Promise<BriefSaveOutcome> {
   const prepared = prepareBriefContent(request.input.content);
   if (!prepared.ok) return { ok: false, code: prepared.code };
   const { content, removed } = prepared;
   const { ref, now } = request;
 
-  return store.transaction(async (tx): Promise<BriefSaveResult> => {
+  return store.transaction(async (tx): Promise<BriefSaveOutcome> => {
     const projectData = await tx.get(paths.project(ref));
     if (!projectData) return { ok: false, code: "not_found" };
     const project = toProject(ref.projectId, projectData);
     if (!project.memberIds.includes(request.uid)) return { ok: false, code: "forbidden" };
+    const teamData = project.teamId ? await tx.get(paths.team(project.teamId)) : null;
+    if (teamData && toTeam(project.teamId, teamData).workshopClosed === true) {
+      return { ok: false, code: "workshop_closed" };
+    }
 
     const current = toBrief(await tx.get(paths.brief(ref)));
     if (current && sameContent(current, content)) return { ok: true, brief: current, removed };
