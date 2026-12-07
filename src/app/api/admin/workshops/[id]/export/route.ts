@@ -1,4 +1,4 @@
-// GET /api/admin/workshops/[id]/export?file=messages|events|participants (admin only).
+// GET /api/admin/workshops/[id]/export?file=messages|events|participants|questionnaire (admin only).
 // Pseudonymised CSV of the participants who agreed to the research (src/lib/admin/export.ts),
 // UTF-8 with BOM, downloaded as an attachment. Others get 404. Never cached.
 import { parseExportFile } from "@/lib/admin/access";

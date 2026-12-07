@@ -1,7 +1,14 @@
 // Client calls to /api/admin/* (pure apart from the injected fetch). Never throws: no token ->
 // unauthorized, network / parse failure -> unknown, HTTP 404 -> not_found (= render the 404 screen).
 import { requestHeaders } from "@/lib/auth/view-as-client";
-import type { AdminErrorCode, AdminResult, ExportFile } from "@/lib/types";
+import type {
+  AdminErrorCode,
+  AdminResult,
+  AdminTeamDetail,
+  ExportFile,
+  Message,
+  ProjectEvent,
+} from "@/lib/types";
 import { adminErrorFromStatus, isAdminErrorCode } from "./access";
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
@@ -11,6 +18,9 @@ export const adminPaths = {
   workshops: () => "/api/admin/workshops",
   workshop: (id: string) => `/api/admin/workshops/${encodeURIComponent(id)}`,
   team: (id: string) => `/api/admin/teams/${encodeURIComponent(id)}`,
+  /** The team view's later polls: only what is newer than `since` (epoch ms). */
+  teamSince: (id: string, since: number) =>
+    `${adminPaths.team(id)}?since=${Math.max(0, Math.floor(since))}`,
   /** POST { action: "remove", uid } | { action: "move", uid, toTeamId } */
   members: (teamId: string) => `${adminPaths.team(teamId)}/members`,
   /** POST { password }: sets / resets the room password (never readable afterwards). */
@@ -148,4 +158,38 @@ function strip(d: Record<string, unknown>): Record<string, unknown> {
   const { ok: _ok, ...rest } = d;
   void _ok;
   return rest;
+}
+
+/** The newest message or event time the client has (the next poll's `since`), 0 = none. */
+export function newestTime(detail: Pick<AdminTeamDetail, "messages" | "events">): number {
+  let newest = 0;
+  for (const m of detail.messages) newest = Math.max(newest, m.createdAt);
+  for (const e of detail.events) newest = Math.max(newest, e.at);
+  return newest;
+}
+
+function mergeById<T extends { id: string }>(
+  previous: T[],
+  incoming: T[],
+  time: (item: T) => number,
+): T[] {
+  const byId = new Map(previous.map((item) => [item.id, item]));
+  for (const item of incoming) byId.set(item.id, item); // the newer copy wins
+  return [...byId.values()].sort((a, b) => time(a) - time(b) || a.id.localeCompare(b.id));
+}
+
+/**
+ * An incremental team view merged into the one already shown: messages and events de-duplicated
+ * by id (the server re-sends an overlap), oldest first; team, project and brief from the newer
+ * answer; the message count is the merged list's length (exact, an unanswered message included).
+ */
+export function mergeTeamDetail(previous: AdminTeamDetail, incoming: AdminTeamDetail): AdminTeamDetail {
+  const messages = mergeById<Message>(previous.messages, incoming.messages, (m) => m.createdAt);
+  const events = mergeById<ProjectEvent>(previous.events, incoming.events, (e) => e.at);
+  return {
+    ...incoming,
+    project: { ...incoming.project, messageCount: messages.length },
+    messages,
+    events,
+  };
 }

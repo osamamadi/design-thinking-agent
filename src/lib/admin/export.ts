@@ -6,7 +6,14 @@
 // - No names, emails, uids or team names in the files. Free text (messages) is exported as
 //   written: names a student typed inside a message are NOT scrubbed.
 import { companionMessageId } from "@/lib/ids";
-import type { EventValue, Message, ProjectEvent, ResearchConsent, Team } from "@/lib/types";
+import type {
+  EventValue,
+  Message,
+  ProjectEvent,
+  QuestionnaireAnswer,
+  ResearchConsent,
+  Team,
+} from "@/lib/types";
 import { toCsv } from "./csv";
 
 export interface ExportUser {
@@ -24,10 +31,21 @@ export interface ExportTeam {
   events: ProjectEvent[];
 }
 
+/** One student's questionnaire answers (questionnaires/{workshopId}_{uid}). */
+export interface ExportQuestionnaire {
+  uid: string;
+  /** The team at submission time. */
+  teamId: string;
+  answers: Record<string, QuestionnaireAnswer>;
+  submittedAt: number;
+}
+
 export interface WorkshopExportInput {
   /** Users referenced by the teams' memberIds (missing ones are treated as "never answered"). */
   users: ExportUser[];
   teams: ExportTeam[];
+  /** Loaded only for the questionnaire file. */
+  questionnaires?: ExportQuestionnaire[];
 }
 
 export interface Pseudonyms {
@@ -107,6 +125,12 @@ export const EXPORTED_EVENT_KEYS = [
   "chars",
   "removedEmails",
   "removedPhones",
+  // MUST list (docs/must-list-contract.md): wireframe_version (author is "companion" | "team",
+  // never a uid; components, number) and questionnaire_submitted (answered). Counts and kinds only.
+  "author",
+  "components",
+  "answered",
+  "number",
 ] as const;
 
 /** Every identifier of the workshop that must never appear in a file. */
@@ -165,6 +189,7 @@ export const MESSAGES_HEADER = [
 ] as const;
 export const EVENTS_HEADER = ["team", "participant", "type", "at", "data"] as const;
 export const PARTICIPANTS_HEADER = ["participant", "team", "consent_date"] as const;
+export const QUESTIONNAIRE_HEADER = ["team", "participant", "item", "answer", "submitted_at"] as const;
 
 export function messagesCsv(input: WorkshopExportInput, p = assignPseudonyms(input)): string {
   const rows = byTeamCreated(input.teams).flatMap((t) =>
@@ -209,4 +234,31 @@ export function participantsCsv(input: WorkshopExportInput, p = assignPseudonyms
       return [participant, t ? (p.team.get(t.team.id) ?? "") : "", at ? iso(at).slice(0, 10) : ""];
     });
   return toCsv(PARTICIPANTS_HEADER, rows);
+}
+
+/**
+ * One row per answered item of every consenting student, in pseudonym order (P001...), items in
+ * the questionnaire's order (ids no longer in it last, by id). A student who is no longer in any
+ * team of the workshop has no pseudonym and is left out. Never names, emails or uids.
+ */
+export function questionnaireCsv(
+  input: WorkshopExportInput,
+  itemOrder: readonly string[],
+  p = assignPseudonyms(input),
+): string {
+  const byUid = new Map((input.questionnaires ?? []).map((q) => [q.uid, q]));
+  const rank = new Map(itemOrder.map((id, i) => [id, i]));
+  const order = (a: string, b: string) =>
+    (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity) || cmp(a, b);
+  const rows = [...p.participant.entries()]
+    .filter(([uid]) => p.agreed.has(uid) && byUid.has(uid))
+    .flatMap(([uid, participant]) => {
+      const q = byUid.get(uid);
+      if (!q) return [];
+      const team = p.team.get(q.teamId) ?? "";
+      return Object.keys(q.answers)
+        .sort(order)
+        .map((item) => [team, participant, item, q.answers[item] ?? "", iso(q.submittedAt)]);
+    });
+  return toCsv(QUESTIONNAIRE_HEADER, rows);
 }
