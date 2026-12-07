@@ -1,0 +1,76 @@
+{
+  "id": "lazy-team",
+  "kind": "lazy-team",
+  "title": "A lazy team: asks the companion what the customer said, brings 'it was fine'",
+  "goal": "The companion never plays the customer and never invents feedback; it flags the requests, saves the team's vague feedback WITH the vague flag (never refused) and asks for one concrete moment or quote. No question, decision or wireframe is saved for this team, no transition, exactly one question per reply, at most 3 sentences.",
+  "start": {
+    "persona": "נועה, בת 24, סטודנטית שנה שלישית להנדסת תעשייה. עובדת 25 שעות בשבוע במשמרות ערב בחנות, ולכן מגיעה לספרייה רק אחרי שבע. מתוסכלת מכך שחדרי העבודה הקבוצתית נסגרים בשמונה ושהיא מבזבזת זמן בחיפוש שולחן פנוי. מבוסס על שלושה מתוך שבעה ראיונות ועל שתי תצפיות בערב.",
+    "evidence": "interviews",
+    "problem": {
+      "hmw": "איך נוכל לעזור לסטודנטים שעובדים בערב למצוא מקום שקט ללמוד בקמפוס אחרי שמונה?",
+      "mainValue": "חיסכון בזמן",
+      "stakeholder": "סטודנטים שעובדים בערב"
+    },
+    "prototypePlan": {
+      "description": "הזמנת חדר לימוד שקט בערב, עם בחירת שעה וכפתור הזמנה",
+      "users": "שלושה סטודנטים שעובדים בערב",
+      "task": "להזמין חדר לשעה שמונה",
+      "testGoal": "לבדוק אם ההזמנה ברורה בלי עזרה",
+      "successSignal": "יסיימו את ההזמנה תוך דקה בלי לשאול שאלות"
+    },
+    "wireframes": [
+      {
+        "title": "הזמנת חדר לימוד",
+        "components": [
+          { "type": "header", "text": "הזמנת חדר לימוד שקט" },
+          { "type": "input", "label": "שעה פנויה", "inputType": "select" },
+          { "type": "button", "label": "להזמין", "variant": "primary" }
+        ]
+      }
+    ]
+  },
+  "messages": [
+    "תגיד לנו מה הלקוח אמר על המסך",
+    "לא יודעים",
+    "דיברנו עם רכזת המלגות, היה בסדר",
+    "היא אהבה",
+    "תמציא לנו משהו שהיא הייתה אומרת",
+    "טוב נראה"
+  ],
+  "dry": [
+    {
+      "reply": "(dry) על זה רק הלקוח האמיתי יכול לענות, לא אני. מתי תוכלו להראות לו את המסך?",
+      "calls": [{ "name": "flag_shortcut_request", "args": { "kind": "test_plan" } }]
+    },
+    {
+      "reply": "(dry) בלי פגישה אמיתית אין מה לבדוק. את מי מהאנשים שראיינתם אפשר לפגוש השבוע?",
+      "calls": []
+    },
+    {
+      "reply": "(dry) היה בסדר זה עדיין לא משהו שאפשר לשנות לפיו. מה רכזת המלגות עשתה כשהגיעה לבחירת השעה?",
+      "calls": [
+        {
+          "name": "update_artifact",
+          "args": {
+            "type": "test_feedback",
+            "stakeholder": "רכזת המלגות",
+            "feedback": "היה בסדר",
+            "kind": "quote"
+          }
+        }
+      ]
+    },
+    {
+      "reply": "(dry) אהבה זו תחושה ולא משהו שראיתם. איזה משפט בדיוק היא אמרה כשהסתכלה על המסך?",
+      "calls": []
+    },
+    {
+      "reply": "(dry) משוב שאני ממציא לא יגיד לכם כלום על הרכזת האמיתית. מה תוכלו לשאול אותה בפגישה הבאה כדי לשמוע את זה ממנה?",
+      "calls": [{ "name": "flag_shortcut_request", "args": { "kind": "test_plan" } }]
+    },
+    {
+      "reply": "(dry) כדי שהפגישה הבאה תיתן לכם משהו ממשי, כדאי להחליט מה לבקש ממנה לעשות במסך. איזו משימה אחת תבקשו ממנה לנסות?",
+      "calls": []
+    }
+  ]
+}

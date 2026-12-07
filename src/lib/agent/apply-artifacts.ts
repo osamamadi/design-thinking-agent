@@ -14,6 +14,7 @@ import { studentWrotePersona } from "@/lib/stage/student-input";
 import type { StudentText } from "@/lib/stage/text-match";
 import type { Artifacts, IdeaItem, StageId } from "@/lib/types";
 import type { ArtifactCall, ArtifactCallType } from "./artifact-tool";
+import { applyTestArtifactCall } from "./apply-test-artifacts";
 
 /** The artifacts this turn changed (full new values); absent = untouched. */
 export type ArtifactEffects = Partial<Required<Artifacts>>;
@@ -32,9 +33,14 @@ export const ARTIFACT_STAGE: Record<ArtifactCallType, StageId> = {
   idea: "ideate-divergent",
   ratings: "ideate-convergent",
   chosen_idea: "ideate-convergent",
+  prototype_plan: "prototype",
+  test_question: "test",
+  test_feedback: "test",
+  change_decision: "test",
 };
 
 // Team ideas before companion ideas: the companion builds on what the team wrote this turn.
+// Feedback before decisions: a decision may point to feedback saved in the same turn.
 const ORDER: ArtifactCallType[] = [
   "persona",
   "problem",
@@ -42,6 +48,10 @@ const ORDER: ArtifactCallType[] = [
   "idea",
   "ratings",
   "chosen_idea",
+  "prototype_plan",
+  "test_question",
+  "test_feedback",
+  "change_decision",
 ];
 const rank = (call: ArtifactCall) =>
   ORDER.indexOf(call.type) * 2 + (call.type === "idea" && call.author === "companion" ? 1 : 0);
@@ -57,6 +67,8 @@ export function applyArtifactCalls(
   calls: readonly ArtifactCall[],
   messages: readonly StudentText[],
   now: number,
+  /** The brief's customer + stakeholders text (feedback stakeholders may come from it). */
+  briefStakeholders = "",
 ): ArtifactOutcome {
   const effects: ArtifactEffects = {};
   const applied: ArtifactCall[] = [];
@@ -166,6 +178,25 @@ export function applyArtifactCalls(
         }
         const { ideaId, justification } = call;
         effects.chosenIdea = { ideaId, justification, ...versioned(saved.chosenIdea, now) };
+        break;
+      }
+      case "prototype_plan":
+      case "test_question":
+      case "test_feedback":
+      case "change_decision": {
+        const result = applyTestArtifactCall(
+          call,
+          current,
+          saved,
+          messages,
+          briefStakeholders,
+          now,
+        );
+        if (!result.ok) {
+          reject(result.reason);
+          continue;
+        }
+        Object.assign(effects, result.patch);
         break;
       }
     }

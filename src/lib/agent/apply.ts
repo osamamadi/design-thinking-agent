@@ -6,7 +6,9 @@ import { asStudentTexts, type StudentText } from "@/lib/stage/text-match";
 import { pendingTransition, validateTransition, type StageState } from "@/lib/stage/transitions";
 import type { Project, EvidenceRecord, PendingTransition } from "@/lib/types";
 import { applyArtifactCalls, type ArtifactEffects } from "./apply-artifacts";
+import { applyCompanionCalls } from "./apply-companion";
 import type { ArtifactCall } from "./artifact-tool";
+import type { CompanionToolCall } from "./prototype-tools";
 import { validateToolCall, type ValidToolCall } from "./tools";
 
 /** Only the fields that change; absent = untouched. Artifacts hold their full new value. */
@@ -43,13 +45,21 @@ export interface ToolContext {
    * Falls back to `recentStudentTexts` without authors.
    */
   recentStudentMessages?: readonly StudentText[];
+  /**
+   * The brief's customer and stakeholders text (server-only brief, read for this turn). A
+   * simulated reaction or a feedback item may name a stakeholder from it. Absent = no brief.
+   */
+  briefStakeholders?: string;
 }
 
 const isArtifactCall = (call: ValidToolCall): call is ArtifactCall =>
   call.name === "update_artifact";
+const isCompanionCall = (call: ValidToolCall): call is CompanionToolCall =>
+  call.name === "render_wireframe" || call.name === "simulate_stakeholder";
 
 /**
- * Order: `record_evidence`, `update_artifact` (see apply-artifacts.ts), shortcut flag, then the
+ * Order: `record_evidence`, `update_artifact` (see apply-artifacts.ts), the companion's
+ * `render_wireframe` / `simulate_stakeholder` (apply-companion.ts), shortcut flag, then the
  * suggestion. A suggestion is judged against the artifacts saved BEFORE this turn (an artifact
  * saved for the first time never allows leaving the stage in the same turn) and against
  * evidence recorded now. Invalid calls (bad shape, not backed by the students' own words, the
@@ -84,17 +94,31 @@ export function applyToolCalls(
     }
   }
   const messages = context.recentStudentMessages ?? asStudentTexts(context.recentStudentTexts);
+  const briefStakeholders = context.briefStakeholders ?? "";
   const artifacts = applyArtifactCalls(
     state.stage,
     state.artifacts,
     valid.filter(isArtifactCall),
     messages,
     now,
+    briefStakeholders,
   );
   Object.assign(effects, artifacts.effects);
   ignored.push(...artifacts.ignored);
-
   applied.push(...artifacts.applied);
+
+  // The companion's wireframes and simulations are judged on the artifacts saved BEFORE this turn.
+  const companion = applyCompanionCalls(
+    state.stage,
+    state.artifacts,
+    valid.filter(isCompanionCall),
+    messages,
+    briefStakeholders,
+    now,
+  );
+  Object.assign(effects, companion.effects);
+  ignored.push(...companion.ignored);
+  applied.push(...companion.applied);
 
   let shortcutRequests = state.shortcutRequests;
   for (const call of valid) {

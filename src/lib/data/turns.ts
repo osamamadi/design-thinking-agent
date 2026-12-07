@@ -8,7 +8,8 @@ import { nextDailyReplies } from "@/lib/chat/daily-limit";
 import { ownsLock } from "@/lib/chat/reply-lock";
 import type { ToolCallChunk } from "@/lib/gemini/types";
 import type { StudentText } from "@/lib/stage/text-match";
-import type { Artifacts, BadgeId, PersistedMessageStatus, StageId } from "@/lib/types";
+import type { Artifacts, BadgeId, PersistedMessageStatus, Project } from "@/lib/types";
+import { countComponents } from "@/lib/wireframe/outline";
 import {
   newlyUnlockedArtifactBadges,
   newlyUnlockedBadges,
@@ -16,6 +17,7 @@ import {
 } from "@/lib/gamification";
 import { companionMessageId } from "@/lib/ids";
 import { toProject, toUserProfile } from "./convert";
+import { toBrief } from "./convert-brief";
 import { toTeam } from "./convert-team";
 import { eventIds, writeEvent } from "./events";
 import { companionMessageDoc } from "./messages";
@@ -23,7 +25,25 @@ import { paths, type ProjectRef } from "./paths";
 import type { DocData, DocStore, StoreTransaction } from "./store";
 import { newUserDoc, type UserSeed } from "./users";
 
-const ARTIFACT_KEYS = ["persona", "problem", "values", "ideas", "ratings", "chosenIdea"] as const;
+const ARTIFACT_KEYS = [
+  "persona",
+  "problem",
+  "values",
+  "ideas",
+  "ratings",
+  "chosenIdea",
+  "prototypePlan",
+  "wireframes",
+  "simulations",
+  "testQuestions",
+  "testFeedback",
+  "changeDecisions",
+] as const satisfies readonly (keyof Artifacts)[];
+
+/** Calls that may name a stakeholder from the brief (the brief is read only for them). */
+const needsBrief = (call: Pick<ToolCallChunk, "name" | "args">) =>
+  call.name === "simulate_stakeholder" ||
+  (call.name === "update_artifact" && call.args.type === "test_feedback");
 
 export interface CompleteTurnInput {
   ref: ProjectRef;
@@ -95,6 +115,12 @@ export async function completeTurn(
     const xp = nextConversationXp(project.xp, input.studentText);
 
     const calls = input.status === "complete" ? (input.toolCalls ?? []) : [];
+    // The exact brief version of this turn's prompt (read before any write of the transaction).
+    const briefData =
+      input.briefVersionId && calls.some(needsBrief)
+        ? await tx.get(paths.briefVersion(ref, input.briefVersionId))
+        : null;
+    const brief = toBrief(briefData);
     // A turn the model flagged as a shortcut request ("write me a persona") answers nothing.
     const shortcut = calls.some((call) => call.name === "flag_shortcut_request");
     const questionsAnsweredInStage =
@@ -105,6 +131,7 @@ export async function completeTurn(
         ? applyToolCalls({ ...project, questionsAnsweredInStage, messagesInStage }, calls, now, {
             recentStudentTexts: input.recentStudentTexts ?? [input.studentText],
             recentStudentMessages: input.recentStudentMessages,
+            briefStakeholders: brief ? `${brief.customer}\n${brief.stakeholders}` : "",
           })
         : undefined;
     const effects = tools?.effects ?? {};
@@ -178,7 +205,7 @@ export async function completeTurn(
       const daily = toTeam(project.teamId, teamData).dailyReplies;
       tx.set(teamPath, { dailyReplies: nextDailyReplies(daily, now) }, { merge: true });
     }
-    if (tools) writeToolEvents(tx, input, project.stage, tools);
+    if (tools) writeToolEvents(tx, input, project, tools);
 
     return { companionMessageId: replyId, xp, unlockedBadges, counted: true, tools };
   });
@@ -188,12 +215,34 @@ export async function completeTurn(
 function writeToolEvents(
   tx: StoreTransaction,
   input: CompleteTurnInput,
-  stage: StageId,
+  project: Pick<Project, "stage" | "artifacts">,
   tools: AppliedTools,
 ): void {
   const { ref, now, uid } = input;
+  const { stage } = project;
   const replyId = companionMessageId(input.studentMessageId);
   const { effects } = tools;
+  const isNew = <T extends { id: string }>(items: T[] | undefined, before: T[] | undefined) => {
+    const known = new Set((before ?? []).map((i) => i.id));
+    return (items ?? []).filter((i) => !known.has(i.id));
+  };
+  for (const w of isNew(effects.wireframes?.items, project.artifacts.wireframes?.items)) {
+    writeEvent(tx, ref, eventIds.wireframeVersion(w.id), {
+      type: "wireframe_version",
+      at: now,
+      authorUid: null,
+      data: { author: w.author, number: w.number, components: countComponents(w.spec), stage },
+    });
+  }
+  for (const f of isNew(effects.testFeedback?.items, project.artifacts.testFeedback?.items)) {
+    if (f.warning !== "vague") continue;
+    writeEvent(tx, ref, eventIds.textWarning(f.id), {
+      type: "text_warning",
+      at: now,
+      authorUid: uid,
+      data: { kind: "vague_feedback", stage },
+    });
+  }
   if (effects.pendingTransition) {
     writeEvent(tx, ref, eventIds.transitionSuggested(replyId), {
       type: "transition_suggested",
@@ -226,11 +275,9 @@ function writeToolEvents(
 
 /** The artifacts a turn saved (only the artifact keys of the effects). */
 function savedArtifacts(effects: AppliedTools["effects"]): Artifacts {
-  const { persona, problem, values, ideas, ratings, chosenIdea } = effects;
-  const all: Artifacts = { persona, problem, values, ideas, ratings, chosenIdea };
   const out: Artifacts = {};
   for (const key of ARTIFACT_KEYS) {
-    if (all[key]) Object.assign(out, { [key]: all[key] });
+    if (effects[key]) Object.assign(out, { [key]: effects[key] });
   }
   return out;
 }

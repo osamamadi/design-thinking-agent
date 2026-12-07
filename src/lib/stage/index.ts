@@ -39,4 +39,7 @@ export * from "./convergent-guards";
 export * from "./define-guards";
 export * from "./ideate-guards";
 export * from "./levels";
+export * from "./own-match";
+export * from "./prototype-guards";
+export * from "./test-guards";
 export * from "./text-match";

@@ -18,13 +18,18 @@ const state = (over: Partial<ToolState> = {}): ToolState => ({
 });
 
 describe("tool declarations", () => {
-  it("declares the four tools", () => {
+  it("declares the four base tools and the two Prototype / Test tools, flat strings only", () => {
     expect(TOOL_DECLARATIONS.map((t) => t.name)).toEqual([
       "update_artifact",
       "record_evidence",
       "suggest_stage_transition",
       "flag_shortcut_request",
+      "render_wireframe",
+      "simulate_stakeholder",
     ]);
+    for (const t of TOOL_DECLARATIONS) {
+      for (const p of Object.values(t.parameters.properties)) expect(p.type).toBe("string");
+    }
   });
 });
 

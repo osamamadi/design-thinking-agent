@@ -7,4 +7,6 @@
 - [View-as + quota](view-as-and-quota-gotchas.md) — 2 roles only (staff removed); checks use caller.role; requestHeaders() on every fetch; quota=rate_limited; testing routes w/ mocked admin
 - [Hebrew text guards](hebrew-text-guards-gotchas.md) — final letters break prefixes; compare all prefix forms; level word order; vitest hides console.log
 - [Emulator + worktree gotchas](emulator-and-worktree-gotchas.md) — AF_UNIX sockets fail under %LOCALAPPDATA% (scripts/test-rules.mjs fix); worktree build needs npm ci; \u escapes get unescaped by Write
+- [Windows shell edit gotchas](windows-shell-edit-gotchas.md) — CRLF breaks PS .Replace; BOM; npx.cmd for file lists; vitest doesn't typecheck
+- [Prototype/Test tools](prototype-test-tools-gotchas.md) — tools declared globally, gated in code; earlier-turn rules; eval faithfulness skips start state
 - [Rooms gotchas](rooms-gotchas.md) — no unicode escapes via tooling; pure code/password-format; BodyError; fake hasher in tests; throttle up-front; pending join
