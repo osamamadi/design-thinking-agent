@@ -234,8 +234,7 @@ browser (`localStorage` key `dt-view-as`) and is cleared on sign-out.
 - Data created in student view is REAL: the consent choice, the workshop and team membership, and the chat messages are
   saved on the admin's own account and show up in the workshop (and in the exports, if he agreed to the research).
 
-The Firebase emulators (`firebase.json`, started with the local `firebase-tools`) exist only for automated tests, for
-example security-rules tests. The app itself never uses them.
+The Firebase emulators (`firebase.json`, started with the local `firebase-tools`) are for automated tests and for the local end-to-end run (`docs/E2E-LOCAL.md`, dev only, refuses to run in production). The deployed app never uses them.
 
 ### Gemini quota safety net
 
