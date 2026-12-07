@@ -15,7 +15,12 @@
     "test:rules": "node scripts/test-rules.mjs",
     "evals": "vitest run --config vitest.evals.config.ts evals/empathy",
     "evals:dry": "vitest run --config vitest.evals.config.ts --mode dry",
-    "evals:phase4": "vitest run --config vitest.evals.config.ts evals/phase4"
+    "evals:phase4": "vitest run --config vitest.evals.config.ts evals/phase4",
+    "e2e:emulators": "node scripts/e2e-local.mjs emulators",
+    "e2e:dev": "node scripts/e2e-local.mjs dev",
+    "e2e:seed": "node scripts/e2e-local.mjs seed",
+    "e2e:reset": "node scripts/e2e-local.mjs reset",
+    "e2e:messages": "node scripts/e2e-local.mjs messages"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
