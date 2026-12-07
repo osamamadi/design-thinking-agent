@@ -44,7 +44,7 @@ export function BriefForm(props: BriefFormProps) {
     "hasUnresolved" in f && typeof f.hasUnresolved === "boolean"
       ? f.hasUnresolved
       : f.compare.length > 0;
-  const pasted = "pastedChars" in f && typeof f.pastedChars === "number" ? f.pastedChars : 0;
+  const pasted = "pasted" in f && typeof f.pasted === "number" ? f.pasted : 0;
 
   const theirName = f.incoming?.brief.savedByName || he.chat.teammate;
   const theirs = f.incoming ? contentOf(f.incoming.brief) : null;

@@ -1,16 +1,11 @@
 "use client";
 
-import type { QuestionnaireDefinition } from "@/lib/types";
+import { QUESTIONNAIRE } from "@/lib/questionnaire/items";
 import { useMyTeam, useProject, useQuestionnaire } from "@/lib/hooks";
 import { EndView } from "@/components/end/EndView";
 import { FlowFrame } from "@/components/flow/FlowFrame";
 import { useFlowGate } from "@/components/flow/useFlowGate";
 
-// TODO(merge, Team Lead): replace with `import { QUESTIONNAIRE } from "@/lib/questionnaire/items"`
-// (track A's file, not on this branch) and pass it below. Until then the card is never shown here;
-// /dev/end shows it with a mock definition. The hook still decides `available` (never in production
-// while the definition is unverified).
-const QUESTIONNAIRE: QuestionnaireDefinition | null = null;
 
 /**
  * /end: the summary and the questionnaire. A student whose workshop was closed is sent here by the

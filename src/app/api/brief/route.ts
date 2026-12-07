@@ -7,22 +7,15 @@ import { authenticateRequest } from "@/lib/auth/request";
 import { BRIEF_ERROR_STATUS } from "@/lib/brief/client";
 import { BRIEF_MAX_BODY_BYTES, parseBriefSaveBody } from "@/lib/brief/content";
 import { describe } from "@/lib/chat/turn";
-import { readBriefForMember, saveBrief, type BriefSaveOutcome } from "@/lib/data/briefs";
+import { readBriefForMember, saveBrief } from "@/lib/data/briefs";
 import { isValidId } from "@/lib/ids";
 import type { BriefErrorCode, BriefGetResult, BriefSaveResult } from "@/lib/types";
 
 // No `runtime` export: it is rejected with cacheComponents, and Node.js is already the default.
 
-/** A closed workshop refuses saves (reading stays allowed). */
-const WORKSHOP_CLOSED_STATUS = 409;
-
-function json(result: BriefGetResult | BriefSaveResult | BriefSaveOutcome): Response {
+function json(result: BriefGetResult | BriefSaveResult): Response {
   return Response.json(result, {
-    status: result.ok
-      ? 200
-      : result.code === "workshop_closed"
-        ? WORKSHOP_CLOSED_STATUS
-        : BRIEF_ERROR_STATUS[result.code],
+    status: result.ok ? 200 : BRIEF_ERROR_STATUS[result.code],
     headers: { "Cache-Control": "no-store" },
   });
 }

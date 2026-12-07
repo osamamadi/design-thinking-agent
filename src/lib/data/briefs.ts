@@ -92,12 +92,6 @@ export async function readBriefForMember(
 }
 
 /**
- * A save refused because the admin closed the workshop (HTTP 409). Not in `BriefErrorCode` yet
- * (a Team Lead type): the client reads it as an unknown error until the type and its Hebrew text exist.
- */
-export type BriefSaveOutcome = BriefSaveResult | { ok: false; code: "workshop_closed" };
-
-/**
  * POST /api/brief after the body shape was checked: trim, remove contacts, `empty`, `too_long`,
  * then (in the transaction) membership, a closed workshop and the version check. Saving the same content as the
  * current version creates nothing and answers ok, even with a stale base (a retry or double click).
@@ -105,13 +99,13 @@ export type BriefSaveOutcome = BriefSaveResult | { ok: false; code: "workshop_cl
 export async function saveBrief(
   store: DocStore,
   request: SaveBriefRequest,
-): Promise<BriefSaveOutcome> {
+): Promise<BriefSaveResult> {
   const prepared = prepareBriefContent(request.input.content);
   if (!prepared.ok) return { ok: false, code: prepared.code };
   const { content, removed } = prepared;
   const { ref, now } = request;
 
-  return store.transaction(async (tx): Promise<BriefSaveOutcome> => {
+  return store.transaction(async (tx): Promise<BriefSaveResult> => {
     const projectData = await tx.get(paths.project(ref));
     if (!projectData) return { ok: false, code: "not_found" };
     const project = toProject(ref.projectId, projectData);
