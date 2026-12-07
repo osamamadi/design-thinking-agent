@@ -5,7 +5,12 @@ import { he } from "@/i18n/he";
 import type { ExportFile } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 
-export const EXPORT_FILES: readonly ExportFile[] = ["messages", "events", "participants"];
+export const EXPORT_FILES: readonly ExportFile[] = [
+  "messages",
+  "events",
+  "participants",
+  "questionnaire",
+];
 
 export interface ExportPanelProps {
   /** The file being downloaded right now. */
@@ -14,7 +19,7 @@ export interface ExportPanelProps {
   onExport: (file: ExportFile) => void;
 }
 
-/** Admin only. Three CSV downloads, with what "pseudonymised" means said plainly. */
+/** Admin only. Four CSV downloads, with what "pseudonymised" means said plainly. */
 export function ExportPanel({ pending, error, onExport }: ExportPanelProps) {
   return (
     <section

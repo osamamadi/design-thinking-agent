@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { Artifacts, IdeaRating, Level } from "@/lib/types";
 import {
   changedKeys,
+  feedbackNumbers,
   ideaCounts,
+  latestWireframe,
+  stagePath,
   ideaNumbers,
   levelPosition,
   levelRank,
@@ -33,7 +36,7 @@ describe("versions", () => {
 
   it("maps only the saved artifacts", () => {
     expect(versionMap(artifacts)).toEqual({ persona: 2, ideas: 5 });
-    expect(versionSignature(versionMap(artifacts))).toBe("2.0.0.5.0.0");
+    expect(versionSignature(versionMap(artifacts))).toBe("2.0.0.5.0.0.0.0.0.0.0.0");
   });
 
   it("reports nothing on first load", () => {
@@ -142,5 +145,60 @@ describe("slotOffset", () => {
     expect(a.dx).toBe(-b.dx);
     const three = [0, 1, 2].map((i) => slotOffset(i, 3));
     expect(new Set(three.map((o) => `${o.dx},${o.dy}`)).size).toBe(3);
+  });
+});
+
+describe("prototype and test helpers", () => {
+  const spec = { version: 1 as const, title: "t", components: [] };
+  const w = (id: string, number: number) => ({
+    id,
+    number,
+    spec,
+    author: "companion" as const,
+    changeNote: "",
+    createdAt: number,
+  });
+
+  it("picks the highest-numbered wireframe, whatever the stored order", () => {
+    expect(latestWireframe(undefined)).toBeNull();
+    expect(latestWireframe([])).toBeNull();
+    expect(latestWireframe([w("w2", 2), w("w3", 3), w("w1", 1)])?.id).toBe("w3");
+  });
+
+  it("numbers feedback in saved order", () => {
+    const n = feedbackNumbers([{ id: "f1" }, { id: "f4" }]);
+    expect(n.get("f4")).toBe(2);
+    expect(n.get("missing")).toBeUndefined();
+  });
+
+  it("builds the stage path with moves back marked", () => {
+    expect(stagePath([], "empathy")).toEqual([{ stage: "empathy", back: false }]);
+    const at = 0;
+    const path = stagePath(
+      [
+        { from: "empathy", to: "define", at, initiatedBy: "agent", messagesInStage: 1 },
+        { from: "define", to: "empathy", at, initiatedBy: "student", messagesInStage: 1 },
+        { from: "empathy", to: "define", at, initiatedBy: "agent", messagesInStage: 1 },
+      ],
+      "define",
+    );
+    expect(path.map((s) => s.stage)).toEqual(["empathy", "define", "empathy", "define"]);
+    expect(path.map((s) => s.back)).toEqual([false, false, true, false]);
+  });
+
+  it("shows the new artifact kinds only when they hold something", () => {
+    const keys = presentKeys({
+      testQuestions: { updatedAt: 0, version: 1, items: [] },
+      prototypePlan: {
+        updatedAt: 0,
+        version: 1,
+        description: "d",
+        users: "u",
+        task: "t",
+        testGoal: "g",
+        successSignal: "s",
+      },
+    });
+    expect(keys).toEqual(["prototypePlan"]);
   });
 });

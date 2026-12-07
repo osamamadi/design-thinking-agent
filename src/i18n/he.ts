@@ -12,7 +12,7 @@ import { DAILY_REPLY_LIMIT } from "@/lib/types";
  * Hebrew/Arabic (a Hebrew name that opens with an English word stays RTL), FSI otherwise.
  */
 const RTL_LETTER = /[֐-ࣿ]/;
-const iso = (text: string) => `${RTL_LETTER.test(text) ? "⁧" : "⁨"}${text}⁩`;
+export const iso = (text: string) => `${RTL_LETTER.test(text) ? "⁧" : "⁨"}${text}⁩`;
 const MAX_TEAM_SIZE_TEXT = 4;
 
 export const he = {
@@ -121,14 +121,17 @@ export const he = {
     upcoming: "בהמשך",
     loadError: "לא הצלחנו לטעון את הפרטים שלכם.",
   },
-  // TODO: text to be approved by the lecturer
+  // TODO: DRAFT, reworded 2026-12-06 (must-list C5). The Team Lead sends it to the lecturer for
+  // approval; nothing in the UI may call it final until she approves it.
   consent: {
     title: "לפני שמתחילים: השתתפות במחקר",
     intro: "המרצים של הקורס חוקרים איך צוותים לומדים Design Thinking עם מלווה AI.",
     points: [
-      "השיחה של הצוות עם המלווה נשמרת, כדי שכולכם תוכלו להמשיך בה.",
-      "אם תסכימו, ההודעות שלכם ישמשו במחקר בלי שם ובלי פרטים מזהים.",
-      "ההשתתפות מרצון, והיא לא משפיעה על הציון.",
+      "השיחה של הצוות עם המלווה נשמרת, כדי שכל חברי הצוות יוכלו להמשיך בה.",
+      "אם תסכימו, ההודעות שלכם ישמשו במחקר עם קוד במקום שם: בלי שמות, בלי כתובות מייל ובלי מזהים של החשבון.",
+      "שמות שכותבים בתוך ההודעות לא נמחקים. לכן עדיף לא לכתוב בשיחה שמות של אנשים.",
+      "השאלון בסוף הסדנה לא חובה, וגם התשובות בו ישמשו במחקר רק אם הסכמתם.",
+      "ההשתתפות במחקר מרצון, והיא לא משפיעה על הציון.",
       "אפשר לשנות את הבחירה בכל זמן, בהגדרות.",
     ],
     choiceNote: "בשני המקרים ממשיכים לסדנה כרגיל.",
@@ -325,8 +328,8 @@ export const he = {
     teamError: "לא הצלחנו לטעון את פרטי הצוות.",
     consentTitle: "השתתפות במחקר",
     consentNow: "הבחירה הנוכחית",
-    consentAgreed: "משתתפים: ההודעות שלכם יכולות לשמש במחקר, בלי שם.",
-    consentDeclined: "לא משתתפים: ההודעות שלכם לא ייכללו במחקר.",
+    consentAgreed: "משתתפים: ההודעות והתשובות שלכם לשאלון יכולות לשמש במחקר, עם קוד במקום שם.",
+    consentDeclined: "לא משתתפים: ההודעות והתשובות שלכם לשאלון לא ייכללו במחקר.",
     consentUnset: "עוד לא בחרתם.",
     consentSince: (when: string) => `נבחר ב‑${when}`,
     consentWhat: "מה זה אומר?",
@@ -451,8 +454,15 @@ export const he = {
       ideas: "לוח הרעיונות",
       ratings: "הדירוג של הצוות",
       chosenIdea: "הרעיון שבחרתם",
+      prototypePlan: "מה בונים ובודקים",
+      wireframes: "סקיצת המסך",
+      simulations: "סימולציות של תגובות",
+      testQuestions: "שאלות ללקוח",
+      testFeedback: "משוב מהלקוח",
+      changeDecisions: "החלטות על שינויים",
     },
     adminSections: { chosenIdea: "הרעיון שהצוות בחר" },
+    summaryEmpty: "הצוות לא שמר תוצרים בסדנה הזאת.",
     showMore: "הצגת הכול",
     showLess: "הצגה מקוצרת",
     personaBlank: "הפרסונה נשמרה בלי טקסט.",
@@ -586,6 +596,9 @@ export const he = {
     restoredMovedTitle: "החזרנו טקסט שעוד לא נשמר, ומאז נשמרה גרסה חדשה",
     restoredMovedBody: "בשדות שבהם גם אתם וגם הגרסה החדשה שיניתם, בחרו איזה טקסט להשאיר, ואז שמרו.",
     discard: "מחיקת הטקסט שלא נשמר",
+    restoredPasted: (n: number) =>
+      n === 1 ? "בטקסט שהוחזר יש תו אחד שהודבק." : `בטקסט שהוחזר יש ${n} תווים שהודבקו.`,
+    unresolvedCantSave: "כדי לשמור, בחרו בכל שדה מסומן איזה טקסט להשאיר.",
     removed: (emails: number, phones: number) => {
       const e = emails === 0 ? "" : emails === 1 ? "כתובת מייל אחת" : `${emails} כתובות מייל`;
       const p = phones === 0 ? "" : phones === 1 ? "מספר טלפון אחד" : `${phones} מספרי טלפון`;
@@ -697,15 +710,16 @@ export const he = {
       code: "קוד הצטרפות",
       actions: "פעולות",
     },
-    status: { open: "פתוחה להצטרפות", closed: "סגורה להצטרפות" },
+    status: { open: "פתוחה", closed: "סגורה: הסטודנטים במסך הסיכום" },
     statusShort: { open: "פתוחה", closed: "סגורה" },
     teamCount: (n: number) => (n === 0 ? "אין צוותים" : n === 1 ? "צוות אחד" : `${n} צוותים`),
     createdOn: (date: string) => `נפתחה ב‑${date}`,
     open: (name: string) => `פתיחת הסדנה ${iso(name)}`,
-    close: "סגירה להצטרפות",
+    close: "סגירת הסדנה",
     reopen: "פתיחה מחדש",
-    closeConfirm: "לסגור? סטודנטים חדשים לא יוכלו להצטרף. מי שכבר בפנים ממשיך כרגיל.",
-    closeDo: "כן, סוגרים",
+    closeConfirm:
+      "לסגור את הסדנה? כל הסטודנטים יעברו למסך הסיכום והשאלון, המלווה יפסיק לענות, ואי אפשר יהיה להצטרף. פתיחה מחדש מחזירה את כולם לשיחה.",
+    closeDo: "כן, סוגרים את הסדנה",
     cancel: "ביטול",
     closing: "סוגרים…",
     reopening: "פותחים…",
@@ -739,7 +753,7 @@ export const he = {
     noMembers: "אין חברים",
     noTeamsTitle: "עוד אין צוותים בסדנה",
     noTeamsOpen: "כשסטודנטים יצטרפו עם הקוד ויפתחו צוות, הוא יופיע כאן.",
-    noTeamsClosed: "הסדנה סגורה להצטרפות. פתחו אותה מחדש כדי שסטודנטים יוכלו להצטרף.",
+    noTeamsClosed: "הסדנה סגורה. פתחו אותה מחדש כדי שסטודנטים יוכלו להצטרף.",
     stageOf: (label: string, n: number, total: number) => `${label}, שלב ${n} מתוך ${total}`,
     exportTitle: "ייצוא למחקר",
     exportNote:
@@ -828,7 +842,8 @@ export const he = {
       linkCopyFailed: "לא הצלחנו להעתיק. סמנו את הקישור והעתיקו ידנית.",
       fullscreen: "מסך מלא להקרנה",
       exitFullscreen: "יציאה ממסך מלא",
-      closedNote: "הסדנה סגורה להצטרפות: הקוד והקישור לא יעבדו עד שתפתחו אותה מחדש.",
+      closedNote:
+        "הסדנה סגורה: הקוד והקישור לא עובדים, והסטודנטים נמצאים במסך הסיכום. פתיחה מחדש מחזירה את כולם לשיחה.",
     },
     // Room password: status only (never readable), set / reset by the admin.
     passwordStatus: { set: "נקבעה", unset: "לא נקבעה" },

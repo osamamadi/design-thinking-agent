@@ -43,11 +43,19 @@ export const OVER_LIMIT_FINDINGS = `${FILLED.findings}\n${"בראיון נוסף
 export const LONG_CUSTOMER =
   "Haifa Public Library, מחלקת הנוער: מבקשים שנבין למה בני נוער מפסיקים להגיע אחרי כיתה ט׳, ושנציע ניסוי קטן שאפשר להריץ במשך חודש אחד בלי תקציב נוסף ובלי לשנות את שעות העבודה של הצוות הקבוע.";
 
+/** A very long display name with no spaces in its second half (overflow check at 375px). */
+export const LONG_NAME =
+  "עלמה־אביגיל בן־שושן־רוזנבלום Maximiliana‑Konstantinopoulou‑Vanderbilt";
+
 /** The teammate's newer version in the conflict / teammate demos. */
-export function teammateVersion(base: Brief): Brief {
+export function teammateVersion(base: Brief, longName = false): Brief {
   return mockBrief(
     base.versionNumber + 1,
-    { savedByUid: TEAMMATE.uid, savedByName: TEAMMATE.name, savedAt: SAVED_AT + 600_000 },
+    {
+      savedByUid: TEAMMATE.uid,
+      savedByName: longName ? LONG_NAME : TEAMMATE.name,
+      savedAt: SAVED_AT + 600_000,
+    },
     {
       ...contentOfMock(base),
       problems: `${base.problems}\nאין מקום לטעון טלפון.`,

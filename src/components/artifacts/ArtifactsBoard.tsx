@@ -7,11 +7,13 @@ import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { ChosenIdeaBody } from "./ChosenIdeaBody";
 import { PersonaBody, ProblemBody, ValuesBody } from "./DefineSections";
 import { IdeasBoard } from "./IdeasBoard";
+import { LaterSections } from "./LaterSections";
 import { RatingsBody } from "./RatingsBody";
 import { Section } from "./Section";
 import { ideaCounts, ideaNumbers, presentKeys, type ArtifactKey } from "./logic";
 
-export type BoardAudience = "team" | "admin";
+/** team = the chat panel; admin = the admin team view; summary = the end screen (read-only). */
+export type BoardAudience = "team" | "admin" | "summary";
 
 export interface ArtifactsBoardProps {
   status: LoadStatus;
@@ -24,6 +26,8 @@ export interface ArtifactsBoardProps {
   /** Admin page width: the ideas board gets more columns. */
   wide?: boolean;
   headingLevel?: 2 | 3;
+  /** Students in the chat: opens the wireframe editor (labels and order). Absent = read-only. */
+  onEditWireframe?: () => void;
 }
 
 const NONE: ReadonlySet<ArtifactKey> = new Set();
@@ -41,6 +45,7 @@ export function ArtifactsBoard(props: ArtifactsBoardProps) {
     onRetry,
     wide,
     headingLevel,
+    onEditWireframe,
   } = props;
   const a = he.artifacts;
 
@@ -99,7 +104,7 @@ export function ArtifactsBoard(props: ArtifactsBoardProps) {
           kind="ideas"
           title={a.sections.ideas}
           meta={
-            audience === "team"
+            audience !== "admin"
               ? a.ideasCount(counts.total, counts.team)
               : a.ideasCountAdmin(counts.total, counts.team)
           }
@@ -137,6 +142,14 @@ export function ArtifactsBoard(props: ArtifactsBoardProps) {
           />
         </Section>
       )}
+      <LaterSections
+        artifacts={artifacts}
+        keys={keys}
+        updated={updated}
+        headingLevel={headingLevel}
+        onEditWireframe={audience === "team" ? onEditWireframe : undefined}
+        wide={wide}
+      />
     </div>
   );
 }
@@ -158,7 +171,9 @@ function BoardEmpty({ audience }: { audience: BoardAudience }) {
           <p className="text-sm text-muted text-balance">{a.emptyBody}</p>
         </div>
       ) : (
-        <p className="text-sm text-muted">{a.adminEmpty}</p>
+        <p className="text-sm text-muted">
+          {audience === "summary" ? a.summaryEmpty : a.adminEmpty}
+        </p>
       )}
     </div>
   );

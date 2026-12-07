@@ -69,7 +69,7 @@ export function BriefFieldInput(props: BriefFieldInputProps) {
   );
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div data-brief-field={field} className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <label htmlFor={`${id}-input`} className="text-base font-semibold text-ink">
           {t.label}

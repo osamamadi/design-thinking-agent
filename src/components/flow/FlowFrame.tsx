@@ -17,12 +17,12 @@ export interface FlowFrameProps {
   screen: FlowScreen;
   /** pending: skeleton card. error: retry card. show: children. */
   gate: GateState;
-  width?: "narrow" | "medium" | "wide";
+  width?: "narrow" | "medium" | "wide" | "page";
   onRetry?: () => void;
   children: React.ReactNode;
 }
 
-const widths = { narrow: "max-w-md", medium: "max-w-xl", wide: "max-w-3xl" };
+const widths = { narrow: "max-w-md", medium: "max-w-xl", wide: "max-w-3xl", page: "max-w-4xl" };
 
 /** Shell-less screen for the student flow: brand row, the 3-step trail, one card. */
 export function FlowFrame({ screen, gate, width = "narrow", onRetry, children }: FlowFrameProps) {
@@ -41,7 +41,8 @@ export function FlowFrame({ screen, gate, width = "narrow", onRetry, children }:
       <div
         className={cx("mx-auto flex w-full flex-col gap-6 px-4 pb-16 pt-2 sm:pt-8", widths[width])}
       >
-        <StepTrail current={screen} />
+        {/* The end screen is not a joining step: no trail there. */}
+        {FLOW_ORDER.includes(screen) && <StepTrail current={screen} />}
         <motion.section
           variants={page}
           initial="hidden"

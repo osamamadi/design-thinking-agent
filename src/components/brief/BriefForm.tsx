@@ -11,6 +11,7 @@ import { SourcePicker } from "./SourcePicker";
 import { contentOf, isEmptyContent, type BriefKey } from "./draft";
 import { useBriefDraft } from "./useBriefDraft";
 import { useUnsavedGuard } from "./useUnsavedGuard";
+import { useStickyBar } from "@/components/wireframe/useStickyBar";
 
 export interface BriefFormProps {
   /** The current saved version (null = the team has none yet). */
@@ -35,6 +36,15 @@ export function BriefForm(props: BriefFormProps) {
   const f = useBriefDraft(brief, onSave, { initialDraft, storageKey });
   const b = he.brief;
   useUnsavedGuard(f.dirty, b.leaveConfirm);
+  // Keyboard focus never hides under the sticky footer (its height goes to --wf-bar).
+  const { sectionRef, barRef } = useStickyBar<HTMLFormElement, HTMLDivElement>();
+  // Track A's hook exposes `hasUnresolved` (save is refused while it is true) and the pasted count
+  // kept with a restored draft; read them when present, so this form works with both versions.
+  const unresolved =
+    "hasUnresolved" in f && typeof f.hasUnresolved === "boolean"
+      ? f.hasUnresolved
+      : f.compare.length > 0;
+  const pasted = "pastedChars" in f && typeof f.pastedChars === "number" ? f.pastedChars : 0;
 
   const theirName = f.incoming?.brief.savedByName || he.chat.teammate;
   const theirs = f.incoming ? contentOf(f.incoming.brief) : null;
@@ -64,13 +74,14 @@ export function BriefForm(props: BriefFormProps) {
 
   return (
     <form
+      ref={sectionRef}
       aria-label={b.formLabel}
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        void f.save();
+        if (!unresolved) void f.save();
       }}
-      className="flex flex-col rounded-lg border border-line bg-surface shadow-1"
+      className="flex flex-col rounded-lg border border-line bg-surface shadow-1 [&_*]:scroll-mb-[calc(var(--wf-bar,7rem)+1rem)]"
     >
       <div className="flex flex-col gap-7 px-4 pb-8 pt-5 sm:px-7 sm:pt-7">
         {f.incoming ? (
@@ -81,9 +92,10 @@ export function BriefForm(props: BriefFormProps) {
             auto={f.auto}
             myUid={myUid}
             onDiscard={f.restored ? f.discard : undefined}
+            pasted={pasted}
           />
         ) : f.restored ? (
-          <RestoredNotice onDiscard={f.discard} />
+          <RestoredNotice onDiscard={f.discard} pasted={pasted} />
         ) : f.quiet ? (
           <QuietNotice brief={f.quiet} auto={f.auto} />
         ) : (
@@ -113,6 +125,8 @@ export function BriefForm(props: BriefFormProps) {
       </div>
 
       <BriefFooter
+        ref={barRef}
+        unresolved={unresolved}
         brief={f.base}
         myUid={myUid}
         length={f.length}

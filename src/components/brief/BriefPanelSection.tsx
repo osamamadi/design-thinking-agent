@@ -54,7 +54,8 @@ export function BriefPanelSection(props: BriefPanelSectionProps) {
           </Link>
         )}
       </div>
-      <RealDataLabel based={based} className="self-start" />
+      {/* Only once loaded: `based` is false while loading, and must never flash "not based". */}
+      {status === "ready" && <RealDataLabel based={based} className="self-start" />}
 
       {status === "loading" ? (
         <LoadingRegion label={he.common.loading} className="flex flex-col gap-2">

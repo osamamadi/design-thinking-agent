@@ -22,7 +22,7 @@ export function BriefVersionLine({
       ? b.savedByYou
       : b.savedBy(brief.savedByName || he.chat.teammate);
   return (
-    <p className={cx("text-xs text-muted", className)}>
+    <p className={cx("min-w-0 text-xs text-muted break-anywhere", className)}>
       <span className="font-semibold text-ink">{b.version(brief.versionNumber)}</span>
       {", "}
       {who}
