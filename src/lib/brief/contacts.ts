@@ -1,15 +1,22 @@
-// Removing contact details from brief text (pure, docs/phase-5-contract.md "Contact removal").
-// Emails and phone numbers are replaced with CONTACT_PLACEHOLDER and counted. A phone number is a
-// run of 9-15 digits that starts with "+" or "0", with spaces, dots, dashes and parentheses
-// allowed between digits. Arabic-Indic and Persian digits count as digits. Dates, times, prices,
-// year ranges and short ids are left alone. Code points are compared numerically on purpose
-// (no unicode escapes in regexes).
+// Removing contact details from brief text (pure, docs/phase-5-contract.md "Contact removal",
+// amended after QA 2026-11-30). Emails and phone numbers are replaced with CONTACT_PLACEHOLDER
+// and counted. Phone numbers are recognised by their SHAPE, never as "any long digit run":
+// - Israeli: mobile / 07X `0[57]X` + 7 digits, landline `0[2-489]` + 7 digits, `1-700` / `1-800` + 6;
+// - `972` without "+" followed by an Israeli number without its leading 0;
+// - international: "+" and 9-15 digits.
+// Between digit groups: ordinary / no-break / thin / narrow spaces, every common dash, dots,
+// parentheses, a slash right after the prefix, repeated (`050 - 123 - 4567`). Invisible direction
+// marks are ignored. ASCII, Arabic-Indic, Persian and full-width digits count as digits.
+// Dates, times, prices, year ranges, ISBNs and ids never match: a number must start the run (not
+// follow "12." or "16:"), the first group must hold the whole prefix, and it must end the run.
+// Everything here is linear in the input: every scan is bounded or never revisits a character.
+// Code points are compared numerically on purpose (no invisible characters in this source).
 
 /** What the server writes in place of a removed email or phone number (stored data, Hebrew). */
 export const CONTACT_PLACEHOLDER = "[פרט קשר הוסר]";
 
-export const MIN_PHONE_DIGITS = 9;
-export const MAX_PHONE_DIGITS = 15;
+export const MIN_INTERNATIONAL_DIGITS = 9;
+export const MAX_INTERNATIONAL_DIGITS = 15;
 
 export interface ContactRemoval {
   text: string;
@@ -17,86 +24,307 @@ export interface ContactRemoval {
   phones: number;
 }
 
-const EMAIL = /[A-Za-z0-9][A-Za-z0-9._%+-]*@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
-
-const ZEROS = [0x30, 0x660, 0x6f0];
 const code = (char: string | undefined) => (char === undefined ? -1 : (char.codePointAt(0) ?? -1));
 
-export function isDigitChar(char: string | undefined): boolean {
+/** ASCII, Arabic-Indic, extended Arabic-Indic (Persian) and full-width digits. */
+const ZEROS = [0x30, 0x660, 0x6f0, 0xff10];
+
+/** The digit's value 0-9, or -1. */
+export function digitValue(char: string | undefined): number {
   const c = code(char);
-  return ZEROS.some((zero) => c >= zero && c <= zero + 9);
+  for (const zero of ZEROS) if (c >= zero && c <= zero + 9) return c - zero;
+  return -1;
 }
 
-const isZero = (char: string | undefined) => ZEROS.includes(code(char));
+export const isDigitChar = (char: string | undefined) => digitValue(char) >= 0;
+
+/** Direction marks and zero-width characters: ignored inside a number. */
+function isInvisible(char: string | undefined): boolean {
+  const c = code(char);
+  return (
+    c === 0x200b || // zero-width space
+    c === 0x200c ||
+    c === 0x200d ||
+    c === 0x200e || // LRM
+    c === 0x200f || // RLM
+    c === 0x61c || // ALM
+    c === 0x2060 ||
+    c === 0xfeff ||
+    (c >= 0x202a && c <= 0x202e) ||
+    (c >= 0x2066 && c <= 0x2069)
+  );
+}
+
+function isSpace(char: string | undefined): boolean {
+  const c = code(char);
+  return c === 0x20 || c === 0xa0 || (c >= 0x2000 && c <= 0x200a) || c === 0x202f;
+}
+
+function isDash(char: string | undefined): boolean {
+  const c = code(char);
+  return (
+    c === 0x2d || // hyphen-minus
+    (c >= 0x2010 && c <= 0x2015) || // hyphens and dashes
+    c === 0x2212 || // minus
+    c === 0x5be || // Hebrew maqaf
+    c === 0xfe63 ||
+    c === 0xff0d
+  );
+}
+
 const isAsciiLetter = (char: string | undefined) => /^[A-Za-z]$/.test(char ?? "");
-/** Allowed between the digits of a phone number (a non-breaking space too). */
-const isSeparator = (char: string | undefined) =>
-  char === " " ||
-  code(char) === 0xa0 ||
-  char === "." ||
-  char === "-" ||
-  char === "(" ||
-  char === ")";
 
-/** Index of the first digit when a phone number can start at `i`, else -1. */
-function phoneStart(chars: string[], i: number): number {
-  const prev = chars[i - 1];
-  if (isDigitChar(prev) || isAsciiLetter(prev)) return -1;
-  const c = chars[i];
-  if (c === "+" && isDigitChar(chars[i + 1])) return i + 1;
-  if (c === "(" && chars[i + 1] === "+" && isDigitChar(chars[i + 2])) return i + 2;
-  if (c === "(" && isZero(chars[i + 1])) return i + 1;
-  return isZero(c) ? i : -1;
+/** May stand between two digit groups (the slash only after the prefix, checked by the caller). */
+const isGroupSeparator = (char: string | undefined) =>
+  isSpace(char) || isDash(char) || char === "." || char === "(" || char === ")" || char === "/";
+
+// ---- Emails ----
+
+const LOCAL = /^[\p{L}\p{M}\p{N}._%+-]$/u;
+const DOMAIN = /^[\p{L}\p{M}\p{N}.-]$/u;
+const LETTERS = /^\p{L}{2,}$/u;
+const isLocalChar = (char: string | undefined) => char !== undefined && LOCAL.test(char);
+const isDomainChar = (char: string | undefined) => char !== undefined && DOMAIN.test(char);
+const isAscii = (char: string | undefined) => code(char) >= 0 && code(char) < 0x80;
+
+/** End (exclusive) of a valid domain starting at `from`, or -1. */
+function domainEnd(chars: string[], from: number): number {
+  let end = from;
+  while (isDomainChar(chars[end])) end++;
+  while (end > from && (chars[end - 1] === "." || isDash(chars[end - 1]))) end--;
+  const labels = chars.slice(from, end).join("").split(".");
+  if (labels.length < 2 || labels.some((label) => label === "")) return -1;
+  return LETTERS.test(labels[labels.length - 1] ?? "") ? end : -1;
 }
 
-/** End (exclusive) of the phone number whose first digit is at `first`, or -1 if it is none. */
-function phoneEnd(chars: string[], first: number): number {
-  let j = first;
-  let digits = 0;
-  let end = -1;
-  for (;;) {
-    const groupStart = j;
-    while (isDigitChar(chars[j])) j++;
-    // "10:00": a digit group followed by a colon and a digit is a time, never part of a phone.
-    if (chars[j] === ":" && isDigitChar(chars[j + 1])) break;
-    if (digits + (j - groupStart) > MAX_PHONE_DIGITS) break;
-    digits += j - groupStart;
-    end = j;
-    let k = j;
-    while (isSeparator(chars[k]) && k - j < 3) k++;
-    if (k === j || k - j > 2 || !isDigitChar(chars[k])) break;
-    j = k;
+/**
+ * Emails, Hebrew or other non-ASCII ones included. Scanned around each "@": the local part
+ * leftwards, the domain rightwards; neither may contain "@", so every character is looked at a
+ * bounded number of times. A Hebrew prefix glued with a dash ("ל-dana@x.io") is not part of it.
+ */
+function removeEmails(chars: string[]): { chars: string[]; count: number } {
+  const out: string[] = [];
+  let count = 0;
+  let copied = 0; // chars[0..copied) are already in `out`
+  for (let at = 0; at < chars.length; at++) {
+    if (chars[at] !== "@") continue;
+    let start = at;
+    while (start > copied && isLocalChar(chars[start - 1])) {
+      const prev = chars[start - 1];
+      // "ל-dana": stop at a dash between a non-ASCII letter and an ASCII local part.
+      if (isDash(prev) && isAscii(chars[start]) && !isAscii(chars[start - 2])) break;
+      start--;
+    }
+    while (start < at && /^[._%+-]$/.test(chars[start] ?? "")) start++;
+    if (start === at) continue;
+    const end = domainEnd(chars, at + 1);
+    if (end < 0) continue;
+    for (let i = copied; i < start; i++) out.push(chars[i] ?? "");
+    out.push(CONTACT_PLACEHOLDER);
+    count++;
+    copied = end;
+    at = end - 1;
   }
-  return digits >= MIN_PHONE_DIGITS ? end : -1;
+  for (let i = copied; i < chars.length; i++) out.push(chars[i] ?? "");
+  return { chars: out, count };
 }
 
-function removePhones(text: string): { text: string; count: number } {
-  const chars = Array.from(text);
-  let out = "";
+// ---- Phone numbers ----
+
+/** Longest run of separators (spaces, dashes, invisible marks...) allowed between two groups. */
+const MAX_SEPARATOR_RUN = 8;
+const MAX_INVISIBLE_RUN = 4;
+/** Digits read per candidate (enough for every shape); one longer group is an id. */
+const MAX_SCAN_DIGITS = 18;
+const MAX_GROUPS = 8;
+
+interface Group {
+  /** ASCII digits of the group. */
+  digits: string;
+  /** Index after the group's last digit. */
+  end: number;
+  /** The separators after the group (visible ones only). */
+  after: string;
+}
+
+/** The previous visible character before `i`, skipping invisible marks (bounded). */
+function before(chars: string[], i: number): { char: string | undefined; index: number } {
+  let j = i - 1;
+  let skipped = 0;
+  while (j >= 0 && isInvisible(chars[j]) && skipped < MAX_INVISIBLE_RUN) {
+    j--;
+    skipped++;
+  }
+  return { char: chars[j], index: j };
+}
+
+/**
+ * A phone number may start at `i` only when nothing numeric is glued to its left: not after a
+ * digit or a Latin letter, and not after "12." / "16:" / "2025-" (a date, a time, a range).
+ */
+function canStart(chars: string[], i: number): boolean {
+  const prev = before(chars, i);
+  if (isDigitChar(prev.char) || isAsciiLetter(prev.char)) return false;
+  if (prev.char === undefined || isSpace(prev.char)) return true;
+  if (
+    prev.char === "." ||
+    prev.char === ":" ||
+    prev.char === "," ||
+    prev.char === "/" ||
+    isDash(prev.char)
+  ) {
+    return !isDigitChar(before(chars, prev.index).char);
+  }
+  return true;
+}
+
+/**
+ * Reads up to MAX_GROUPS digit groups starting at `first` (a digit), and stops once
+ * MAX_SCAN_DIGITS digits were read (enough for every shape). A single group longer than that is
+ * an id: no groups at all. Invisible marks inside a group are skipped. Stops at anything that is
+ * not a separator followed by a digit.
+ */
+function readGroups(chars: string[], first: number): Group[] {
+  const groups: Group[] = [];
+  let i = first;
+  let total = 0;
+  while (groups.length < MAX_GROUPS && total < MAX_SCAN_DIGITS) {
+    let digits = "";
+    let end = i;
+    for (;;) {
+      const value = digitValue(chars[i]);
+      if (value >= 0) {
+        digits += String(value);
+        i++;
+        end = i;
+        if (digits.length > MAX_SCAN_DIGITS) return [];
+        continue;
+      }
+      // Invisible marks between two digits belong to the group.
+      let k = i;
+      while (isInvisible(chars[k]) && k - i < MAX_INVISIBLE_RUN) k++;
+      if (k > i && isDigitChar(chars[k])) {
+        i = k;
+        continue;
+      }
+      break;
+    }
+    // "16:00": a group followed by a colon and a digit is a time, never part of a phone.
+    if (chars[end] === ":" && isDigitChar(chars[end + 1])) return [];
+    let k = end;
+    let after = "";
+    while (k - end < MAX_SEPARATOR_RUN && (isGroupSeparator(chars[k]) || isInvisible(chars[k]))) {
+      if (!isInvisible(chars[k])) after += chars[k];
+      k++;
+    }
+    groups.push({ digits, end, after });
+    total += digits.length;
+    if (k === end || !isDigitChar(chars[k])) break;
+    i = k;
+  }
+  return groups;
+}
+
+/** The digits of an Israeli number written WITHOUT its leading 0 (after 972). */
+const ISRAELI_TAIL = /^(?:[57]\d{8}|[2-489][1-9]\d{6})$/;
+
+/** How many leading groups form a phone number (0 = none), given its digits and grouping. */
+function phoneGroups(groups: Group[], international: boolean): number {
+  const lengths: number[] = [];
+  let digits = "";
+  for (const g of groups) {
+    digits += g.digits;
+    lengths.push(digits.length);
+  }
+  const first = groups[0]?.digits ?? "";
+  const slashAt = groups.findIndex((g) => g.after.includes("/"));
+  // A slash is allowed only right after the prefix (the first group).
+  const okSlash = (n: number) => slashAt < 0 || slashAt === 0 || slashAt >= n - 1;
+  const exact = (count: number) => {
+    const n = lengths.indexOf(count) + 1;
+    return n > 0 && okSlash(n) ? n : 0;
+  };
+  // "+" and 9-15 digits: the longest grouping that fits.
+  if (international) {
+    for (let n = groups.length; n > 0; n--) {
+      const len = lengths[n - 1] ?? 0;
+      if (len >= MIN_INTERNATIONAL_DIGITS && len <= MAX_INTERNATIONAL_DIGITS && okSlash(n))
+        return n;
+    }
+    return 0;
+  }
+  // 05X / 07X + 7 digits: the first group holds at least the three-digit prefix.
+  if (/^0[57]/.test(digits) && first.length >= 3) return exact(10);
+  // 0X landline + 7 digits (a subscriber number never starts with 0).
+  if (/^0[2-489][1-9]/.test(digits) && first.length >= 2) return exact(9);
+  // 1-700 / 1-800 + 6 digits.
+  if (/^1[78]00/.test(digits) && (first === "1" || first.length >= 4)) return exact(10);
+  // 972 + an Israeli number without its 0.
+  if (digits.startsWith("972") && first.length >= 3) {
+    const n = exact(12);
+    return n > 0 && ISRAELI_TAIL.test(digits.slice(3, 12)) ? n : 0;
+  }
+  return 0;
+}
+
+/** True when the number ends the numeric run (nothing like ".5", "-2026" or a letter glued on). */
+function endsCleanly(chars: string[], end: number): boolean {
+  let j = end;
+  while (isInvisible(chars[j]) && j - end < MAX_INVISIBLE_RUN) j++;
+  const next = chars[j];
+  if (isAsciiLetter(next) || isDigitChar(next)) return false;
+  if (next === "." || next === "," || next === ":" || isDash(next)) return !isDigitChar(chars[j + 1]);
+  return true;
+}
+
+/** The match [start, end) of a phone number whose candidate starts at `i`, or null. */
+function matchPhone(chars: string[], i: number): { end: number } | null {
+  if (!canStart(chars, i)) return null;
+  let j = i;
+  const open = chars[j] === "(";
+  if (open) j++;
+  const plus = chars[j] === "+";
+  if (plus) j++;
+  if (!isDigitChar(chars[j])) return null;
+  const groups = readGroups(chars, j);
+  if (groups.length === 0) return null;
+  const n = phoneGroups(groups, plus);
+  if (n === 0) return null;
+  const end = groups[n - 1]?.end ?? -1;
+  if (end < 0 || !endsCleanly(chars, end)) return null;
+  // "(050-1234567)" keeps its own closing parenthesis, so the opening one stays too.
+  if (open && !groups.slice(0, n - 1).some((g) => g.after.includes(")"))) return null;
+  return { end };
+}
+
+/** A candidate starts with a digit, "+", or "(" before either. */
+const mayStart = (chars: string[], i: number) =>
+  isDigitChar(chars[i]) ||
+  (chars[i] === "+" && isDigitChar(chars[i + 1])) ||
+  (chars[i] === "(" && (isDigitChar(chars[i + 1]) || chars[i + 1] === "+"));
+
+function removePhones(chars: string[]): { text: string; count: number } {
+  const out: string[] = [];
   let count = 0;
   let i = 0;
   while (i < chars.length) {
-    const first = phoneStart(chars, i);
-    const end = first < 0 ? -1 : phoneEnd(chars, first);
-    if (end < 0) {
-      out += chars[i];
+    const match = mayStart(chars, i) ? matchPhone(chars, i) : null;
+    if (!match) {
+      out.push(chars[i] ?? "");
       i++;
       continue;
     }
-    out += CONTACT_PLACEHOLDER;
+    out.push(CONTACT_PLACEHOLDER);
     count++;
-    i = end;
+    i = match.end;
   }
-  return { text: out, count };
+  return { text: out.join(""), count };
 }
 
-/** Removes emails first (an address may hold digits), then phone numbers. */
+/** Removes emails first (an address may hold digits), then phone numbers. Linear time. */
 export function removeContacts(text: string): ContactRemoval {
-  let emails = 0;
-  const withoutEmails = text.replace(EMAIL, () => {
-    emails++;
-    return CONTACT_PLACEHOLDER;
-  });
-  const phones = removePhones(withoutEmails);
-  return { text: phones.text, emails, phones: phones.count };
+  const emails = removeEmails(Array.from(text));
+  // The placeholder holds no digits, "@" or separators that could start a phone.
+  const phones = removePhones(emails.chars.flatMap((part) => Array.from(part)));
+  return { text: phones.text, emails: emails.count, phones: phones.count };
 }

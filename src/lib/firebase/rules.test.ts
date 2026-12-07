@@ -76,8 +76,14 @@ describe("firestore.rules", () => {
         `/${paths.teams()}/{teamId}`,
         `/${paths.projects()}/{projectId}`,
         `/${paths.briefs()}/{projectId}`,
+        "/questionnaires/{id}",
       ].sort(),
     );
+  });
+
+  it("questionnaire answers are closed to every client (server only)", () => {
+    expect(block("/questionnaires/{id}").allows).toEqual(["allow read, write: if false"]);
+    expect(block("/questionnaires/{id}").children).toEqual([]);
   });
 
   it("briefs and their versions are closed to every client (server only)", () => {

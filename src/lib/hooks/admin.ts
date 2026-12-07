@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   acceptAdmin,
   adminPaths,
   adminRequest,
   fetchExport,
+  mergeTeamDetail,
+  newestTime,
   type GetToken,
 } from "@/lib/admin/client";
 import type {
@@ -139,23 +141,41 @@ export function useAdminWorkshop(
   return useAdminResource(path, load);
 }
 
-/** Read-only team view: conversation, stage history, persona, events (admin only). */
+/**
+ * Read-only team view: conversation, stage history, persona, events (admin only). The first load
+ * and `refresh()` read everything; the 30 s polls send `?since=` and merge only the newer messages
+ * and events (de-duplicated by id), so a poll no longer re-reads the whole conversation.
+ */
 export function useAdminTeam(id: string | null | undefined): UseAdminResult<AdminTeamDetail> {
   const path = id ? adminPaths.team(id) : null;
+  /** What is shown now (the base of the next incremental poll). */
+  const last = useRef<{ id: string; detail: AdminTeamDetail } | null>(null);
+  /** The next load reads everything again (set by refresh()). */
+  const full = useRef(false);
   const load = useCallback<Load<AdminTeamDetail>>(
-    async (getToken) =>
-      unwrap(
-        await adminRequest(
-          path ?? "",
-          { method: "GET" },
-          getToken,
-          acceptAdmin.teamDetail<AdminTeamDetail>,
-        ),
+    async (getToken) => {
+      if (!id) return { ok: false, code: "not_found" };
+      const previous = !full.current && last.current?.id === id ? last.current.detail : null;
+      full.current = false;
+      const url = previous ? adminPaths.teamSince(id, newestTime(previous)) : adminPaths.team(id);
+      const result = unwrap(
+        await adminRequest(url, { method: "GET" }, getToken, acceptAdmin.teamDetail<AdminTeamDetail>),
         (r) => r,
-      ),
-    [path],
+      );
+      if (!result.ok) return result;
+      const detail = previous ? mergeTeamDetail(previous, result.value) : result.value;
+      last.current = { id, detail };
+      return { ok: true, value: detail };
+    },
+    [id],
   );
-  return useAdminResource(path, load);
+  const resource = useAdminResource(path, load);
+  const { refresh: reload } = resource;
+  const refresh = useCallback(() => {
+    full.current = true;
+    reload();
+  }, [reload]);
+  return { ...resource, refresh };
 }
 
 /** Saves a Blob through the browser (temporary object URL, revoked right after). */

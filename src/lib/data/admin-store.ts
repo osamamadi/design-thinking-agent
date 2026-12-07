@@ -43,7 +43,12 @@ const setOptions = (options?: SetOptions) => ({ merge: options?.merge === true }
 function buildQuery(db: Firestore, collectionPath: string, options: ListOptions = {}): Query {
   let query: Query = db.collection(collectionPath);
   for (const clause of options.where ?? []) {
-    query = query.where(clause.field, clause.op, clause.value);
+    // "*At" fields are stored as Timestamps (toFirestoreData): compare with one.
+    const value =
+      clause.field.endsWith("At") && typeof clause.value === "number"
+        ? Timestamp.fromMillis(clause.value)
+        : clause.value;
+    query = query.where(clause.field, clause.op, value);
   }
   if (options.orderBy) query = query.orderBy(options.orderBy, options.direction ?? "asc");
   if (options.limit !== undefined) query = query.limit(options.limit);

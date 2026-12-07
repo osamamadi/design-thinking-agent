@@ -10,8 +10,8 @@ import { usePendingJoinActive } from "./pending-join";
 import { useMyTeam } from "./team";
 
 /**
- * The next student-flow screen (consent -> workshop -> team -> ready). Admins are
- * always "ready". Live: it follows the user doc, the team listener and a pending join link
+ * The next student-flow screen (consent -> workshop -> team -> ready, or "end" while the team's
+ * workshop is closed: the team listener carries `workshopClosed`). Admins are always "ready". Live: it follows the user doc, the team listener and a pending join link
  * (a student with a workshop but no room is sent to /join while one is pending).
  * A pending join link is dropped as soon as the student is "ready" (already in a room).
  */
@@ -26,6 +26,7 @@ export function useStudentFlow(): UseStudentFlowResult {
     teamStatus: team.status,
     hasTeam: team.team !== null,
     pendingJoin,
+    workshopClosed: team.team?.workshopClosed === true,
   });
   const ready = result.status === "ready" && result.step === "ready";
   useEffect(() => {

@@ -10,13 +10,19 @@ export interface DocSnapshot {
   data: DocData;
 }
 
-/** Only equality and array membership: both work without composite indexes. */
-export type WhereOp = "==" | "array-contains";
+/**
+ * Equality, array membership and ">=" (a range on ONE field, used alone: e.g. the messages since a
+ * time, for the admin's incremental poll). All work with Firestore's automatic single-field indexes.
+ */
+export type WhereOp = "==" | "array-contains" | ">=";
 
 export interface WhereClause {
   field: string;
   op: WhereOp;
-  /** A string, number or boolean (never an "*At" timestamp: those are not converted here). */
+  /**
+   * A string, number or boolean. A number compared with an "*At" field is epoch ms: the Firestore
+   * adapter turns it into a Timestamp like the stored value.
+   */
   value: string | number | boolean;
 }
 
