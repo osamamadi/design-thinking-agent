@@ -51,6 +51,10 @@ describe("update_artifact declaration", () => {
       "idea",
       "ratings",
       "chosen_idea",
+      "prototype_plan",
+      "test_question",
+      "test_feedback",
+      "change_decision",
     ]);
     for (const p of Object.values(properties)) expect(p.type).toBe("string");
   });

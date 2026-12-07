@@ -26,6 +26,7 @@ import {
   type StageId,
 } from "@/lib/types";
 import { savedArtifactsBlock } from "./artifacts-block";
+import { prototypeTestFacts } from "./prototype-lines";
 
 export interface PromptState {
   stage: StageId;
@@ -154,7 +155,7 @@ function stageFacts(state: PromptState): string[] {
       ];
     }
     default:
-      return [];
+      return prototypeTestFacts(state.stage, a);
   }
 }
 

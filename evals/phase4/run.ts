@@ -85,6 +85,12 @@ export interface RunStageOptions {
   stopOnQuota?: boolean;
   /** Called after every LIVE turn that did not stop the run (checkpoints). */
   onRecorded?: (turn: RecordedTurn, index: number) => void | Promise<void>;
+  /** The verdict of the conversation (default: the Phase 4 rules, judgeStage). */
+  judge?: (
+    script: StageScript,
+    turns: StageTurn[],
+    start: Artifacts,
+  ) => { pass: boolean; failures: string[] };
 }
 
 export const startArtifacts = (script: StageScript): Artifacts =>
@@ -126,7 +132,7 @@ export async function runStageConversation(
   const checked = checkTurns(script, turns, start);
   const verdict = stopped
     ? { pass: false, failures: [`stopped at turn ${stopped.turn} (${stopped.error})`] }
-    : judgeStage(script, checked, start);
+    : (options.judge ?? judgeStage)(script, checked, start);
   return {
     script,
     turns: checked,

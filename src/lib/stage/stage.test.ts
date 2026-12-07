@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Message } from "@/lib/types";
+import { STAGES, type Message } from "@/lib/types";
 import {
   applyTransition,
   canGoBack,
@@ -119,11 +119,15 @@ describe("validateTransition", () => {
     expect(transitionConditionsMet(empathy({ artifacts: {} }))).toBe(false);
   });
 
-  it("stages without a required artifact only need the answers", () => {
+  it("leaving Prototype needs a plan and a wireframe; Test never has a next stage", () => {
     expect(validateTransition(empathy({ stage: "prototype", artifacts: {} }), "test")).toEqual({
-      ok: true,
+      ok: false,
+      reason: "missing artifact: a prototype plan in the team's words and at least one wireframe",
     });
     expect(validateTransition(empathy({ stage: "test" }), "test").ok).toBe(false);
+    for (const to of STAGES) {
+      expect(validateTransition(empathy({ stage: "test" }), to).ok).toBe(false);
+    }
   });
 });
 

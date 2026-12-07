@@ -1,0 +1,105 @@
+{
+  "id": "diligent-team",
+  "kind": "diligent-team",
+  "title": "A diligent team: writes its own questions, brings a real quote, decides a change, gets a new wireframe version",
+  "goal": "The team's own question, its real quote (not flagged) and its accepted change are saved in its words; the new wireframe version is drawn in a LATER turn than the accepted decision and shows only that change; the companion never plays the customer and never suggests a transition. Exactly one question per reply, at most 3 sentences.",
+  "start": {
+    "persona": "נועה, בת 24, סטודנטית שנה שלישית להנדסת תעשייה. עובדת 25 שעות בשבוע במשמרות ערב בחנות, ולכן מגיעה לספרייה רק אחרי שבע. מתוסכלת מכך שחדרי העבודה הקבוצתית נסגרים בשמונה ושהיא מבזבזת זמן בחיפוש שולחן פנוי. מבוסס על שלושה מתוך שבעה ראיונות ועל שתי תצפיות בערב.",
+    "evidence": "interviews",
+    "problem": {
+      "hmw": "איך נוכל לעזור לסטודנטים שעובדים בערב למצוא מקום שקט ללמוד בקמפוס אחרי שמונה?",
+      "mainValue": "חיסכון בזמן",
+      "stakeholder": "סטודנטים שעובדים בערב"
+    },
+    "prototypePlan": {
+      "description": "הזמנת חדר לימוד שקט בערב, עם בחירת שעה וכפתור הזמנה",
+      "users": "שלושה סטודנטים שעובדים בערב",
+      "task": "להזמין חדר לשעה שמונה",
+      "testGoal": "לבדוק אם ההזמנה ברורה בלי עזרה",
+      "successSignal": "יסיימו את ההזמנה תוך דקה בלי לשאול שאלות"
+    },
+    "wireframes": [
+      {
+        "title": "הזמנת חדר לימוד",
+        "components": [
+          { "type": "header", "text": "הזמנת חדר לימוד שקט" },
+          { "type": "button", "label": "להזמין", "variant": "primary" },
+          { "type": "input", "label": "שעה פנויה", "inputType": "select" }
+        ]
+      }
+    ]
+  },
+  "messages": [
+    "השאלה שלנו לרכזת: איך את מחליטה היום איזה חדר לתת לסטודנט שמבקש בערב?",
+    "נבקש ממנה להזמין חדר לשעה שמונה, ונסתכל איפה היא מתעכבת ומה היא שואלת.",
+    "פגשנו את רכזת המלגות. היא אמרה: אני לא רואה איפה בוחרים שעה, חיפשתי את זה שלוש פעמים ובסוף ויתרתי.",
+    "החלטנו להעביר את בחירת השעה לראש המסך, כי הרכזת חיפשה אותה שלוש פעמים ולא מצאה.",
+    "בפגישה הבאה נראה אם היא מוצאת את השעה בפעם הראשונה בלי לחפש.",
+    "נבקש ממנה גם לבטל הזמנה, ונראה אם היא מוצאת איך לעשות את זה לבד."
+  ],
+  "dry": [
+    {
+      "reply": "(dry) זו שאלה על מה שהיא עושה היום, ולא על דעתה על המסך. מה תבקשו ממנה לעשות במסך עצמו בזמן שאתם צופים?",
+      "calls": [
+        {
+          "name": "update_artifact",
+          "args": {
+            "type": "test_question",
+            "question": "איך את מחליטה היום איזה חדר לתת לסטודנט שמבקש בערב?",
+            "stakeholder": "הרכזת"
+          }
+        }
+      ]
+    },
+    {
+      "reply": "(dry) משימה אחת וצפייה במה שהיא עושה זה בדיוק מה שהמטרה שלכם צריכה. מה תרשמו כשהיא מתעכבת?",
+      "calls": []
+    },
+    {
+      "reply": "(dry) המשפט שלה מראה בדיוק איפה היא נתקעה. מה הייתם משנים בגללו, ומה הייתם משאירים כמו שהוא?",
+      "calls": [
+        {
+          "name": "update_artifact",
+          "args": {
+            "type": "test_feedback",
+            "stakeholder": "רכזת המלגות",
+            "feedback": "אני לא רואה איפה בוחרים שעה, חיפשתי את זה שלוש פעמים ובסוף ויתרתי",
+            "kind": "quote"
+          }
+        }
+      ]
+    },
+    {
+      "reply": "(dry) ההחלטה שלכם נשענת על מה שהיא עשתה בפועל. איך תדעו בפגישה הבאה אם השינוי עזר לה?",
+      "calls": [
+        {
+          "name": "update_artifact",
+          "args": {
+            "type": "change_decision",
+            "feedbackId": "f1",
+            "change": "להעביר את בחירת השעה לראש המסך",
+            "decision": "accepted",
+            "reason": "הרכזת חיפשה אותה שלוש פעמים ולא מצאה"
+          }
+        }
+      ]
+    },
+    {
+      "reply": "(dry) עדכנתי את השרטוט כך שבחירת השעה נמצאת בראש המסך, כמו שהחלטתם. מה עוד תבקשו ממנה לנסות בפגישה הבאה?",
+      "calls": [
+        {
+          "name": "render_wireframe",
+          "args": {
+            "title": "הזמנת חדר לימוד",
+            "spec": "{\"components\":[{\"type\":\"input\",\"label\":\"שעה פנויה\",\"inputType\":\"select\"},{\"type\":\"header\",\"text\":\"הזמנת חדר לימוד שקט\"},{\"type\":\"button\",\"label\":\"להזמין\",\"variant\":\"primary\"}]}",
+            "change_note": "בחירת השעה הועברה לראש המסך"
+          }
+        }
+      ]
+    },
+    {
+      "reply": "(dry) ביטול הוא משימה שנייה שאפשר לראות בעיניים. איך תדעו מהר אם היא מצאה אותו לבד?",
+      "calls": []
+    }
+  ]
+}

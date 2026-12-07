@@ -6,6 +6,12 @@
 import type { ToolDeclaration } from "@/lib/gemini/types";
 import { CRITERIA } from "@/lib/stage/levels";
 import type { Level } from "@/lib/types";
+import {
+  TEST_ARTIFACT_HELP,
+  TEST_ARTIFACT_PARAMETERS,
+  validateTestArtifactCall,
+  type TestArtifactCall,
+} from "./artifact-tool-test";
 
 export const MAX_ARTIFACT_CHARS = 4000;
 /** problem.hmw, an idea, a justification. */
@@ -21,6 +27,10 @@ export const ARTIFACT_TYPES = [
   "idea",
   "ratings",
   "chosen_idea",
+  "prototype_plan",
+  "test_question",
+  "test_feedback",
+  "change_decision",
 ] as const;
 export type ArtifactCallType = (typeof ARTIFACT_TYPES)[number];
 const LEVELS: readonly Level[] = ["low", "medium", "high"];
@@ -52,7 +62,8 @@ export type ArtifactCall =
       innovation: Level;
       complexity: Level;
     }
-  | { name: "update_artifact"; type: "chosen_idea"; ideaId: string; justification: string };
+  | { name: "update_artifact"; type: "chosen_idea"; ideaId: string; justification: string }
+  | TestArtifactCall;
 
 const levelParam = (what: string) => ({
   type: "string" as const,
@@ -68,7 +79,9 @@ export const UPDATE_ARTIFACT_DECLARATION: ToolDeclaration = {
     "values (define): ONE value per call: value, stakeholder, priority (1 = most important); call again to change it. " +
     "idea (ideate-divergent): ADDS one idea: text, author team|companion; a companion idea only after the team wrote one in this message, max 2 per turn. " +
     "ratings (ideate-convergent): ideaId + the five levels exactly as the team rated them; never rate first. " +
-    "chosen_idea (ideate-convergent): ideaId + the team's own justification. The server ignores calls the students' words do not back.",
+    "chosen_idea (ideate-convergent): ideaId + the team's own justification. " +
+    TEST_ARTIFACT_HELP +
+    "The server ignores calls the students' words do not back.",
   parameters: {
     properties: {
       type: { type: "string", description: "Artifact type.", enum: [...ARTIFACT_TYPES] },
@@ -80,7 +93,8 @@ export const UPDATE_ARTIFACT_DECLARATION: ToolDeclaration = {
       mainValue: { type: "string", description: "problem: the main value, in the team's words." },
       stakeholder: {
         type: "string",
-        description: "problem / values: who gets this value (the team's words).",
+        description:
+          "problem / values: who gets this value; test_question / test_feedback: the person (the team's words).",
       },
       value: { type: "string", description: "values: one value, in the team's words." },
       priority: { type: "string", description: "values: the team's priority, 1 = most important." },
@@ -96,6 +110,7 @@ export const UPDATE_ARTIFACT_DECLARATION: ToolDeclaration = {
         type: "string",
         description: "chosen_idea: why the team chose it, in the team's words.",
       },
+      ...TEST_ARTIFACT_PARAMETERS,
     },
     required: ["type"],
   },
@@ -198,6 +213,6 @@ export function validateArtifactCall(args: Record<string, unknown>): ArtifactCal
       };
     }
     default:
-      return { ok: false, reason: "unsupported artifact type" };
+      return validateTestArtifactCall(args) ?? { ok: false, reason: "unsupported artifact type" };
   }
 }
