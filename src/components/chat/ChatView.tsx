@@ -1,10 +1,16 @@
 "use client";
 
-import { useId } from "react";
+import { useCallback, useId, useState } from "react";
 import Link from "next/link";
 import { MessageCircleQuestion } from "lucide-react";
 import { he } from "@/i18n/he";
-import type { Project, Team, UseChatResult, UseStageActionsResult } from "@/lib/types";
+import type {
+  Project,
+  Team,
+  UseChatResult,
+  UseStageActionsResult,
+  UseWireframeActionsResult,
+} from "@/lib/types";
 import { buttonClasses } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -16,8 +22,11 @@ import { UpdateAnnouncer } from "@/components/artifacts/UpdateAnnouncer";
 import { WorkSheet, WorkSidePanel, type PanelBriefProps } from "@/components/artifacts/WorkPanel";
 import { WorkToggle } from "@/components/artifacts/WorkToggle";
 import { useWorkPanel } from "@/components/artifacts/useWorkPanel";
+import { WireframeEditDialog } from "@/components/artifacts/WireframeEditDialog";
+import { latestWireframe } from "@/components/artifacts/logic";
 import { ChatHeader } from "./ChatHeader";
 import { Composer } from "./Composer";
+import { FinishLink } from "./FinishLink";
 import { MessageList } from "./MessageList";
 import { StageTransitionCard } from "./StageTransitionCard";
 
@@ -42,6 +51,8 @@ export interface ChatViewProps {
   onSetPassword?: (password: string) => Promise<string | null>;
   /** The brief section at the top of the work panel (from useBrief + the project pointer). */
   brief?: PanelBriefProps;
+  /** Saving the team's wireframe edits. Without it the sketch is read-only. */
+  wireframeActions?: UseWireframeActionsResult;
 }
 
 /**
@@ -69,6 +80,16 @@ export function ChatView(props: ChatViewProps) {
     updated: work.updated,
     onRetry: onReload,
   };
+  const [editing, setEditing] = useState(false);
+  const latest = latestWireframe(project?.artifacts.wireframes?.items);
+  const canEdit = !!props.wireframeActions && !!latest && !notFound;
+  // From the phone sheet (a modal of its own) the editor takes over: close the sheet first.
+  const openEditor = () => {
+    work.closeSheet();
+    setEditing(true);
+  };
+  const closeEditor = useCallback(() => setEditing(false), []);
+  const boardWithEdit = { ...board, onEditWireframe: canEdit ? openEditor : undefined };
   const collapse = () => {
     work.collapse();
     window.requestAnimationFrame(() => document.getElementById(ids.toggle)?.focus());
@@ -89,9 +110,12 @@ export function ChatView(props: ChatViewProps) {
           onLeave={props.onLeave}
           onSetPassword={props.onSetPassword}
           stripEnd={
-            showWork && (
-              <WorkToggle id={ids.toggle} panel={work} sideId={ids.side} sheetId={ids.sheet} />
-            )
+            <>
+              {project?.stage === "test" && !notFound && <FinishLink />}
+              {showWork && (
+                <WorkToggle id={ids.toggle} panel={work} sideId={ids.side} sheetId={ids.sheet} />
+              )}
+            </>
           }
         />
         {team && props.onSetPassword && (
@@ -151,17 +175,25 @@ export function ChatView(props: ChatViewProps) {
             id={ids.side}
             open={work.wide && work.sideOpen}
             onCollapse={collapse}
-            board={board}
+            board={boardWithEdit}
             brief={props.brief}
           />
           <WorkSheet
             id={ids.sheet}
             open={work.sheetOpen}
             onClose={work.closeSheet}
-            board={board}
+            board={boardWithEdit}
             brief={props.brief}
           />
           <UpdateAnnouncer updated={work.updated} />
+          {canEdit && latest && props.wireframeActions && (
+            <WireframeEditDialog
+              open={editing}
+              onClose={closeEditor}
+              latest={latest}
+              actions={props.wireframeActions}
+            />
+          )}
         </>
       )}
     </div>

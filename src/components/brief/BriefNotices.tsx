@@ -51,8 +51,10 @@ export function QuietNotice({ brief, auto }: { brief: Brief; auto: BriefKey[] })
       className="flex items-start gap-2 rounded-md bg-surface-2 px-3 py-2.5 text-sm text-ink"
     >
       <RefreshCw aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" />
-      <div className="flex flex-col gap-1">
-        <p>{he.brief.teammateQuiet(brief.savedByName || he.chat.teammate, brief.versionNumber)}</p>
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="break-anywhere">
+          {he.brief.teammateQuiet(brief.savedByName || he.chat.teammate, brief.versionNumber)}
+        </p>
         <AutoLine keys={auto} />
       </div>
     </div>
@@ -60,7 +62,14 @@ export function QuietNotice({ brief, auto }: { brief: Brief; auto: BriefKey[] })
 }
 
 /** A draft came back from this tab's storage, and the saved brief has not moved since. */
-export function RestoredNotice({ onDiscard }: { onDiscard: () => void }) {
+export function RestoredNotice({
+  onDiscard,
+  pasted = 0,
+}: {
+  onDiscard: () => void;
+  /** Pasted characters kept with the restored draft (they still count when it is saved). */
+  pasted?: number;
+}) {
   const b = he.brief;
   return (
     <div
@@ -71,6 +80,7 @@ export function RestoredNotice({ onDiscard }: { onDiscard: () => void }) {
       <div className="flex min-w-0 flex-col gap-2">
         <p className="text-sm font-semibold text-ink">{b.restoredTitle}</p>
         <p className="text-sm text-ink">{b.restoredBody}</p>
+        {pasted > 0 && <p className="text-sm text-muted">{b.restoredPasted(pasted)}</p>}
         <Button variant="secondary" onClick={onDiscard} className="self-start">
           {b.discard}
         </Button>
@@ -91,7 +101,10 @@ export function IncomingNotice({
   auto,
   myUid,
   onDiscard,
+  pasted = 0,
 }: {
+  /** Restored drafts only: pasted characters kept with the draft. */
+  pasted?: number;
   incoming: Incoming;
   name: string;
   /** Fields still waiting for a choice. */
@@ -139,10 +152,13 @@ export function IncomingNotice({
     >
       <GitCompareArrows aria-hidden className="mt-0.5 size-5 shrink-0 text-primary-ink" />
       <div className="flex min-w-0 flex-col gap-1.5">
-        <p className="text-sm font-semibold text-ink">{title}</p>
+        <p className="text-sm font-semibold text-ink break-anywhere">{title}</p>
         <p className="text-sm text-ink">{body}</p>
         <BriefVersionLine brief={incoming.brief} myUid={myUid} />
         <AutoLine keys={auto} />
+        {reason === "restored" && pasted > 0 && (
+          <p className="text-sm text-muted">{b.restoredPasted(pasted)}</p>
+        )}
         <p className="text-sm font-semibold text-primary-ink">
           {open > 0 ? b.differs(open) : b.resolved}
         </p>

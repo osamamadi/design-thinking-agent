@@ -10,6 +10,7 @@ import {
   useMyTeam,
   useProject,
   useStageActions,
+  useWireframeActions,
 } from "@/lib/hooks";
 import { buttonClasses } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -27,6 +28,7 @@ export function ChatScreen() {
   const stageActions = useStageActions(projectId);
   const { status: projectStatus, project } = useProject(team?.projectId);
   const brief = useBrief(projectId, project?.brief ?? null);
+  const wireframeActions = useWireframeActions(team?.projectId);
   const { leaveTeam, setRoomPassword } = useFlowActions();
   const reload = () => window.location.reload();
   // Out of the room: the team listener empties and the flow gate sends the student to /team.
@@ -81,6 +83,7 @@ export function ChatScreen() {
       stageActions={stageActions}
       onLeave={leave}
       onSetPassword={setPassword}
+      wireframeActions={wireframeActions}
       brief={{
         status: projectStatus === "loading" ? "loading" : brief.status,
         brief: brief.brief,

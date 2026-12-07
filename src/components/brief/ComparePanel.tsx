@@ -23,13 +23,22 @@ export interface ComparePanelProps {
 export function ComparePanel({ name, text, onTake, onKeep, fieldLabel }: ComparePanelProps) {
   const b = he.brief;
   const body = clean(text);
+  // The panel (and the pressed button) disappears: keep focus on the field it belonged to, so
+  // keyboard users stay where they were (the textarea, or the chosen source).
+  const choose = (e: React.MouseEvent<HTMLButtonElement>, act: () => void) => {
+    const field = e.currentTarget.closest<HTMLElement>("[data-brief-field]");
+    act();
+    window.requestAnimationFrame(() =>
+      field?.querySelector<HTMLElement>("textarea, input:checked, input")?.focus(),
+    );
+  };
   return (
     <div
       role="group"
       aria-label={`${fieldLabel}: ${b.theirs(name)}`}
       className="flex min-w-0 flex-col gap-3 rounded-md border border-primary/40 bg-primary-soft/60 p-3"
     >
-      <p className="text-xs font-semibold text-primary-ink">{b.theirs(name)}</p>
+      <p className="text-xs font-semibold text-primary-ink break-anywhere">{b.theirs(name)}</p>
       {body ? (
         <p
           dir={textDir(body)}
@@ -41,10 +50,10 @@ export function ComparePanel({ name, text, onTake, onKeep, fieldLabel }: Compare
         <p className="text-sm text-muted">{b.theirsEmpty}</p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={onTake}>
+        <Button variant="secondary" onClick={(e) => choose(e, onTake)}>
           {b.takeTheirs}
         </Button>
-        <Button variant="ghost" onClick={onKeep}>
+        <Button variant="ghost" onClick={(e) => choose(e, onKeep)}>
           {b.keepMine}
         </Button>
       </div>

@@ -1,7 +1,14 @@
 "use client";
 
 import { useId } from "react";
-import { GraduationCap, MessagesSquare, Settings2, UserRoundX } from "lucide-react";
+import {
+  ClipboardList,
+  GraduationCap,
+  MessageSquareWarning,
+  MessagesSquare,
+  Settings2,
+  UserRoundX,
+} from "lucide-react";
 import { he } from "@/i18n/he";
 import { Button } from "@/components/ui/Button";
 
@@ -12,7 +19,15 @@ export interface ConsentCardProps {
   onChoose: (agreed: boolean) => void;
 }
 
-const ICONS = [MessagesSquare, UserRoundX, GraduationCap, Settings2];
+// One per point of he.consent.points, in order.
+const ICONS = [
+  MessagesSquare,
+  UserRoundX,
+  MessageSquareWarning,
+  ClipboardList,
+  GraduationCap,
+  Settings2,
+];
 
 /**
  * The research consent screen. Both answers continue into the workshop, so the two buttons get

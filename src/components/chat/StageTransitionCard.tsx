@@ -44,7 +44,8 @@ export function StageTransitionCard({ transition: pending, actions }: StageTrans
   const shown = held ?? pending;
   const error = last ? actions.error : null;
   const busy = last !== null && actions.pending;
-  const stale = error === "not_allowed" || error === "not_found";
+  // Nothing to retry: the suggestion is gone, or the workshop was closed (no stage moves any more).
+  const stale = error === "not_allowed" || error === "not_found" || error === "workshop_closed";
 
   const run = async (act: Act) => {
     if (!shown) return;
@@ -110,11 +111,17 @@ export function StageTransitionCard({ transition: pending, actions }: StageTrans
                       {shown.reason.trim()}
                     </p>
                   )}
-                  {error && (
-                    <p role="alert" className="mt-1 flex items-start gap-1.5 text-sm text-danger">
-                      <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                      {he.stage.errors[error]}
+                  {error === "workshop_closed" ? (
+                    <p role="status" className="mt-1 text-sm text-ink">
+                      {he.stage.errors.workshop_closed}
                     </p>
+                  ) : (
+                    error && (
+                      <p role="alert" className="mt-1 flex items-start gap-1.5 text-sm text-danger">
+                        <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                        {he.stage.errors[error]}
+                      </p>
+                    )
                   )}
                   {stale ? (
                     <div className="mt-1">
