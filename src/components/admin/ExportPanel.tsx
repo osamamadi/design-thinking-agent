@@ -56,6 +56,10 @@ export function ExportPanel({ pending, error, onExport }: ExportPanelProps) {
           );
         })}
       </div>
+      {/* Always mounted so screen readers announce the change; says why the other buttons wait. */}
+      <p role="status" aria-live="polite" className="min-h-5 text-sm text-muted">
+        {pending && he.admin.exportBusy(he.admin.exportFiles[pending])}
+      </p>
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}

@@ -124,12 +124,15 @@ export const he = {
   // TODO: DRAFT, reworded 2026-12-06 (must-list C5). The Team Lead sends it to the lecturer for
   // approval; nothing in the UI may call it final until she approves it.
   consent: {
+    // DRAFT marker: delete this string and the one element that renders it (ConsentCard) once
+    // the lecturer approves the wording.
+    draftMarker: "טיוטה: הנוסח מחכה לאישור המרצה",
     title: "לפני שמתחילים: השתתפות במחקר",
     intro: "המרצים של הקורס חוקרים איך צוותים לומדים Design Thinking עם מלווה AI.",
     points: [
       "השיחה של הצוות עם המלווה נשמרת, כדי שכל חברי הצוות יוכלו להמשיך בה.",
       "אם תסכימו, ההודעות שלכם ישמשו במחקר עם קוד במקום שם: בלי שמות, בלי כתובות מייל ובלי מזהים של החשבון.",
-      "שמות שכותבים בתוך ההודעות לא נמחקים. לכן עדיף לא לכתוב בשיחה שמות של אנשים.",
+      "שמות, כתובות מייל ומספרי טלפון שכותבים בתוך ההודעות לא נמחקים מנתוני המחקר. לכן כדאי לא לכתוב אותם בשיחה.",
       "השאלון בסוף הסדנה לא חובה, וגם התשובות בו ישמשו במחקר רק אם הסכמתם.",
       "ההשתתפות במחקר מרצון, והיא לא משפיעה על הציון.",
       "אפשר לשנות את הבחירה בכל זמן, בהגדרות.",
@@ -719,7 +722,9 @@ export const he = {
     close: "סגירת הסדנה",
     reopen: "פתיחה מחדש",
     closeConfirm:
-      "לסגור את הסדנה? כל הסטודנטים יעברו למסך הסיכום והשאלון, המלווה יפסיק לענות, ואי אפשר יהיה להצטרף. פתיחה מחדש מחזירה את כולם לשיחה.",
+      "לסגור את הסדנה? כל הסטודנטים יעברו למסך הסיכום והשאלון, המלווה יפסיק לענות, ואי אפשר יהיה להצטרף. אחרי פתיחה מחדש כולם יוכלו לחזור לשיחה ממסך הסיכום.",
+    /** Name of the inline close-confirmation group (screen readers). */
+    closeConfirmLabel: (name: string) => `אישור סגירת הסדנה ${iso(name)}`,
     closeDo: "כן, סוגרים את הסדנה",
     cancel: "ביטול",
     closing: "סוגרים…",
@@ -767,6 +772,9 @@ export const he = {
     },
     exportButton: (label: string, file: string) => `הורדת ${label} (${file})`,
     exporting: "מורידים…",
+    /** Next to the export buttons while one runs: why the others are disabled. */
+    exportBusy: (label: string) =>
+      `מורידים את קובץ ה${label}. אפשר להוריד קובץ נוסף כשההורדה תסתיים.`,
     exportError: "ההורדה לא הצליחה. נסו שוב.",
     passwordLabel: "סיסמת החדר",
     membersLabel: "חברי הצוות",
@@ -844,7 +852,7 @@ export const he = {
       fullscreen: "מסך מלא להקרנה",
       exitFullscreen: "יציאה ממסך מלא",
       closedNote:
-        "הסדנה סגורה: הקוד והקישור לא עובדים, והסטודנטים נמצאים במסך הסיכום. פתיחה מחדש מחזירה את כולם לשיחה.",
+        "הסדנה סגורה: הקוד והקישור לא עובדים, והסטודנטים נמצאים במסך הסיכום. אחרי פתיחה מחדש כולם יוכלו לחזור לשיחה ממסך הסיכום.",
     },
     // Room password: status only (never readable), set / reset by the admin.
     passwordStatus: { set: "נקבעה", unset: "לא נקבעה" },

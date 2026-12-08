@@ -95,3 +95,15 @@ npm run e2e:seed    # fresh accounts + workshop
 ```
 
 Stopping the emulators also drops all data (nothing is exported or imported).
+
+After `e2e:reset`, a browser origin you used before (for example `http://localhost:3000`) still holds
+the old sign-in in its storage. Until you sign in again it logs `auth/invalid-refresh-token` and a
+Firestore internal assertion error in the console. This is stale browser storage, not an app bug.
+Clear the site data (DevTools > Application > Storage > Clear site data) or use a fresh browser
+profile before signing in, and the errors do not appear.
+
+## Do not build while the dev server runs
+
+Never run `next build` (or `npm run build`) in this folder while the e2e dev server is up. The build
+writes to the same `.next` folder and puts the dev server into a reload loop. Stop the dev server
+first, or build from a separate checkout.

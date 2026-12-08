@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { he } from "@/i18n/he";
 import type { AdminWorkshopSummary, LoadStatus, WorkshopStatus } from "@/lib/types";
@@ -91,6 +91,26 @@ function WorkshopRow({
   const [confirming, setConfirming] = useState(false);
   const pending = pendingId === w.id;
   const error = rowError?.id === w.id ? rowError.message : null;
+  const questionId = useId();
+  const groupRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  // Set by Cancel / Esc so focus goes back to "Close" (not on first render).
+  const returnFocus = useRef(false);
+
+  useEffect(() => {
+    if (confirming) {
+      groupRef.current?.focus();
+    } else if (returnFocus.current) {
+      returnFocus.current = false;
+      closeRef.current?.focus();
+    }
+  }, [confirming]);
+
+  function cancel() {
+    if (pending) return;
+    returnFocus.current = true;
+    setConfirming(false);
+  }
 
   return (
     <li className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-paper/60">
@@ -118,11 +138,24 @@ function WorkshopRow({
 
       <div className="flex flex-wrap items-center gap-2">
         {w.status === "open" && confirming ? (
+          // Focus lands on the group so its name and question are read; Esc cancels.
           <div
+            ref={groupRef}
             role="group"
-            className="flex flex-wrap items-center gap-2 rounded-md bg-danger-soft px-3 py-2"
+            tabIndex={-1}
+            aria-label={he.admin.closeConfirmLabel(w.name)}
+            aria-describedby={questionId}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                cancel();
+              }
+            }}
+            className="flex flex-wrap items-center gap-2 rounded-md bg-danger-soft px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <p className="text-sm text-ink">{he.admin.closeConfirm}</p>
+            <p id={questionId} className="text-sm text-ink">
+              {he.admin.closeConfirm}
+            </p>
             <Button
               variant="primary"
               loading={pending}
@@ -131,12 +164,17 @@ function WorkshopRow({
             >
               {he.admin.closeDo}
             </Button>
-            <Button variant="ghost" disabled={pending} onClick={() => setConfirming(false)}>
+            <Button variant="ghost" disabled={pending} onClick={cancel}>
               {he.admin.cancel}
             </Button>
           </div>
         ) : w.status === "open" ? (
-          <Button variant="ghost" className="-ms-4 text-muted" onClick={() => setConfirming(true)}>
+          <Button
+            ref={closeRef}
+            variant="ghost"
+            className="-ms-4 text-muted"
+            onClick={() => setConfirming(true)}
+          >
             {he.admin.close}
           </Button>
         ) : (
