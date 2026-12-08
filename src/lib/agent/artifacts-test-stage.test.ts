@@ -110,6 +110,37 @@ describe("update_artifact(test_feedback)", () => {
     ).toEqual({});
   });
 
+  it("refuses a saved simulated reaction pasted back as feedback", () => {
+    const withSimulation: Artifacts = {
+      ...base,
+      simulations: {
+        items: [
+          {
+            id: "s1",
+            stakeholder: "רכזת המלגות",
+            designDecision: "בחירת השעה",
+            reaction: FEEDBACK,
+            checkQuestion: "מה אתם מחפשים קודם?",
+            wireframeId: "w1",
+            createdAt: 1,
+          },
+        ],
+        updatedAt: 1,
+        version: 1,
+      },
+    };
+    const outcome = applyToolCalls(
+      toolState("test", withSimulation),
+      [feedback()],
+      5,
+      ctx(FEEDBACK_MSG),
+    );
+    expect(outcome.effects).toEqual({});
+    expect(outcome.ignored[0].reason).toBe(
+      "the feedback repeats a saved simulated reaction, not a real person's words (s1)",
+    );
+  });
+
   it("refuses an unknown stakeholder, a missing kind, duplicates and more than 30 items", () => {
     expect(
       applyToolCalls(

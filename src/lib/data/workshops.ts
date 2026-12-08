@@ -4,7 +4,7 @@
 // team listener moves them to the end screen and the server refuses chat, stage moves and brief
 // saves (docs/must-list-contract.md A2).
 import { newId } from "@/lib/ids";
-import type { Workshop, WorkshopStatus } from "@/lib/types";
+import type { Project, Workshop, WorkshopStatus } from "@/lib/types";
 import {
   generateJoinCode,
   JOIN_CODE_LENGTH,
@@ -15,7 +15,7 @@ import {
 import { toProject } from "./convert";
 import { toTeam, toWorkshop } from "./convert-team";
 import { paths } from "./paths";
-import type { DocStore } from "./store";
+import type { DocData, DocStore, StoreTransaction } from "./store";
 
 /** Team docs written per transaction when a workshop is closed (Firestore allows 500 writes). */
 export const TEAMS_PER_WRITE = 400;
@@ -112,6 +112,29 @@ export function createWorkshopRepository(
     },
   };
   return repo;
+}
+
+/**
+ * Closed when EITHER the team's `workshopClosed` copy OR the workshop doc's status says so: teams
+ * written before the copy existed are still enforced without running the sync script.
+ */
+export function isWorkshopClosed(teamData: DocData | null, workshopData: DocData | null): boolean {
+  return teamData?.workshopClosed === true || workshopData?.status === "closed";
+}
+
+/**
+ * Reads the team and workshop docs of the project INSIDE the caller's transaction (two reads, in
+ * parallel), so a close that lands while the request is in flight conflicts with its write.
+ */
+export async function readWorkshopClosed(
+  tx: StoreTransaction,
+  project: Pick<Project, "teamId" | "workshopId">,
+): Promise<boolean> {
+  const [teamData, workshopData] = await Promise.all([
+    project.teamId ? tx.get(paths.team(project.teamId)) : Promise.resolve(null),
+    project.workshopId ? tx.get(paths.workshop(project.workshopId)) : Promise.resolve(null),
+  ]);
+  return isWorkshopClosed(teamData, workshopData);
 }
 
 /**

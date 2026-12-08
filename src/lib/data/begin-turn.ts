@@ -15,6 +15,7 @@ import { eventIds, writeEvent } from "./events";
 import { studentMessageDoc } from "./messages";
 import { paths, type ProjectRef } from "./paths";
 import type { DocData, DocStore, StoreTransaction } from "./store";
+import { isWorkshopClosed } from "./workshops";
 
 /** A member's first message after this much silence starts a new session (research event). */
 export const SESSION_GAP_MS = 30 * 60_000;
@@ -66,8 +67,11 @@ export async function beginTurn(store: DocStore, input: BeginTurnInput): Promise
     const project = toProject(ref.projectId, projectData);
     if (!project.memberIds.includes(uid)) return { kind: "refused", code: "forbidden" };
 
-    const [teamData, studentData, replyData] = await Promise.all([
+    // The workshop doc is read too (one extra read per turn, in parallel): teams written before
+    // the `workshopClosed` copy existed are still refused once the workshop is closed.
+    const [teamData, workshopData, studentData, replyData] = await Promise.all([
       project.teamId ? tx.get(paths.team(project.teamId)) : Promise.resolve(null),
+      project.workshopId ? tx.get(paths.workshop(project.workshopId)) : Promise.resolve(null),
       tx.get(studentPath),
       tx.get(paths.message(ref, replyId)),
     ]);
@@ -82,7 +86,9 @@ export async function beginTurn(store: DocStore, input: BeginTurnInput): Promise
     const team = teamData ? toTeam(project.teamId, teamData) : null;
     // A closed workshop stops chat (the students are on the end screen). An answered message is
     // still replayed above, so a resend never loses a reply the student already got.
-    if (team?.workshopClosed === true) return { kind: "refused", code: "workshop_closed" };
+    if (isWorkshopClosed(teamData, workshopData)) {
+      return { kind: "refused", code: "workshop_closed" };
+    }
     if (isLockedForOther(project.replyInProgress, input.messageId, now)) {
       return { kind: "refused", code: "reply_in_progress" };
     }

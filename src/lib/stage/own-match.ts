@@ -1,8 +1,8 @@
 // Shared helpers for the Prototype and Test guards (pure): find the student message a saved text
 // comes from, give items stable server ids, and check that a stakeholder is one the team named.
-import type { Artifacts } from "@/lib/types";
+import type { Artifacts, SimulatedReaction } from "@/lib/types";
 import { isOwnWords } from "./student-input";
-import { coverage, firstName, type StudentText } from "./text-match";
+import { coverage, firstName, MATCH_THRESHOLD, type StudentText } from "./text-match";
 
 export interface OwnMatch {
   /** First name of the student whose message holds the text (never from the model). */
@@ -64,4 +64,30 @@ export function isKnownStakeholder(
   ].filter((s) => s.trim());
   if (saved.some((source) => coverage(name, source) >= STAKEHOLDER_MATCH)) return true;
   return findOwnMessage(name, messages, STAKEHOLDER_WINDOW, STAKEHOLDER_MATCH) !== null;
+}
+
+/** Share of a text's content words found in one saved simulated reaction: "mostly" that reaction. */
+export const SIMULATION_COPY_SHARE = MATCH_THRESHOLD;
+/** ...and the text must also hold at least this share of that reaction's content words. */
+export const SIMULATION_COPY_REVERSE_SHARE = 0.5;
+
+/**
+ * The saved simulated reaction the text copies, or null. Copied = most of the text's content
+ * words are in that ONE reaction AND the text holds a good part of the reaction, so a real quote
+ * that shares a few words with it ("the button", "the hour") is not a copy. Hebrew, Arabic and
+ * English through the shared word matching (prefixes, final letters, small endings).
+ */
+export function copiedSimulation(
+  text: string,
+  simulations: readonly SimulatedReaction[],
+): SimulatedReaction | null {
+  for (const s of simulations) {
+    if (
+      coverage(text, s.reaction) >= SIMULATION_COPY_SHARE &&
+      coverage(s.reaction, text) >= SIMULATION_COPY_REVERSE_SHARE
+    ) {
+      return s;
+    }
+  }
+  return null;
 }
