@@ -12,4 +12,5 @@
 - [MUST-list A gotchas](must-list-a-gotchas.md) — CRLF breaks multi-line PS Replace; BriefErrorCode lacks workshop_closed; admin counts from project fields
 - [Must-fix A gotchas](must-fix-a-gotchas.md) — tool refusals never reach the model (use state facts); closed-workshop helpers; two-way coverage
 - [Local e2e gotchas](e2e-local-gotchas.md) — browser pane popup sign-in fails (use __dtaE2E), *.localhost per account, hidden-tab cards, 45 s JS limit
+- [Closed workshop + questionnaire](closed-workshop-and-questionnaire.md) — closed check in tx, admin exempt; all-items rule; wide export; /dev layout guard; contrast recipe
 - [Rooms gotchas](rooms-gotchas.md) — no unicode escapes via tooling; pure code/password-format; BodyError; fake hasher in tests; throttle up-front; pending join

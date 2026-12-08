@@ -17,7 +17,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { TopBar } from "@/components/shell/TopBar";
 import { ChatView } from "@/components/chat/ChatView";
-import { passwordSaveText } from "@/components/team/team-errors";
+import { leaveErrorText, passwordSaveText } from "@/components/team/team-errors";
 
 /** /chat: the shared project chat of the student's team in the active workshop. */
 export function ChatScreen() {
@@ -33,10 +33,7 @@ export function ChatScreen() {
   const reload = () => window.location.reload();
   // Out of the room: the team listener empties and the flow gate sends the student to /team.
   // "not_in_team" means they already are out (another tab, or an admin removed them).
-  const leave = async () => {
-    const result = await leaveTeam();
-    return result.ok || result.code === "not_in_team" ? null : he.team.leaveError;
-  };
+  const leave = async () => leaveErrorText(await leaveTeam());
   // The new `passwordSet` arrives through the team listener, not this answer.
   const setPassword = async (password: string) => passwordSaveText(await setRoomPassword(password));
 

@@ -20,8 +20,9 @@ export interface QuestionItemProps {
 }
 
 /**
- * One item: its text exactly as given (original language, dir="auto", never shortened) and two
- * native radio buttons of equal weight labelled with the paper's own answer words.
+ * One item: the paper's original English text first (exactly as given, never shortened), the
+ * Hebrew translation directly under it, then two native radio buttons of equal weight labelled
+ * with the paper's own answer words and the Hebrew beside them.
  */
 export function QuestionItem({ item, number, labels, value, onChange, disabled }: QuestionItemProps) {
   const name = `q-${item.id}`;
@@ -35,8 +36,13 @@ export function QuestionItem({ item, number, labels, value, onChange, disabled }
           >
             {number}
           </span>
-          <span dir="auto" className="min-w-0 text-start text-base leading-7 text-ink break-anywhere">
-            {item.text}
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span dir="ltr" lang="en" className="block text-start text-base leading-7 text-ink break-anywhere">
+              {item.text}
+            </span>
+            <span dir="rtl" lang="he" className="block text-start text-sm leading-6 text-muted break-anywhere">
+              {item.he}
+            </span>
           </span>
         </legend>
         <div className="grid grid-cols-2 gap-2 ps-10">
@@ -54,7 +60,7 @@ export function QuestionItem({ item, number, labels, value, onChange, disabled }
                 />
                 <span
                   className={cx(
-                    "flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-md border-2 px-3 py-2 text-center text-sm font-medium transition-colors",
+                    "flex min-h-12 cursor-pointer flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-md border-2 px-3 py-2 text-center text-sm font-medium transition-colors",
                     "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary",
                     "peer-disabled:cursor-default peer-disabled:opacity-60",
                     checked
@@ -63,8 +69,11 @@ export function QuestionItem({ item, number, labels, value, onChange, disabled }
                   )}
                 >
                   {checked && <Check aria-hidden className="size-4 shrink-0" strokeWidth={3} />}
-                  <span dir="auto" className="min-w-0 break-anywhere">
+                  <span dir="ltr" lang="en" className="min-w-0 break-anywhere">
                     {labels[answer]}
+                  </span>
+                  <span lang="he" className="min-w-0 font-normal break-anywhere">
+                    ({end.q.answerHe[answer]})
                   </span>
                 </span>
               </label>
@@ -87,5 +96,34 @@ export function QuestionItem({ item, number, labels, value, onChange, disabled }
         )}
       </fieldset>
     </li>
+  );
+}
+
+/** Items grouped by `section`, in the order each section first appears (definition order kept). */
+export function groupBySection(items: readonly QuestionnaireItem[]) {
+  const groups: { section: string; items: { item: QuestionnaireItem; number: number }[] }[] = [];
+  items.forEach((item, i) => {
+    const last = groups.at(-1);
+    const entry = { item, number: i + 1 };
+    if (last && last.section === item.section) last.items.push(entry);
+    else groups.push({ section: item.section, items: [entry] });
+  });
+  return groups;
+}
+
+/** A section heading: the paper's English heading, and the Hebrew one beside it when known. */
+export function SectionHeading({ section, id }: { section: string; id: string }) {
+  const hebrew = Object.hasOwn(end.q.sections, section) ? end.q.sections[section] : null;
+  return (
+    <h3 id={id} className="flex flex-wrap items-baseline gap-x-2 border-b border-line pb-1 text-base font-semibold text-ink">
+      <span dir="ltr" lang="en">
+        {section}
+      </span>
+      {hebrew && (
+        <span lang="he" className="text-sm font-medium text-muted">
+          {hebrew}
+        </span>
+      )}
+    </h3>
   );
 }

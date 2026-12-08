@@ -26,22 +26,38 @@ const QS = ["fresh", "saved", "loading", "error", "hidden"] as const;
 type Q = (typeof QS)[number];
 const SUBMITTED_AT = Date.UTC(2026, 11, 6, 12, 0);
 
-// Placeholder items (NOT the paper's): the real definition is track A's one-file swap.
-const SHORT_ITEMS = [
-  "The companion helped me think instead of thinking for me.",
-  "I wrote my own ideas before asking the companion for anything.",
-  "Talking to real users changed what our team built.",
-  "I would use a companion like this in another course.",
+// Mock items (NOT the paper's): the real definition is the one-file swap in
+// src/lib/questionnaire/items.ts. [section, English, Hebrew].
+type Mock = readonly [string, string, string];
+const SHORT_ITEMS: Mock[] = [
+  ["Empathy", "The companion helped me think instead of thinking for me.", "המלווה עזר לי לחשוב במקום לחשוב בשבילי."],
+  ["Ideation-Divergent", "I wrote my own ideas before asking the companion for anything.", "כתבתי רעיונות משלי לפני שביקשתי משהו מהמלווה."],
+  ["Ideation-Convergent", "Talking to real users changed what our team built.", "שיחה עם משתמשים אמיתיים שינתה את מה שהצוות בנה."],
+  ["Prototype", "I would use a companion like this in another course.", "הייתי משתמש/ת במלווה כזה בקורס אחר."],
 ];
-const LONG_ITEMS = [
-  "When the companion asked me where a piece of information came from, I went back to our interview notes or to the customer instead of guessing, even when guessing would have been faster for the team.",
-  "I usually accepted the companion's suggestions without changing them, because the wording sounded more professional than what our team would have written on its own during the workshop.",
-  ...SHORT_ITEMS.slice(2),
-  "Supercalifragilisticexpialidocious-Onboarding-Dashboard-Experience-Map: I understood every stage.",
+const LONG_ITEMS: Mock[] = [
+  [
+    "Empathy",
+    "When the companion asked me where a piece of information came from, I went back to our interview notes or to the customer instead of guessing, even when guessing would have been faster for the team.",
+    "כשהמלווה שאל מאיפה הגיע מידע מסוים, חזרתי לסיכומי הראיונות או ללקוח במקום לנחש, גם כשניחוש היה מהיר יותר לצוות, ואפילו כשהזמן בסדנה כבר כמעט נגמר.",
+  ],
+  [
+    "Empathy",
+    "I usually accepted the companion's suggestions without changing them, because the wording sounded more professional than what our team would have written on its own during the workshop.",
+    "בדרך כלל קיבלתי את ההצעות של המלווה בלי לשנות אותן, כי הניסוח נשמע מקצועי יותר ממה שהצוות שלנו היה כותב לבד במהלך הסדנה.",
+  ],
+  ...SHORT_ITEMS.slice(1),
+  // A section name with no Hebrew heading in i18n: shows the English heading only.
+  ["Reflection-Extra", "Supercalifragilisticexpialidocious-Onboarding-Dashboard-Experience-Map: I understood every stage.", "סופרקליפרג׳ליסטיק־מפת־חוויה־לוח־בקרה: הבנתי כל שלב."],
 ];
 
 function definition(long: boolean): QuestionnaireDefinition {
-  const items = (long ? LONG_ITEMS : SHORT_ITEMS).map((text, i) => ({ id: `item${i + 1}`, text }));
+  const items = (long ? LONG_ITEMS : SHORT_ITEMS).map(([section, text, he], i) => ({
+    id: `item${i + 1}`,
+    section,
+    text,
+    he,
+  }));
   return {
     source: "PLACEHOLDER (dev mock)",
     verified: false,
@@ -97,7 +113,16 @@ export function EndLab() {
     };
   }, [data, long]);
 
-  const preset = q === "saved" ? { answers: { item1: "agree", item2: "disagree" } as const, at: SUBMITTED_AT } : null;
+  // A saved submission answers every item (the server refuses anything less).
+  const preset =
+    q === "saved"
+      ? {
+          answers: Object.fromEntries(
+            def.items.map((item, i): [string, QuestionnaireAnswer] => [item.id, i % 2 ? "disagree" : "agree"]),
+          ),
+          at: SUBMITTED_AT,
+        }
+      : null;
   const current = saved ?? preset;
   const state: UseQuestionnaireResult = {
     status: q === "loading" ? "loading" : q === "error" ? "error" : "ready",

@@ -5,6 +5,8 @@
 // subcollection (Firestore never deletes subcollections by itself) and the room's
 // roomSecrets doc. A room with at least one
 // message, or with a saved project brief, is never deleted automatically (it stays with 0/4).
+// A student cannot leave once the workshop is closed (`workshop_closed`); the admin remove / move
+// keep working after a close (the admin may need them before reopening).
 import type { Team, TeamMember } from "@/lib/types";
 import { toBriefPointer } from "./convert-brief";
 import { toTeam } from "./convert-team";
@@ -12,9 +14,11 @@ import { paths } from "./paths";
 import { dropRoom, readRooms, roomOf, upsertRoom, writeRooms } from "./rooms";
 import type { DocStore, StoreTransaction } from "./store";
 import { MAX_TEAM_SIZE, memberDoc, teamsOfUser } from "./teams";
+import { isWorkshopClosed } from "./workshops";
 
 export type LeaveResult =
-  { ok: true; team: Team; deleted: boolean } | { ok: false; code: "not_in_team" };
+  | { ok: true; team: Team; deleted: boolean }
+  | { ok: false; code: "not_in_team" | "workshop_closed" };
 export type RemoveResult = { ok: true; deleted: boolean } | { ok: false; code: "not_found" };
 export type MoveResult =
   | { ok: true; deleted: boolean }
@@ -102,8 +106,16 @@ export function createTeamMembership(store: DocStore): TeamMembership {
   return {
     leave({ workshopId, uid, now }) {
       return store.transaction(async (tx): Promise<LeaveResult> => {
-        const team = (await teamsOfUser(tx, uid)).find((t) => t.workshopId === workshopId);
+        const [mine, workshopData] = await Promise.all([
+          teamsOfUser(tx, uid),
+          tx.get(paths.workshop(workshopId)),
+        ]);
+        const team = mine.find((t) => t.workshopId === workshopId);
         if (!team) return { ok: false, code: "not_in_team" };
+        // Same check as chat: the team's copy OR the workshop doc, inside this transaction.
+        if (isWorkshopClosed({ workshopClosed: team.workshopClosed }, workshopData)) {
+          return { ok: false, code: "workshop_closed" };
+        }
         const removal = await readRemoval(tx, team, uid);
         const rooms = await readRooms(tx, workshopId);
         writeRemoval(tx, removal);

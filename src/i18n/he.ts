@@ -252,6 +252,8 @@ export const he = {
     leaveDo: "כן, יוצאים",
     leaving: "יוצאים…",
     leaveError: "לא הצלחנו לצאת מהחדר. נסו שוב.",
+    /** Leave or change the room password after the lecturer closed the workshop. */
+    closedNoChange: "הסדנה נסגרה, ולכן אי אפשר עוד לצאת מהחדר או לשנות את הסיסמה שלו.",
     membersTitle: "חברי הצוות",
     membersButton: (name: string, n: number) =>
       `הצוות ${iso(name)}, ${n === 1 ? "חבר אחד" : `${n} חברים`}`,
@@ -851,6 +853,8 @@ export const he = {
       linkCopyFailed: "לא הצלחנו להעתיק. סמנו את הקישור והעתיקו ידנית.",
       fullscreen: "מסך מלא להקרנה",
       exitFullscreen: "יציאה ממסך מלא",
+      /** Badge on the join-code slab of a closed workshop. */
+      closedBadge: "לא פעיל",
       closedNote:
         "הסדנה סגורה: הקוד והקישור לא עובדים, והסטודנטים נמצאים במסך הסיכום. אחרי פתיחה מחדש כולם יוכלו לחזור לשיחה ממסך הסיכום.",
     },

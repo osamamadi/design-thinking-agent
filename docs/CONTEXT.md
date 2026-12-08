@@ -116,8 +116,9 @@ The client can never set its own role. "View as" can only lower privileges, neve
    "העבודה שלנו" panel.
 7. At the end: a summary and the paper's reflection questionnaire. The end screen opens from the Test stage ("finish
    and see the summary"), and **when the lecturer closes the workshop every student is moved to it** and chat stops.
-   The questionnaire is **voluntary**: the paper's exact items and exact binary agree / disagree answers, with no
-   rewording or translation.
+   The questionnaire is **voluntary** (skip it whole) but a submission must answer **every** item: the paper's 15
+   closed items in four sections, each shown in the original English (exact wording, never reworded) with a Hebrew
+   translation under it, and the paper's exact agree / disagree answers with Hebrew beside them.
 
 ---
 
@@ -225,7 +226,8 @@ Events per project: `message_sent` (length, pasted, pasted length), `session_sta
 `stage_transition` (from, to, initiated by), `transition_suggested` / `transition_declined`,
 `shortcut_request`, `artifact_saved` (type, version), `wireframe_version`, `text_warning` (vague feedback),
 `questionnaire_submitted`, `brief_saved`, `brief_origin_asked`; later `suggestion_shown` / `suggestion_used`,
-`own_attempt`. Questionnaire answers are exported like the rest: consenting students only, same pseudonyms.
+`own_attempt`. Questionnaire answers are exported like the rest: consenting students only, same pseudonyms, in a wide file
+(one row per participant who submitted, one `agree` / `disagree` column per item id).
 At the end of the session: the paper's reflection questionnaire (link in the paper's Data
 Availability section), with the same items so results compare with the baseline and the case studies.
 
