@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { he } from "@/i18n/he";
 import { useAuth } from "@/lib/hooks";
+import { AccountBar } from "@/components/flow/AccountBar";
 import { OnboardingSlider } from "@/components/onboarding/OnboardingSlider";
 import { ShellSkeleton } from "@/components/shell/AppShell";
 
@@ -34,6 +35,10 @@ export function OnboardingScreen() {
     return <ShellSkeleton />;
   return (
     <main>
+      {/* No app header here: the signed-in account and a way to sign out stay in the corner. */}
+      <div className="fixed end-4 top-3 z-50 max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface/90 px-3 py-1 shadow-1 backdrop-blur">
+        <AccountBar />
+      </div>
       <OnboardingSlider onComplete={complete} completing={saving} error={error} />
     </main>
   );

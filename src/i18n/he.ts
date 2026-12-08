@@ -112,6 +112,8 @@ export const he = {
     admin: "חשבון מנהל",
   },
   flow: {
+    /** The signed-in account shown on every screen that has no app header. */
+    account: { label: "החשבון המחובר", signingOut: "מתנתקים…" },
     trailLabel: "הכניסה לסדנה",
     steps: { consent: "מחקר", workshop: "סדנה", team: "צוות", end: "סיום" },
     stepState: (label: string, n: number, total: number, state: string) =>
@@ -144,6 +146,9 @@ export const he = {
     saveError: "לא הצלחנו לשמור את הבחירה. נסו שוב.",
   },
   join: {
+    /** On /join: which Google account is signed in, with a way out if it is the wrong one. */
+    signedInAs: "מחוברים עם החשבון:",
+    wrongAccount: "לא החשבון הנכון? התנתקות",
     title: "הצטרפות לסדנה",
     body: "הקלידו את הקוד שקיבלתם מהמרצה.",
     label: "קוד הסדנה",

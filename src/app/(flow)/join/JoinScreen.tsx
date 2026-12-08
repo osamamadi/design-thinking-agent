@@ -4,6 +4,7 @@ import { useState } from "react";
 import { he } from "@/i18n/he";
 import type { FlowErrorCode } from "@/lib/types";
 import { useFlowActions, usePendingJoin } from "@/lib/hooks";
+import { WrongAccountNote } from "@/components/flow/AccountBar";
 import { FlowFrame } from "@/components/flow/FlowFrame";
 import { JoinWorkshopForm } from "@/components/flow/JoinWorkshopForm";
 import { lockoutFrom, type Lockout } from "@/components/flow/Lockout";
@@ -47,6 +48,7 @@ export function JoinScreen() {
         onEdit={() => setError(null)}
         onSubmit={(c) => void submit(c)}
       />
+      <WrongAccountNote />
     </FlowFrame>
   );
 }

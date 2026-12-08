@@ -9,6 +9,7 @@ import { Logo } from "@/components/ui/Logo";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { cx } from "@/components/ui/cx";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
+import { AccountBar } from "./AccountBar";
 import { ViewAsBanner } from "@/components/shell/ViewAs";
 import { FLOW_ORDER, type FlowScreen } from "./routes";
 import type { GateState } from "./useFlowGate";
@@ -36,7 +37,10 @@ export function FlowFrame({ screen, gate, width = "narrow", onRetry, children }:
             <bdi>{he.app.name}</bdi>
           </span>
         </span>
-        <ThemeToggle />
+        <span className="flex min-w-0 items-center gap-2">
+          <AccountBar />
+          <ThemeToggle />
+        </span>
       </header>
       <div
         className={cx("mx-auto flex w-full flex-col gap-6 px-4 pb-16 pt-2 sm:pt-8", widths[width])}
