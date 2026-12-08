@@ -39,6 +39,10 @@ export function ConsentCard({ saving, error, onChoose }: ConsentCardProps) {
   return (
     <div aria-labelledby={titleId} role="group" className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
+        {/* DRAFT marker: delete this element and he.consent.draftMarker once the lecturer approves. */}
+        <p className="self-start rounded-sm border border-dashed border-on-note/40 bg-note px-2 py-0.5 text-sm font-medium text-on-note">
+          {he.consent.draftMarker}
+        </p>
         <h1 id={titleId} className="text-2xl font-bold leading-tight text-ink text-balance">
           {he.consent.title}
         </h1>
