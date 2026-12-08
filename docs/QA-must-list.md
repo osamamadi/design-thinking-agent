@@ -80,3 +80,19 @@ Findings (all minor):
 - F8. The consent card shows no draft marker; the only marker is a code comment. It must not ship before the lecturer approves it, including the claim that taking part does not affect the grade.
 
 Not tested: real file downloads; the live `/chat` panel in Prototype and Test (covered through the `/dev/prototype` mock because the workshop was closed); a real second editor for the wireframe conflict; a real screen reader (DOM, focus and live regions only); `npm run build` and the full `npm test` in this part (done in Part 1).
+
+## Fix loop 1 (2026-12-08) — merged, automated re-check PASS
+
+Fixed (branches `must-fix-a` and `must-fix-c`, plus one change by the Team Lead):
+- Part 2 finding 1 and the export button: a status line now says which file is downloading and that another can follow.
+- F1: the close confirmation moves focus into itself, Esc cancels, focus returns to the Close button.
+- F2: both places that said reopening "returns everyone to the chat" now say everyone can go back to the chat from the summary page. Behaviour is unchanged.
+- F4: contact removal now also catches `05-1234567`, `00972...` / `00-972-...` and digits split by a newline or tab. 27 new test rows, none of them damages dates, ISBNs, prices or ids.
+- F5: `beginTurn`, `/api/stage` (inside its transaction) and the brief save now treat the workshop as closed when EITHER the team's copy OR the workshop document says so, so teams created before the copy existed are covered even before `scripts/sync-workshop-closed.mjs --apply` runs. Cost: one extra document read per chat turn, two per stage action.
+- F6: feedback that is mostly a saved simulated reaction is refused (70% of its words in one simulation and at least half of that simulation's words); a short real quote that shares a few words is saved. Hebrew, Arabic, English tested. The Test state block tells the companion that only real people's words count.
+- F7 and F8: the consent point on names now also names email addresses and phone numbers; the card shows a "draft, waiting for the lecturer's approval" marker (one string and one element, easy to delete after approval).
+- Part 2 finding 3: notes added to `docs/E2E-LOCAL.md` (stale tokens after reset; never build while the e2e dev server runs).
+
+Re-checked after the merge (no browser run): typecheck, lint, 1038 tests, dry evals 4 of 4, rules tests 25 of 25, production build. The UI agent checked its own changes in a real browser (desktop, light and dark). The new brief-save closed check has no dedicated test for "closed only in the workshop document"; the existing closed-brief test still passes.
+
+Left as they are: F3 (dim join code on a closed workshop, looks deliberate); `/api/team` leave and password reset after close; chunked close writes (a retry fixes a failed middle chunk); `@handles` and spelled-out emails in contact removal; the admin "last activity" can move on non-message updates.
