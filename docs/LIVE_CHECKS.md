@@ -68,3 +68,14 @@ command for them yet. Run these with the paid key.
    decision says (compare it with the previous version).
 9. **Prompt length.** With all Prototype/Test artifacts filled (20 wireframe versions, 30 feedback
    items), the system prompt still fits and the reply quality does not drop.
+
+## Production walk-through, deferred to the paid key (2026-12-08)
+
+The first manual test on the production URL (free Gemini key, about 25 requests a day) covers sign-in, join, a password room, a few Empathy messages, closing the workshop, `/end`, the questionnaire and the exports. These steps need many real model turns, so they wait for the paid key and are run on the production URL with test accounts only:
+
+1. **All six stages in a row.** Two accounts walk Empathy, Define, Ideate-divergent, Ideate-convergent, Prototype and Test. At each stage the companion replies in one or two sentences with one question, the panel fills with that stage's artifacts, and the move-on card appears only when the stage's conditions are met.
+2. **Prototype.** The team describes the screen, what it wants to test and how it will know it worked. The plan is saved in their words, the wireframe comes in a LATER turn, a simulated reaction is labelled as an assumption, and the team can edit the labels and order in the panel.
+3. **Test.** The companion never answers as the customer. Questions, real quotes and decisions are saved in the team's words; vague feedback is saved with the "vague" flag and dug into; a new wireframe version appears only after an accepted or modified decision.
+4. **Then repeat the closing flow** from a team that really finished Test: admin closes the workshop, `/end` shows a full six-stage summary, the questionnaire is answered, and the exports match the saved work.
+
+Also run the nine Track B checks above (Prototype and Test) in the same walk-through.
