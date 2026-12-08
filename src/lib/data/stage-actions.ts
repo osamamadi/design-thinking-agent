@@ -19,6 +19,7 @@ import { toProject } from "./convert";
 import { eventIds, writeEvent } from "./events";
 import { paths } from "./paths";
 import type { DocData, DocStore } from "./store";
+import { readWorkshopClosed } from "./workshops";
 
 export interface StageActionInput {
   /** The caller (a member of the team); recorded as the event's author. */
@@ -121,6 +122,11 @@ export async function runStageAction(
     const project = toProject(input.body.projectId, data);
     if (!project.memberIds.includes(input.uid)) {
       return { result: { ok: false, code: "forbidden" }, detail: "not a member of the team" };
+    }
+    // Checked in THIS transaction (team copy and workshop doc), so a close that lands while the
+    // request is in flight conflicts with the stage write instead of slipping through.
+    if (await readWorkshopClosed(tx, project)) {
+      return { result: { ok: false, code: "workshop_closed" }, detail: "the workshop is closed" };
     }
     const decision = decideStageAction(project, input.body, input.now);
     if (decision.write) tx.set(path, decision.write, { merge: true });

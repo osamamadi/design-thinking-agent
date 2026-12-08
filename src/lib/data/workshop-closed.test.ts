@@ -9,6 +9,7 @@ import { DAILY_REPLY_LIMIT, type Team } from "@/lib/types";
 import { beginTurn } from "./begin-turn";
 import { toTeam } from "./convert-team";
 import { paths } from "./paths";
+import { runStageAction } from "./stage-actions";
 import { newTeamDoc } from "./teams";
 import { createWorkshopRepository, isWorkshopClosedForMember, TEAMS_PER_WRITE } from "./workshops";
 
@@ -176,6 +177,19 @@ describe("chat in a closed workshop", () => {
     expect(await turn("m2")).toEqual({ kind: "refused", code: "workshop_closed" });
   });
 
+  it("a team without the workshopClosed copy is refused when the workshop doc says closed", async () => {
+    await w.say(lions, "m1", "u1", "שלום", NOW - 10, "תשובה");
+    // Closed before the copy existed: only the workshop doc changes, the team doc has no field.
+    await w.store.set(paths.workshop(w.workshop.id), { status: "closed" }, { merge: true });
+    expect(w.store.dump()[paths.team(lions.id)]?.workshopClosed).not.toBe(true);
+    const before = w.store.dump();
+    expect(await turn("m2")).toEqual({ kind: "refused", code: "workshop_closed" });
+    expect(w.store.dump()).toEqual(before);
+    // An answered message is still replayed.
+    const replay = await turn("m1");
+    expect(replay.kind === "replay" && replay.reply.text).toBe("תשובה");
+  });
+
   it("works again after reopening", async () => {
     await close();
     await createWorkshopRepository(w.store).setStatus(w.workshop.id, "open");
@@ -189,12 +203,45 @@ describe("stage moves and brief saves in a closed workshop", () => {
 
   it("every stage action is refused with 409 workshop_closed", async () => {
     await close();
-    for (const body of [{ action: "confirm" }, { action: "dismiss" }, { action: "back", to: "empathy" }]) {
+    for (const body of [
+      { action: "confirm" },
+      { action: "dismiss" },
+      { action: "back", to: "empathy" },
+    ]) {
       const response = await stage(body);
       expect(response.status).toBe(409);
       expect(response.headers.get("Cache-Control")).toBe("no-store");
       expect(await response.json()).toEqual({ ok: false, code: "workshop_closed" });
     }
+  });
+
+  it("checks inside the stage transaction: a close that lands in flight is refused", async () => {
+    const transaction = w.store.transaction.bind(w.store);
+    vi.spyOn(w.store, "transaction").mockImplementationOnce(async (fn) => {
+      // The admin closes the workshop after the request started, before its transaction.
+      await w.store.set(paths.workshop(w.workshop.id), { status: "closed" }, { merge: true });
+      return transaction(fn);
+    });
+    const response = await stage({ action: "dismiss" });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ ok: false, code: "workshop_closed" });
+  });
+
+  it("runStageAction refuses on the team copy or the workshop doc, and writes nothing", async () => {
+    const action = () =>
+      runStageAction(w.store, {
+        uid: "u1",
+        body: { projectId: lions.projectId, action: "dismiss" },
+        now: NOW,
+      });
+    expect((await action()).result).toMatchObject({ ok: true });
+    await w.store.set(paths.team(lions.id), { workshopClosed: true }, { merge: true });
+    expect((await action()).result).toEqual({ ok: false, code: "workshop_closed" });
+    await w.store.set(paths.team(lions.id), { workshopClosed: false }, { merge: true });
+    await w.store.set(paths.workshop(w.workshop.id), { status: "closed" }, { merge: true });
+    const before = w.store.dump();
+    expect((await action()).result).toEqual({ ok: false, code: "workshop_closed" });
+    expect(w.store.dump()).toEqual(before);
   });
 
   it("a non-member still gets forbidden, not workshop_closed (nothing leaks)", async () => {

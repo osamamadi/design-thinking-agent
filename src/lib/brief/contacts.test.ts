@@ -87,6 +87,18 @@ const PHONES: [string, string][] = [
   ["Arabic-Indic digits", arabicIndic("050-1234567")],
   ["Persian digits", persian("+972 50 123 4567")],
   ["full-width digits", fullWidth("050-1234567")],
+  ["bare 05 prefix with a dash", "05-1234567"],
+  ["bare 05 prefix, spaced dash", "05 - 1234567"],
+  ["bare 05 prefix, 8 digits", "05-21234567"],
+  ["bare 05 prefix, groups", "05-123-4567"],
+  ["00972 plain", "00972501234567"],
+  ["00-972 with dashes", "00-972-50-123-4567"],
+  ["00 972 spaced landline", "00 972 3 1234567"],
+  ["00972 grouped", "00972-52-1234567"],
+  ["mobile over two lines", "050\n1234567"],
+  ["mobile over CRLF lines", "050\r\n123\r\n4567"],
+  ["mobile with tabs", "050\t123\t4567"],
+  ["landline with a tab", "03\t1234567"],
 ];
 
 const NOT_PHONES: [string, string][] = [
@@ -123,6 +135,21 @@ const NOT_PHONES: [string, string][] = [
   ["972 with a bad number", "972-12-345-6789"],
   ["plus and too few digits", "+12 345 67"],
   ["phone glued to a decimal", "0501234567.5"],
+  ["date with dashes and a leading 05", "05-12-2026"],
+  ["dashed date and a count", "05-12-2026 1 מתוך 7"],
+  ["dashed date with a 3-digit group", "05-123-26"],
+  ["bare 05, too short", "05-123456"],
+  ["bare 05, too long", "05-123456789"],
+  ["bare 05 with a dot (a date shape)", "05.1234567"],
+  ["00972 with a bad number", "00-972-12-345-6789"],
+  ["00972 too short", "0097250123"],
+  ["00 and another country", "00441234567890"],
+  ["years over two lines", "2025\n2026"],
+  ["date and time over two lines", "05.12.2026\n16:00"],
+  ["date and count over two lines", "05.11.2026\n12 משתתפים"],
+  ["ids in table cells", "תעודה\t12345\t0123"],
+  ["ISBN over two lines", "978-965\n07-1234-5"],
+  ["prices in table cells", "99.90\t1,200\t₪0.99"],
 ];
 
 describe("removeContacts: phone numbers", () => {

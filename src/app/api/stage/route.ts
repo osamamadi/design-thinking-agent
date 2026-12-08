@@ -5,7 +5,6 @@
 import { authenticateRequest } from "@/lib/auth/request";
 import { describe } from "@/lib/chat/turn";
 import { runStageAction } from "@/lib/data/stage-actions";
-import { isWorkshopClosedForMember } from "@/lib/data/workshops";
 import { parseStageActionBody, STAGE_ERROR_STATUS } from "@/lib/stage/body";
 import type { StageActionResult, StageErrorCode } from "@/lib/types";
 
@@ -38,9 +37,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!body) return fail("invalid_request");
 
   try {
-    if (await isWorkshopClosedForMember(auth.store, body.projectId, auth.caller.uid)) {
-      return fail("workshop_closed");
-    }
+    // The closed-workshop check runs inside the stage transaction (runStageAction).
     const outcome = await runStageAction(auth.store, {
       uid: auth.caller.uid,
       body,

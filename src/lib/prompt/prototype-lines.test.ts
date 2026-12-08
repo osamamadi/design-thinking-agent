@@ -114,4 +114,12 @@ describe("Prototype / Test prompt lines", () => {
     ).toContain("render_wireframe allowed now: no");
     expect(prototypeTestFacts("define", full)).toEqual([]);
   });
+
+  it("test facts: with saved simulations, the companion says only real people's words count", () => {
+    const line = "only what real people said or did counts";
+    expect(prototypeTestFacts("test", full).join("\n")).toContain(line);
+    expect(
+      prototypeTestFacts("test", { ...full, simulations: undefined }).join("\n"),
+    ).not.toContain(line);
+  });
 });

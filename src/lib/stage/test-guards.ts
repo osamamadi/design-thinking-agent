@@ -3,6 +3,7 @@
 // saved with `warning: "vague"`, never refused.
 import type { Artifacts, TestFeedbackItem, TestQuestion } from "@/lib/types";
 import {
+  copiedSimulation,
   findOwnMessage,
   isKnownStakeholder,
   STAKEHOLDER_MATCH,
@@ -178,11 +179,18 @@ export function checkTestQuestion(
   return withAuthor(named ? { stakeholder: input.stakeholder } : {}, match.authorName);
 }
 
-/** Real feedback as the team reported it. Never refused for being vague (that is a warning). */
+/** Refusal reason when the feedback is a saved simulation (the companion's own assumption). */
+export const SIMULATED_FEEDBACK_REASON =
+  "the feedback repeats a saved simulated reaction, not a real person's words";
+
+/**
+ * Real feedback as the team reported it. Never refused for being vague (that is a warning).
+ * Refused when it is a saved simulated reaction pasted back: only real people's words count.
+ */
 export function checkTestFeedback(
   input: { stakeholder: string; feedback: string },
   messages: readonly StudentText[],
-  artifacts: Pick<Artifacts, "problem" | "values" | "testFeedback">,
+  artifacts: Pick<Artifacts, "problem" | "values" | "testFeedback" | "simulations">,
   briefStakeholders: string,
 ): Saved<{ vague: boolean }> {
   const saved: readonly TestFeedbackItem[] = artifacts.testFeedback?.items ?? [];
@@ -191,6 +199,10 @@ export function checkTestFeedback(
   }
   if (saved.some((f) => sameText(f.feedback, input.feedback))) {
     return { ok: false, reason: "duplicate feedback" };
+  }
+  const simulation = copiedSimulation(input.feedback, artifacts.simulations?.items ?? []);
+  if (simulation) {
+    return { ok: false, reason: `${SIMULATED_FEEDBACK_REASON} (${simulation.id})` };
   }
   const match = findOwnMessage(input.feedback, messages, TEST_WINDOW, MATCH_THRESHOLD);
   if (!match) {

@@ -1,7 +1,67 @@
 import { describe, expect, it } from "vitest";
 import { nextItemId } from "./own-match";
 import { checkPrototypePlan, latestWireframe, prototypeDone } from "./prototype-guards";
-import { isVagueFeedback } from "./test-guards";
+import { checkTestFeedback, isVagueFeedback, SIMULATED_FEEDBACK_REASON } from "./test-guards";
+
+describe("checkTestFeedback: a pasted simulated reaction is not feedback", () => {
+  const sim = (id: string, reaction: string) => ({
+    id,
+    stakeholder: "הרכזת",
+    designDecision: "בחירת השעה",
+    reaction,
+    checkQuestion: "מה אתם מחפשים קודם?",
+    wireframeId: null,
+    createdAt: 1,
+  });
+  const simulations = {
+    items: [
+      sim("s1", "אני לא מוצא איפה בוחרים את השעה, הייתי מחפש קודם את החדר ומוותר אחרי דקה"),
+      sim("s2", "لا أجد مكان اختيار الساعة وسأبحث عن الغرفة أولا ثم أترك التطبيق"),
+      sim(
+        "s3",
+        "I would look for the room first and probably give up before finding the hour picker",
+      ),
+    ],
+    updatedAt: 1,
+    version: 1,
+  };
+  const check = (feedback: string, message = `הרכזת אמרה: ${feedback}`) =>
+    checkTestFeedback(
+      { stakeholder: "הרכזת", feedback },
+      [{ text: message }],
+      { simulations },
+      "הרכזת",
+    );
+
+  it.each([
+    ["Hebrew", "אני לא מוצא איפה בוחרים את השעה, הייתי מחפש קודם את החדר ומוותר אחרי דקה", "s1"],
+    [
+      "Hebrew, reworded a little",
+      "היא אמרה שהיא לא מוצאת איפה בוחרים שעה, מחפשת קודם חדר ומוותרת אחרי דקה",
+      "s1",
+    ],
+    ["Arabic", "قالت: لا أجد مكان اختيار الساعة وسأبحث عن الغرفة أولا ثم أترك التطبيق", "s2"],
+    [
+      "English",
+      "She said: I would look for the room first and probably give up before finding the hour picker",
+      "s3",
+    ],
+  ])("refuses a pasted simulation (%s)", (_label, feedback, id) => {
+    expect(check(feedback)).toEqual({ ok: false, reason: `${SIMULATED_FEEDBACK_REASON} (${id})` });
+  });
+
+  it.each([
+    ["Hebrew", "היא חיפשה את כפתור השעה שלוש פעמים, ואז שאלה אותנו למה אין לוח שנה"],
+    ["Arabic", "قالت إنها لا تجد مكان اختيار الساعة وبحثت ثلاث مرات ثم توقفت عن المحاولة"],
+    ["English", "She could not find the hour picker and asked us why the room list comes first"],
+  ])("saves a real quote that merely shares a few words (%s)", (_label, feedback) => {
+    expect(check(feedback)).toMatchObject({ ok: true });
+  });
+
+  it("a short real quote whose words all appear in a longer simulation is not a copy", () => {
+    expect(check("הוא אמר שהוא לא מוצא את השעה")).toMatchObject({ ok: true });
+  });
+});
 
 describe("isVagueFeedback (a soft warning)", () => {
   it.each([

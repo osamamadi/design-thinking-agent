@@ -2,9 +2,10 @@
 // amended after QA 2026-11-30). Emails and phone numbers are replaced with CONTACT_PLACEHOLDER
 // and counted. Phone numbers are recognised by their SHAPE, never as "any long digit run":
 // - Israeli: mobile / 07X `0[57]X` + 7 digits, landline `0[2-489]` + 7 digits, `1-700` / `1-800` + 6;
-// - `972` without "+" followed by an Israeli number without its leading 0;
+// - "05" with a dash after it, then 7-8 digits in groups of 3+ (`05-1234567`);
+// - `972` or `00972` without "+" followed by an Israeli number without its leading 0;
 // - international: "+" and 9-15 digits.
-// Between digit groups: ordinary / no-break / thin / narrow spaces, every common dash, dots,
+// Between digit groups: ordinary / no-break / thin / narrow spaces, line breaks, tabs, every common dash, dots,
 // parentheses, a slash right after the prefix, repeated (`050 - 123 - 4567`). Invisible direction
 // marks are ignored. ASCII, Arabic-Indic, Persian and full-width digits count as digits.
 // Dates, times, prices, year ranges, ISBNs and ids never match: a number must start the run (not
@@ -74,9 +75,18 @@ function isDash(char: string | undefined): boolean {
 
 const isAsciiLetter = (char: string | undefined) => /^[A-Za-z]$/.test(char ?? "");
 
+/** A line break or a tab (a number split over two lines or table cells). */
+const isBreak = (char: string | undefined) => char === "\n" || char === "\r" || char === "\t";
+
 /** May stand between two digit groups (the slash only after the prefix, checked by the caller). */
 const isGroupSeparator = (char: string | undefined) =>
-  isSpace(char) || isDash(char) || char === "." || char === "(" || char === ")" || char === "/";
+  isSpace(char) ||
+  isBreak(char) ||
+  isDash(char) ||
+  char === "." ||
+  char === "(" ||
+  char === ")" ||
+  char === "/";
 
 // ---- Emails ----
 
@@ -225,6 +235,10 @@ function readGroups(chars: string[], first: number): Group[] {
   return groups;
 }
 
+/** Separators made of one or more dashes, maybe with spaces around them ("-", " - "). */
+const isDashRun = (after: string) =>
+  Array.from(after).some(isDash) && Array.from(after).every((c) => isDash(c) || isSpace(c));
+
 /** The digits of an Israeli number written WITHOUT its leading 0 (after 972). */
 const ISRAELI_TAIL = /^(?:[57]\d{8}|[2-489][1-9]\d{6})$/;
 
@@ -253,8 +267,24 @@ function phoneGroups(groups: Group[], international: boolean): number {
     }
     return 0;
   }
+  // 00 972 + an Israeli number without its 0 (the "00" international prefix, not "+").
+  // (mobile: 14 digits in all, landline: 13).
+  if (digits.startsWith("00972") && (first === "00" || first.length >= 5)) {
+    for (const total of [14, 13]) {
+      const n = exact(total);
+      if (n > 0 && ISRAELI_TAIL.test(digits.slice(5, total))) return n;
+    }
+    return 0;
+  }
   // 05X / 07X + 7 digits: the first group holds at least the three-digit prefix.
   if (/^0[57]/.test(digits) && first.length >= 3) return exact(10);
+  // "05-1234567" / "05-21234567": a bare "05" with a dash after it, then 7 or 8 digits (a dash,
+  // never a dot or a slash, so dates like "05.12.2026" or "05/12/26" stay).
+  // Every later group holds 3+ digits, so "05-12-2026 1" (a date and a count) is not one.
+  if (first === "05" && isDashRun(groups[0]?.after ?? "")) {
+    const n = exact(9) || exact(10);
+    return groups.slice(1, n).every((g) => g.digits.length >= 3) ? n : 0;
+  }
   // 0X landline + 7 digits (a subscriber number never starts with 0).
   if (/^0[2-489][1-9]/.test(digits) && first.length >= 2) return exact(9);
   // 1-700 / 1-800 + 6 digits.
@@ -273,7 +303,8 @@ function endsCleanly(chars: string[], end: number): boolean {
   while (isInvisible(chars[j]) && j - end < MAX_INVISIBLE_RUN) j++;
   const next = chars[j];
   if (isAsciiLetter(next) || isDigitChar(next)) return false;
-  if (next === "." || next === "," || next === ":" || isDash(next)) return !isDigitChar(chars[j + 1]);
+  if (next === "." || next === "," || next === ":" || isDash(next))
+    return !isDigitChar(chars[j + 1]);
   return true;
 }
 

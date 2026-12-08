@@ -107,6 +107,11 @@ export function prototypeTestFacts(stage: StageId, a: Artifacts): string[] {
       : []),
     `render_wireframe allowed now: ${yesNo(renderAllowed)} (in Test only after an accepted or modified change newer than the latest wireframe).`,
     "simulate_stakeholder does not exist in this stage: never play the customer and never invent feedback.",
+    ...((a.simulations?.items.length ?? 0) > 0
+      ? [
+          "A saved SIMULATED reaction is never feedback, and the server refuses to save one as feedback even when the team pastes it: if the team brings back a simulation's words, tell them in plain words that only what real people said or did counts, and ask what a real person said or did.",
+        ]
+      : []),
     "There is no next stage: never call suggest_stage_transition here.",
   ];
 }
