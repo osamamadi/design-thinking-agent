@@ -18,6 +18,15 @@ export {
   type ValidToolCall,
 } from "./tools";
 export { ARTIFACT_STAGE, applyArtifactCalls, type ArtifactEffects } from "./apply-artifacts";
+export { applyCompanionCalls, type CompanionOutcome } from "./apply-companion";
+export {
+  RENDER_WIREFRAME_DECLARATION,
+  SIMULATE_STAKEHOLDER_DECLARATION,
+  validateRenderWireframe,
+  validateSimulation,
+  type CompanionToolCall,
+} from "./prototype-tools";
+export { validateTestArtifactCall, type TestArtifactCall } from "./artifact-tool-test";
 export {
   ARTIFACT_TYPES,
   MAX_SENTENCE_CHARS,

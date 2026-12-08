@@ -5,7 +5,12 @@ import { he } from "@/i18n/he";
 import type { ExportFile } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 
-export const EXPORT_FILES: readonly ExportFile[] = ["messages", "events", "participants"];
+export const EXPORT_FILES: readonly ExportFile[] = [
+  "messages",
+  "events",
+  "participants",
+  "questionnaire",
+];
 
 export interface ExportPanelProps {
   /** The file being downloaded right now. */
@@ -14,7 +19,7 @@ export interface ExportPanelProps {
   onExport: (file: ExportFile) => void;
 }
 
-/** Admin only. Three CSV downloads, with what "pseudonymised" means said plainly. */
+/** Admin only. Four CSV downloads, with what "pseudonymised" means said plainly. */
 export function ExportPanel({ pending, error, onExport }: ExportPanelProps) {
   return (
     <section
@@ -51,6 +56,10 @@ export function ExportPanel({ pending, error, onExport }: ExportPanelProps) {
           );
         })}
       </div>
+      {/* Always mounted so screen readers announce the change; says why the other buttons wait. */}
+      <p role="status" aria-live="polite" className="min-h-5 text-sm text-muted">
+        {pending && he.admin.exportBusy(he.admin.exportFiles[pending])}
+      </p>
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}

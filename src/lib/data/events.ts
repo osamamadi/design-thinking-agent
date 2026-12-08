@@ -30,6 +30,10 @@ export const eventIds = {
       : `artifact_saved-${type}-${replyMessageId}`,
   /** Once per project, written with the reply that was told to ask it. */
   briefOriginAsked: (replyMessageId: string) => `brief_origin_asked-${replyMessageId}`,
+  /** One per wireframe version (companion or team); wireframe ids are unique per project. */
+  wireframeVersion: (wireframeId: string) => `wireframe_version-${wireframeId}`,
+  /** One per flagged feedback item (feedback ids are unique per project). */
+  textWarning: (itemId: string) => `text_warning-${itemId}`,
   /** stage_transition / transition_declined / brief_saved: one per action, no natural key. */
   auto: () => newId(),
 };

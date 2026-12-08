@@ -12,6 +12,7 @@ import {
 import { convergentDone, MIN_RATED_IDEAS } from "./convergent-guards";
 import { enoughIdeas, MIN_IDEAS_TO_CONVERGE } from "./ideate-guards";
 import { isEarlier, nextStage } from "./order";
+import { prototypeDone } from "./prototype-guards";
 
 /** Server minimum of answered questions before leaving a stage. */
 export const MIN_QUESTIONS_TO_ADVANCE = 2;
@@ -46,6 +47,11 @@ export const REQUIRED_ARTIFACTS: Partial<Record<StageId, ArtifactRequirement>> =
     describe: `${MIN_RATED_IDEAS}+ rated ideas and a chosen idea with a justification`,
     met: (a) => convergentDone(a),
   },
+  prototype: {
+    describe: "a prototype plan in the team's words and at least one wireframe",
+    met: (a) => prototypeDone(a),
+  },
+  // Test has no next stage: the cycle stays open (back to an earlier stage, or the end screen).
 };
 
 /**

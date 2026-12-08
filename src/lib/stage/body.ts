@@ -25,6 +25,7 @@ const STAGE_ERROR_CODES: readonly StageErrorCode[] = [
   "forbidden",
   "reply_in_progress",
   "daily_limit",
+  "workshop_closed",
 ];
 
 export function isStageErrorCode(value: unknown): value is StageErrorCode {
@@ -39,6 +40,7 @@ export const STAGE_ERROR_STATUS: Record<StageErrorCode, number> = {
   not_found: 404,
   reply_in_progress: 409,
   daily_limit: 429,
+  workshop_closed: 409,
   rate_limited: 429,
   model_unavailable: 503,
   network: 502,

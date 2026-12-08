@@ -114,14 +114,22 @@ export function StageBackControl({ stage, actions }: StageBackControlProps) {
               </p>
               <p className="text-sm text-muted">{he.stage.backKeep}</p>
             </div>
-            {error && (
-              <p role="alert" className="flex items-start gap-1.5 text-sm text-danger">
-                <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                {he.stage.errors[error]}
+            {error === "workshop_closed" ? (
+              // Not a failure to retry: the workshop is over. Calm text, and only a way out.
+              <p role="status" className="rounded-sm bg-surface-2 px-3 py-2 text-sm text-ink">
+                {he.stage.errors.workshop_closed}
               </p>
+            ) : (
+              error && (
+                <p role="alert" className="flex items-start gap-1.5 text-sm text-danger">
+                  <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                  {he.stage.errors[error]}
+                </p>
+              )
             )}
             <div className="flex flex-wrap gap-2">
               <Button
+                hidden={error === "workshop_closed"}
                 ref={confirmBtn}
                 onClick={() => void go()}
                 loading={busy}

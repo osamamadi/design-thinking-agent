@@ -243,6 +243,7 @@ describe("toTeam / toWorkshop", () => {
       members: [{ uid: "u1", name: "Dana", photoURL: null }],
       projectId: "p1",
       dailyReplies: { day: "", count: 0 },
+      workshopClosed: false, // missing = open
       createdBy: "u1",
       createdAt: 3,
     });

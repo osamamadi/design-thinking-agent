@@ -21,6 +21,7 @@ import type {
   Project,
 } from "@/lib/types";
 import { toProject } from "./convert";
+import { readWorkshopClosed } from "./workshops";
 import { briefDoc, briefPointerDoc, toBrief } from "./convert-brief";
 import { eventIds, writeEvent } from "./events";
 import { paths, type ProjectRef } from "./paths";
@@ -92,7 +93,7 @@ export async function readBriefForMember(
 
 /**
  * POST /api/brief after the body shape was checked: trim, remove contacts, `empty`, `too_long`,
- * then (in the transaction) membership and the version check. Saving the same content as the
+ * then (in the transaction) membership, a closed workshop and the version check. Saving the same content as the
  * current version creates nothing and answers ok, even with a stale base (a retry or double click).
  */
 export async function saveBrief(
@@ -109,6 +110,8 @@ export async function saveBrief(
     if (!projectData) return { ok: false, code: "not_found" };
     const project = toProject(ref.projectId, projectData);
     if (!project.memberIds.includes(request.uid)) return { ok: false, code: "forbidden" };
+    // The team's copy or the workshop's own status: a team made before the copy existed is covered.
+    if (await readWorkshopClosed(tx, project)) return { ok: false, code: "workshop_closed" };
 
     const current = toBrief(await tx.get(paths.brief(ref)));
     if (current && sameContent(current, content)) return { ok: true, brief: current, removed };

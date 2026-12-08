@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { messageLength } from "@/lib/chat/validate";
 import type {
   Brief,
@@ -14,11 +14,11 @@ import type {
 import {
   briefLength,
   changedKeys,
-  cleanContent,
   contentOf,
   isDirty,
   mergeIncoming,
   restoreDraft,
+  saveInputOf,
   takeKey,
   type BriefKey,
 } from "./draft";
@@ -48,10 +48,13 @@ interface State {
   restored: boolean;
   outcome: SaveOutcome | null;
   saving: boolean;
+  /** Characters pasted into the draft since the last save; kept with a stored draft. */
+  pasted: number;
 }
 
 function withIncoming(s: State, next: Brief, reason: Incoming["reason"]): State {
-  const r = mergeIncoming(s.draft, contentOf(s.base), contentOf(next));
+  // Open comparisons stay open (never dropped), showing the newest text.
+  const r = mergeIncoming(s.draft, contentOf(s.base), contentOf(next), s.compare);
   return {
     ...s,
     base: next,
@@ -76,7 +79,6 @@ export function useBriefDraft(
 ) {
   const { initialDraft, storageKey = null } = options;
   const [s, setS] = useState<State>(() => initialState(brief, initialDraft, storageKey));
-  const pasted = useRef(0);
 
   // A newer version arrived through the hook (a teammate saved): adjust state while rendering
   // (no effect). Our own save is ignored while `saving` and then becomes `base`, so it never
@@ -103,7 +105,9 @@ export function useBriefDraft(
   }
 
   const dirty = isDirty(s.draft, contentOf(s.base));
-  // Keep the unsaved draft (with the version it started from) until it is saved or discarded.
+  const hasUnresolved = s.compare.length > 0;
+  // Keep the unsaved draft (with the version it started from, its open comparisons and the
+  // pasted count) until it is saved or discarded.
   useEffect(() => {
     if (!storageKey) return;
     if (dirty)
@@ -111,9 +115,11 @@ export function useBriefDraft(
         draft: s.draft,
         base: contentOf(s.base),
         baseVersionId: s.base?.versionId ?? null,
+        compare: s.compare,
+        pasted: s.pasted,
       });
     else clearDraft(storageKey);
-  }, [storageKey, dirty, s.draft, s.base]);
+  }, [storageKey, dirty, s.draft, s.base, s.compare, s.pasted]);
 
   const edit = (patch: Partial<BriefContent>) =>
     setS((prev) => ({ ...prev, draft: { ...prev.draft, ...patch }, outcome: null }));
@@ -137,26 +143,24 @@ export function useBriefDraft(
       auto: [],
       incoming: null,
       restored: false,
+      pasted: 0,
     }));
   };
 
+  /**
+   * Saving is impossible while a comparison is unresolved (it would overwrite the teammate's
+   * text without a choice): the UI disables the button, and this refuses too.
+   */
   const save = async () => {
-    if (s.saving) return;
-    const content = cleanContent(s.draft);
-    const length = briefLength(content);
-    const input: BriefSaveInput = {
-      content,
-      baseVersionId: s.base?.versionId ?? null,
-      pasted: pasted.current > 0,
-      pastedLength: Math.min(pasted.current, length),
-    };
+    const input = saveInputOf(s);
+    if (!input) return;
     setS((prev) => ({ ...prev, saving: true, outcome: null }));
     const res = await onSave(input);
     if (res.ok) {
-      pasted.current = 0;
       setS((prev) => ({
         ...prev,
         saving: false,
+        pasted: 0,
         base: res.brief,
         draft: contentOf(res.brief),
         compare: [],
@@ -176,6 +180,7 @@ export function useBriefDraft(
   return {
     ...s,
     dirty,
+    hasUnresolved,
     length: briefLength(s.draft),
     edit,
     setField: (key: BriefField, value: string) => {
@@ -187,7 +192,8 @@ export function useBriefDraft(
     discard,
     save,
     onPaste: (text: string) => {
-      pasted.current += messageLength(text);
+      const length = messageLength(text);
+      if (length > 0) setS((prev) => ({ ...prev, pasted: prev.pasted + length }));
     },
   };
 }
@@ -207,6 +213,7 @@ function initialState(
     restored: false,
     outcome: null,
     saving: false,
+    pasted: 0,
   };
   const stored = readDraft(storageKey);
   const r = stored && restoreDraft(stored, brief);
@@ -217,6 +224,9 @@ function initialState(
     compare: r.compare,
     auto: r.auto,
     restored: true,
-    incoming: r.moved && brief ? { brief, reason: "restored" } : null,
+    pasted: stored.pasted,
+    // The comparison shows the saved version next to the draft: needed when the brief moved on,
+    // and for comparisons that were still open when the draft was stored.
+    incoming: (r.moved || r.compare.length > 0) && brief ? { brief, reason: "restored" } : null,
   };
 }

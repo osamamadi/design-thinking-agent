@@ -58,7 +58,12 @@ export function parseWorkshopStatusBody(value: unknown): { status: WorkshopStatu
   return status === "open" || status === "closed" ? { status } : null;
 }
 
-export const EXPORT_FILES: readonly ExportFile[] = ["messages", "events", "participants"];
+export const EXPORT_FILES: readonly ExportFile[] = [
+  "messages",
+  "events",
+  "participants",
+  "questionnaire",
+];
 
 export function parseExportFile(value: string | null): ExportFile | null {
   return (EXPORT_FILES as readonly (string | null)[]).includes(value)
@@ -91,4 +96,14 @@ export function parseRoomPasswordBody(
   if (typeof raw !== "string") return null;
   const password = validatePassword(raw);
   return password ? { password } : "invalid_password";
+}
+
+/**
+ * GET /api/admin/teams/[id]?since=<epoch ms>: undefined = no parameter (everything), "invalid"
+ * for anything but a non-negative whole number of milliseconds.
+ */
+export function parseSince(value: string | null): number | undefined | "invalid" {
+  if (value === null) return undefined;
+  if (!/^\d{1,15}$/.test(value)) return "invalid";
+  return Number(value);
 }

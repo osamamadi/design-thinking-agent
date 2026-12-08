@@ -1,4 +1,9 @@
 import type { NextConfig } from "next";
+import { assertDevSwitchesSafe } from "./src/lib/firebase/dev-switches";
+
+// Local end-to-end switches are dev only: `next build` / `next start` with one of them set (or one
+// pointing at the real project) stops here (docs/E2E-LOCAL.md).
+assertDevSwitchesSafe(process.env);
 
 const nextConfig: NextConfig = {
   /* config options here */

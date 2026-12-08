@@ -96,6 +96,8 @@ export function newTeamDoc(input: Omit<CreateTeamInput, "password">, projectId: 
     members: [memberDoc(input.member)],
     projectId,
     dailyReplies: { day: "", count: 0 },
+    // Rooms can only be created in an open workshop.
+    workshopClosed: false,
     createdBy: input.member.uid,
     createdAt: input.now,
   };

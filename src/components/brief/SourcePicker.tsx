@@ -21,7 +21,7 @@ export function SourcePicker({ value, onChange, disabled, compare, updated }: So
   const id = useId();
   const b = he.brief;
   return (
-    <fieldset className="flex flex-col gap-1.5" aria-describedby={`${id}-help`}>
+    <fieldset data-brief-field="source" className="flex flex-col gap-1.5" aria-describedby={`${id}-help`}>
       <legend className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold text-ink">
         {b.sourceLegend}
         {updated && <AutoMark />}

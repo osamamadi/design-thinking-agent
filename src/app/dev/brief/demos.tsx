@@ -15,6 +15,8 @@ import {
   CLEANED_NOTES,
   FILLED,
   LONG_CUSTOMER,
+  LONG_NAME,
+  TEAMMATE,
   MY_EDITS,
   OVER_LIMIT_FINDINGS,
   SAVED_AT,
@@ -63,9 +65,9 @@ export function BriefFormDemo({ scenario, long }: { scenario: Scenario; long: bo
   // "A teammate saved while the form is open": a newer version arrives through the hook.
   useEffect(() => {
     if (scenario !== "teammate") return;
-    const t = window.setTimeout(() => setBrief((b) => (b ? teammateVersion(b) : b)), 1200);
+    const t = window.setTimeout(() => setBrief((b) => (b ? teammateVersion(b, long) : b)), 1200);
     return () => window.clearTimeout(t);
-  }, [scenario]);
+  }, [scenario, long]);
 
   useEffect(() => {
     if (!AUTO_SAVE.has(scenario)) return;
@@ -81,7 +83,7 @@ export function BriefFormDemo({ scenario, long }: { scenario: Scenario; long: bo
     if (scenario === "saveError") return { ok: false, code: "network" };
     // One conflict: the teammate's version (not ours) is accepted as the base on the second try.
     if (scenario === "conflict" && brief?.savedByUid === ME) {
-      const current = teammateVersion(brief);
+      const current = teammateVersion(brief, long);
       setBrief(current);
       return { ok: false, code: "conflict", current };
     }
@@ -123,7 +125,7 @@ export function BriefPanelDemo({ scenario, long }: { scenario: Scenario; long: b
       ? null
       : mockBrief(
           3,
-          {},
+          long ? { savedByUid: TEAMMATE.uid, savedByName: LONG_NAME } : {},
           long ? { ...FILLED, customer: LONG_CUSTOMER, findings: OVER_LIMIT_FINDINGS } : FILLED,
         );
   const status = scenario === "loading" ? "loading" : scenario === "loadError" ? "error" : "ready";

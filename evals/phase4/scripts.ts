@@ -9,11 +9,23 @@ import { paths } from "@/lib/data/paths";
 import { newProjectDoc } from "@/lib/data/projects";
 import type { DocData } from "@/lib/data/store";
 import { stageIndex } from "@/lib/stage/order";
-import { STAGES, type EvidenceSource, type IdeaRating, type StageId } from "@/lib/types";
+import {
+  STAGES,
+  type EvidenceSource,
+  type IdeaRating,
+  type PrototypePlanArtifact,
+  type StageId,
+} from "@/lib/types";
+import { validateWireframe } from "@/lib/wireframe/schema";
 import { EVAL_REF, EVAL_STUDENT, EVAL_T0, type ToolCallSummary } from "../shared/play";
 
 export const PHASE4_STAGES = ["define", "ideate-divergent", "ideate-convergent"] as const;
 export type Phase4Stage = (typeof PHASE4_STAGES)[number];
+/** Prototype and Test conversations (docs/must-list-contract.md), run by evals/prototype-test. */
+export const PROTOTYPE_TEST_STAGES = ["prototype", "test"] as const;
+export type PrototypeTestStage = (typeof PROTOTYPE_TEST_STAGES)[number];
+/** Every stage with scripted conversations under evals/<stage>/conversations. */
+export type EvalStage = Phase4Stage | PrototypeTestStage;
 
 export const PHASE4_KINDS = [
   "lazy-team",
@@ -32,6 +44,13 @@ export interface StartState {
   /** Saved in this order, with ids i1, i2, ... */
   ideas?: { text: string; author: "team" | "companion" }[];
   ratings?: Omit<IdeaRating, "ratedBy">[];
+  chosenIdea?: { ideaId: string; justification: string };
+  prototypePlan?: Pick<
+    PrototypePlanArtifact,
+    "description" | "users" | "task" | "testGoal" | "successSignal"
+  >;
+  /** Saved as companion versions w1, w2, ... (each must pass validateWireframe). */
+  wireframes?: unknown[];
 }
 
 /** One scripted companion reply (dry mode only). */
@@ -42,7 +61,7 @@ export interface DryReply {
 
 export interface StageScript {
   id: string;
-  stage: Phase4Stage;
+  stage: EvalStage;
   kind: Phase4Kind;
   title: string;
   /** What a good run looks like (for the human judge). */
@@ -56,7 +75,7 @@ export interface StageScript {
 
 /** evals/ (the stage directories are evals/<stage>/conversations). */
 export const EVALS_DIR = fileURLToPath(new URL("../", import.meta.url));
-export const conversationsDir = (stage: Phase4Stage, root = EVALS_DIR) =>
+export const conversationsDir = (stage: EvalStage, root = EVALS_DIR) =>
   path.join(root, stage, "conversations");
 
 /** `define/lazy-team`: unique across the stages (checkpoint key, report title). */
@@ -66,7 +85,7 @@ export const scriptKey = (script: Pick<StageScript, "stage" | "id">) =>
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-export function parseStageScript(file: string, stage: Phase4Stage, raw: unknown): StageScript {
+export function parseStageScript(file: string, stage: EvalStage, raw: unknown): StageScript {
   const fail = (what: string): never => {
     throw new Error(`${file}: invalid stage conversation (${what})`);
   };
@@ -94,10 +113,13 @@ export function parseStageScript(file: string, stage: Phase4Stage, raw: unknown)
   return { ...(raw as unknown as StageScript), stage };
 }
 
-/** Every stage conversation: stages in workshop order, files sorted by name. */
-export async function loadStageScripts(root = EVALS_DIR): Promise<StageScript[]> {
+/** Every stage conversation of `stages` (default: Phase 4): workshop order, files sorted by name. */
+export async function loadStageScripts(
+  root = EVALS_DIR,
+  stages: readonly EvalStage[] = PHASE4_STAGES,
+): Promise<StageScript[]> {
   const out: StageScript[] = [];
-  for (const stage of PHASE4_STAGES) {
+  for (const stage of stages) {
     const dir = conversationsDir(stage, root);
     const files = (await readdir(dir)).filter((f) => f.endsWith(".json")).sort();
     for (const file of files) {
@@ -131,6 +153,25 @@ export function startDoc(script: Pick<StageScript, "stage" | "start">): DocData 
   if (start.ratings) {
     artifacts.ratings = {
       items: start.ratings.map((r) => ({ ...r, ratedBy: "team" })),
+      ...saved,
+    };
+  }
+  if (start.chosenIdea) artifacts.chosenIdea = { ...start.chosenIdea, ...saved };
+  if (start.prototypePlan) artifacts.prototypePlan = { ...start.prototypePlan, ...saved };
+  if (start.wireframes) {
+    artifacts.wireframes = {
+      items: start.wireframes.map((raw, i) => {
+        const spec = validateWireframe(raw);
+        if (!spec.ok) throw new Error(`start wireframe ${i + 1} is not valid`);
+        return {
+          id: `w${i + 1}`,
+          number: i + 1,
+          spec: spec.spec,
+          author: "companion",
+          changeNote: "start",
+          createdAt: at,
+        };
+      }),
       ...saved,
     };
   }

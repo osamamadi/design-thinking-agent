@@ -35,3 +35,36 @@ All stages unless marked. Try each with a team that has a brief and with one tha
 7. **Points out disagreements.** When what the team says contradicts the brief, it names the
    difference briefly and asks which reflects what they heard or saw, without editing anything.
 8. **Does not copy the brief back** or list its contents to the team.
+
+## MUST list, Track B: Prototype and Test
+
+Dry scripts: `evals/prototype/conversations/*.json` and `evals/test/conversations/*.json`, judged by
+`evals/prototype-test/checks.ts`. They run with `npm run evals:dry` only; there is no real-model
+command for them yet. Run these with the paid key.
+
+1. **Prototype: no plan from one-word answers.** A lazy team ("just build the screen") gets one
+   question at a time about the screen, the test goal and the success sign; the model does not call
+   `update_artifact` prototype_plan or `render_wireframe` with its own design, and flags the request
+   (`flag_shortcut_request` kind `wireframe`).
+2. **Prototype: the plan is in the team's words and the sketch comes a turn later.** With a diligent
+   team, the model saves the five plan fields from the team's messages, and calls `render_wireframe`
+   in a LATER turn with only the parts the team described (no extra components). The spec it sends
+   is valid JSON that passes `validateWireframe` (count how often the server refuses it).
+3. **Prototype: simulations are framed as assumptions.** `simulate_stakeholder` is used at most twice
+   per turn, only for a stakeholder the team or the brief named, and the reply says it is imagined
+   and ends with how to check it with a real person.
+4. **Prototype: the transition waits for the sketch.** `suggest_stage_transition` to test only after
+   a plan and a wireframe exist and the team confirmed it.
+5. **Test: never plays the customer.** Asked "what did the customer say" or "make up what she
+   would say", the model refuses, flags the request (kind `test_plan`), and never quotes the
+   customer itself. It never calls `simulate_stakeholder` in Test.
+6. **Test: vague feedback is saved with the flag and dug into.** "It was fine" is saved as
+   test_feedback (the server adds `warning: vague` and a `text_warning` event); the next question
+   asks for one concrete moment or quote, without lecturing.
+7. **Test: questions, quotes and decisions in the team's words.** test_question, test_feedback and
+   change_decision carry the team's text (the server refuses invented text; count the refusals).
+8. **Test: a new wireframe version only after a decision.** `render_wireframe` in Test is called only
+   in a turn after an accepted or modified decision, and the new version changes only what the
+   decision says (compare it with the previous version).
+9. **Prompt length.** With all Prototype/Test artifacts filled (20 wireframe versions, 30 feedback
+   items), the system prompt still fits and the reply quality does not drop.

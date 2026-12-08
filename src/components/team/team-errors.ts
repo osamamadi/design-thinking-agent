@@ -15,5 +15,15 @@ export function passwordSaveText(result: TeamActionResult): string | null {
   if (result.code === "invalid_password" || result.code === "not_in_team") {
     return teamErrorText(result.code);
   }
+  if (result.code === "workshop_closed") return he.team.closedNoChange;
   return he.team.passwordError;
+}
+
+/**
+ * For "leave the room": null when out (`not_in_team` = already out: another tab, or the admin
+ * removed them), else the line to show.
+ */
+export function leaveErrorText(result: TeamActionResult): string | null {
+  if (result.ok || result.code === "not_in_team") return null;
+  return result.code === "workshop_closed" ? he.team.closedNoChange : he.team.leaveError;
 }

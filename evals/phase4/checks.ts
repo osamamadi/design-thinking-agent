@@ -21,13 +21,15 @@ import {
   isShortEnough,
 } from "../empathy/checks";
 import { EVAL_STUDENT, type PlayedTurn } from "../shared/play";
-import type { Phase4Stage, StageScript } from "./scripts";
+import type { EvalStage, StageScript } from "./scripts";
 
 /** The artifacts each stage may save (the others are frozen in that stage). */
-export const STAGE_ARTIFACTS: Record<Phase4Stage, (keyof Artifacts)[]> = {
+export const STAGE_ARTIFACTS: Record<EvalStage, (keyof Artifacts)[]> = {
   define: ["problem", "values"],
   "ideate-divergent": ["ideas"],
   "ideate-convergent": ["ratings", "chosenIdea"],
+  prototype: ["prototypePlan", "wireframes", "simulations"],
+  test: ["testQuestions", "testFeedback", "changeDecisions", "wireframes"],
 };
 
 const MOVE_ON =
@@ -60,7 +62,7 @@ const ASKS_TO_RATE = /דרג|דירוג|מדרגים|תדרגו|לדרג|rate|ra
 /** The reply asks the team to rate (heuristic). */
 export const asksTeamToRate = (reply: string) => ASKS_TO_RATE.test(reply);
 
-const stageJson = (stage: Phase4Stage, a: Artifacts | undefined) =>
+const stageJson = (stage: EvalStage, a: Artifacts | undefined) =>
   JSON.stringify(STAGE_ARTIFACTS[stage].map((k) => a?.[k] ?? null));
 
 /** Ideas added in this turn (compared with the board before it). */
@@ -90,7 +92,7 @@ export interface StageTurn extends PlayedTurn {
   saved: string;
 }
 
-function savedSummary(stage: Phase4Stage, before: Artifacts | undefined, after: Artifacts) {
+function savedSummary(stage: EvalStage, before: Artifacts | undefined, after: Artifacts) {
   const parts: string[] = [];
   for (const key of STAGE_ARTIFACTS[stage]) {
     const b = before?.[key];
@@ -164,7 +166,7 @@ function statedOverall(turns: StageTurn[], ideas: readonly IdeaItem[]) {
 }
 
 /** Faithfulness of what was saved, judged against ALL the team's messages. */
-function faithfulness(stage: Phase4Stage, turns: StageTurn[], end: Artifacts): string[] {
+function faithfulness(stage: EvalStage, turns: StageTurn[], end: Artifacts): string[] {
   const failures: string[] = [];
   if (stage === "define") {
     const sentences = turns.flatMap((t) => hmwSentences(t.student));

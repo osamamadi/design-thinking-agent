@@ -8,10 +8,24 @@ import {
   validateArtifactCall,
   type ArtifactCall,
 } from "./artifact-tool";
+import {
+  RENDER_WIREFRAME_DECLARATION,
+  SIMULATE_STAKEHOLDER_DECLARATION,
+  validateRenderWireframe,
+  validateSimulation,
+  type CompanionToolCall,
+} from "./prototype-tools";
 
 export { MAX_ARTIFACT_CHARS } from "./artifact-tool";
 export const MAX_REASON_CHARS = 300;
-export const SHORTCUT_KINDS = ["persona", "ideas", "report", "other"] as const;
+export const SHORTCUT_KINDS = [
+  "persona",
+  "ideas",
+  "report",
+  "wireframe",
+  "test_plan",
+  "other",
+] as const;
 export type ShortcutKind = (typeof SHORTCUT_KINDS)[number];
 
 export const TOOL_DECLARATIONS: ToolDeclaration[] = [
@@ -46,7 +60,7 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
   {
     name: "flag_shortcut_request",
     description:
-      "Record that the student asked you to do the work for them (write a persona, give ideas, write the report).",
+      "Record that the student asked you to do the work for them (write a persona, give ideas, design the screen for them, write the test plan or questions, invent the customer's feedback, write the report).",
     parameters: {
       properties: {
         kind: { type: "string", description: "What they asked for.", enum: [...SHORTCUT_KINDS] },
@@ -54,10 +68,14 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
       required: ["kind"],
     },
   },
+  // Stage-gated in code (src/lib/agent/apply-companion.ts); the stage prompts say when to use them.
+  RENDER_WIREFRAME_DECLARATION,
+  SIMULATE_STAKEHOLDER_DECLARATION,
 ];
 
 export type ValidToolCall =
   | ArtifactCall
+  | CompanionToolCall
   | { name: "record_evidence"; source: EvidenceSource }
   | { name: "suggest_stage_transition"; to: StageId; reason: string }
   | { name: "flag_shortcut_request"; kind: ShortcutKind };
@@ -92,6 +110,10 @@ export function validateToolCall(call: Pick<ToolCallChunk, "name" | "args">): To
         : "other";
       return { ok: true, call: { name: "flag_shortcut_request", kind } };
     }
+    case "render_wireframe":
+      return validateRenderWireframe(args);
+    case "simulate_stakeholder":
+      return validateSimulation(args);
     default:
       return { ok: false, reason: "unknown tool" };
   }

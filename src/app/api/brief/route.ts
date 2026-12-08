@@ -1,5 +1,6 @@
 // /api/brief (docs/phase-5-contract.md): the team's project brief, for team members only.
-// GET ?projectId= reads the current brief; POST saves a new version (no model call). The brief
+// GET ?projectId= reads the current brief; POST saves a new version (no model call), refused with
+// `workshop_closed` (409) once the admin closed the workshop. The brief
 // itself is server-only in Firestore; the logic lives in src/lib/data/briefs.ts. Both handlers read
 // `request.headers` first (authenticateRequest), so with cacheComponents they run at request time.
 import { authenticateRequest } from "@/lib/auth/request";

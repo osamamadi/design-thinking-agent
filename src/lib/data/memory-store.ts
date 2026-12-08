@@ -40,9 +40,12 @@ function compare(a: unknown, b: unknown): number {
 function matches(data: DocData, options: ListOptions): boolean {
   return (options.where ?? []).every((clause) => {
     const value = data[clause.field];
-    return clause.op === "=="
-      ? value === clause.value
-      : Array.isArray(value) && value.includes(clause.value);
+    if (clause.op === "==") return value === clause.value;
+    if (clause.op === ">=") {
+      // Like Firestore: only values of the same type compare.
+      return typeof value === typeof clause.value && compare(value, clause.value) >= 0;
+    }
+    return Array.isArray(value) && value.includes(clause.value);
   });
 }
 

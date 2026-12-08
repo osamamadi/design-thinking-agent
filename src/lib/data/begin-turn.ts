@@ -1,7 +1,9 @@
 // The start of a chat turn, in ONE transaction on the project and team docs, BEFORE the reply
 // stream starts (docs/phase-3-contract.md, "Chat turn" 1-3): membership, idempotent replay,
-// the reply lock and the team's daily limit. Only when every check passes is the student message
-// saved (with its `message_sent` / `session_start` events), so a refused request leaves nothing.
+// a closed workshop, the reply lock and the team's daily limit. Only when every check passes is
+// the student message saved (with its `message_sent` / `session_start` events), so a refused
+// request leaves nothing. The project also keeps `studentMessageCount` (admin views read it
+// instead of every message, docs/must-list-contract.md A4).
 import { isDailyLimitReached } from "@/lib/chat/daily-limit";
 import { isLockedForOther, newLock, ownsLock } from "@/lib/chat/reply-lock";
 import { messageLength } from "@/lib/chat/validate";
@@ -13,9 +15,22 @@ import { eventIds, writeEvent } from "./events";
 import { studentMessageDoc } from "./messages";
 import { paths, type ProjectRef } from "./paths";
 import type { DocData, DocStore, StoreTransaction } from "./store";
+import { isWorkshopClosed } from "./workshops";
 
 /** A member's first message after this much silence starts a new session (research event). */
 export const SESSION_GAP_MS = 30 * 60_000;
+
+/**
+ * Project field: how many student messages the project has (server-written, not in `Project`).
+ * Projects saved before it existed have none: the first new message counts them once.
+ */
+export const STUDENT_MESSAGE_COUNT = "studentMessageCount";
+
+/** The stored student message count, or null for a project from before the field existed. */
+export function studentMessageCountOf(projectData: DocData): number | null {
+  const value = projectData[STUDENT_MESSAGE_COUNT];
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
 
 export interface BeginTurnInput {
   ref: ProjectRef;
@@ -30,7 +45,7 @@ export interface BeginTurnInput {
 
 export type BeginTurnRefusal = Extract<
   ChatErrorCode,
-  "not_found" | "forbidden" | "reply_in_progress" | "daily_limit"
+  "not_found" | "forbidden" | "reply_in_progress" | "daily_limit" | "workshop_closed"
 >;
 
 export type BeginTurnResult =
@@ -52,8 +67,11 @@ export async function beginTurn(store: DocStore, input: BeginTurnInput): Promise
     const project = toProject(ref.projectId, projectData);
     if (!project.memberIds.includes(uid)) return { kind: "refused", code: "forbidden" };
 
-    const [teamData, studentData, replyData] = await Promise.all([
+    // The workshop doc is read too (one extra read per turn, in parallel): teams written before
+    // the `workshopClosed` copy existed are still refused once the workshop is closed.
+    const [teamData, workshopData, studentData, replyData] = await Promise.all([
       project.teamId ? tx.get(paths.team(project.teamId)) : Promise.resolve(null),
+      project.workshopId ? tx.get(paths.workshop(project.workshopId)) : Promise.resolve(null),
       tx.get(studentPath),
       tx.get(paths.message(ref, replyId)),
     ]);
@@ -65,10 +83,15 @@ export async function beginTurn(store: DocStore, input: BeginTurnInput): Promise
         project,
       };
     }
+    const team = teamData ? toTeam(project.teamId, teamData) : null;
+    // A closed workshop stops chat (the students are on the end screen). An answered message is
+    // still replayed above, so a resend never loses a reply the student already got.
+    if (isWorkshopClosed(teamData, workshopData)) {
+      return { kind: "refused", code: "workshop_closed" };
+    }
     if (isLockedForOther(project.replyInProgress, input.messageId, now)) {
       return { kind: "refused", code: "reply_in_progress" };
     }
-    const team = teamData ? toTeam(project.teamId, teamData) : null;
     if (team && isDailyLimitReached(team.dailyReplies, now)) {
       return { kind: "refused", code: "daily_limit" };
     }
@@ -78,6 +101,9 @@ export async function beginTurn(store: DocStore, input: BeginTurnInput): Promise
     if (studentData) {
       student = toMessage(input.messageId, studentData);
     } else {
+      // Still before the first write: an old project counts its student messages once.
+      const studentsBefore =
+        studentMessageCountOf(projectData) ?? (await countStudentMessages(tx, ref));
       const doc = studentMessageDoc({
         id: input.messageId,
         text: input.text,
@@ -93,10 +119,19 @@ export async function beginTurn(store: DocStore, input: BeginTurnInput): Promise
       // Decided here, where session_start is decided: every saved message is activity, even one
       // whose reply later fails.
       projectUpdate.memberActivity = { [uid]: now };
+      projectUpdate[STUDENT_MESSAGE_COUNT] = studentsBefore + 1;
     }
     tx.set(projectPath, projectUpdate, { merge: true });
     return { kind: "start", student, project, created: !studentData };
   });
+}
+
+/** Every student message of the project (only for a project saved before the count existed). */
+async function countStudentMessages(tx: StoreTransaction, ref: ProjectRef): Promise<number> {
+  const rows = await tx.list(paths.messages(ref), {
+    where: [{ field: "role", op: "==", value: "student" }],
+  });
+  return rows.length;
 }
 
 function writeMessageEvents(tx: StoreTransaction, project: Project, input: BeginTurnInput): void {

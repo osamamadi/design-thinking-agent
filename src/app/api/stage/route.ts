@@ -1,5 +1,6 @@
 // POST /api/stage: confirm / dismiss the companion's stage suggestion, or go back to an earlier
-// stage (any member of the team). Verifies the token and resolves the caller like /api/chat; the
+// stage (any member of the team). Refused with `workshop_closed` (409) once the admin closed the
+// workshop (every action). Verifies the token and resolves the caller like /api/chat; the
 // logic (and its research events) lives in src/lib/data/stage-actions.ts. POST route handlers are never cached.
 import { authenticateRequest } from "@/lib/auth/request";
 import { describe } from "@/lib/chat/turn";
@@ -36,6 +37,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!body) return fail("invalid_request");
 
   try {
+    // The closed-workshop check runs inside the stage transaction (runStageAction).
     const outcome = await runStageAction(auth.store, {
       uid: auth.caller.uid,
       body,

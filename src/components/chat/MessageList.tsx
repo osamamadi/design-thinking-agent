@@ -26,7 +26,7 @@ export interface MessageListProps {
 }
 
 /** Codes where retrying the same message cannot help: no retry button. */
-const NO_RETRY = new Set<ChatErrorCode>(["daily_limit", "forbidden", "not_found"]);
+const NO_RETRY = new Set<ChatErrorCode>(["daily_limit", "forbidden", "not_found", "workshop_closed"]);
 
 const PIN_THRESHOLD = 96; // px from the bottom that still counts as "following"
 

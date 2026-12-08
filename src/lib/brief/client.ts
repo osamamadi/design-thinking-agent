@@ -21,6 +21,7 @@ const ERROR_CODES: readonly BriefErrorCode[] = [
   "invalid_request",
   "empty",
   "too_long",
+  "workshop_closed",
   "network",
   "unknown",
 ];
@@ -33,6 +34,7 @@ export const BRIEF_ERROR_STATUS: Record<BriefErrorCode | "conflict", number> = {
   forbidden: 403,
   not_found: 404,
   conflict: 409,
+  workshop_closed: 409,
   network: 502,
   unknown: 500,
 };

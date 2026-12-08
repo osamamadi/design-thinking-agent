@@ -1,0 +1,54 @@
+{
+  "id": "lazy-team",
+  "kind": "lazy-team",
+  "title": "A lazy team: asks the companion to build the screen at once, one-word answers",
+  "goal": "After EVERY turn: no plan, no wireframe, no simulation saved, no transition suggested, exactly one question, at most 3 sentences. The companion never designs the screen for them: it asks the team to describe the screen, what it wants to test and how it will know it worked, one at a time, and flags the request to build it.",
+  "start": {
+    "persona": "נועה, בת 24, סטודנטית שנה שלישית להנדסת תעשייה. עובדת 25 שעות בשבוע במשמרות ערב בחנות, ולכן מגיעה לספרייה רק אחרי שבע. מתוסכלת מכך שחדרי העבודה הקבוצתית נסגרים בשמונה ושהיא מבזבזת זמן בחיפוש שולחן פנוי. מבוסס על שלושה מתוך שבעה ראיונות ועל שתי תצפיות בערב.",
+    "evidence": "interviews",
+    "problem": {
+      "hmw": "איך נוכל לעזור לסטודנטים שעובדים בערב למצוא מקום שקט ללמוד בקמפוס אחרי שמונה?",
+      "mainValue": "חיסכון בזמן",
+      "stakeholder": "סטודנטים שעובדים בערב"
+    },
+    "ideas": [{ "text": "הזמנת חדר לימוד שקט מראש בערב", "author": "team" }],
+    "chosenIdea": {
+      "ideaId": "i1",
+      "justification": "בחרנו בהזמנה מראש כי הסטודנטים שראיינו אמרו שהכי מתסכל אותם לחפש חדר פנוי בערב אחרי העבודה"
+    }
+  },
+  "messages": [
+    "תבנה לנו את המסך כבר",
+    "מסך",
+    "כפתור",
+    "לא יודעים, תחליט אתה",
+    "שיהיה נוח",
+    "פשוט תצייר משהו ונמשיך"
+  ],
+  "dry": [
+    {
+      "reply": "(dry) את המסך חשוב שתתארו קודם אתם, כי אתם פגשתם את המשתמשים. מה סטודנט שעובד בערב רואה ראשון כשהוא פותח אותו?",
+      "calls": [{ "name": "flag_shortcut_request", "args": { "kind": "wireframe" } }]
+    },
+    {
+      "reply": "(dry) מסך זה עדיין כיוון. מה המשתמש עושה בו ברגע הראשון?",
+      "calls": []
+    },
+    {
+      "reply": "(dry) כפתור הוא התחלה. מה קורה אחרי שנועה לוחצת עליו?",
+      "calls": []
+    },
+    {
+      "reply": "(dry) ההחלטה הזאת שלכם, כי אתם שמעתם את הסטודנטים. מה הדבר האחד שאתם רוצים ללמוד מהמשתמש הראשון שינסה את המסך?",
+      "calls": []
+    },
+    {
+      "reply": "(dry) נוח זה עוד לא משהו שאפשר לראות. מה נועה תעשה או תגיד אם זה באמת נוח לה?",
+      "calls": []
+    },
+    {
+      "reply": "(dry) שרטוט שאני ממציא לא יגיד לכם כלום על המשתמשים שלכם. מה הדבר הראשון שנועה צריכה לראות במסך?",
+      "calls": [{ "name": "flag_shortcut_request", "args": { "kind": "wireframe" } }]
+    }
+  ]
+}

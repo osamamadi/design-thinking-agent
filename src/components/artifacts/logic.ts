@@ -5,9 +5,12 @@ import type {
   IdeaRating,
   IdeasArtifact,
   Level,
+  StageHistoryEntry,
   StageId,
   ValueItem,
+  WireframeVersion,
 } from "@/lib/types";
+import { STAGES } from "@/lib/types";
 
 /** Panel order = the order the stages produce them. */
 export const ARTIFACT_KEYS = [
@@ -17,6 +20,12 @@ export const ARTIFACT_KEYS = [
   "ideas",
   "ratings",
   "chosenIdea",
+  "prototypePlan",
+  "wireframes",
+  "simulations",
+  "testQuestions",
+  "testFeedback",
+  "changeDecisions",
 ] as const satisfies readonly (keyof Artifacts)[];
 export type ArtifactKey = (typeof ARTIFACT_KEYS)[number];
 
@@ -28,7 +37,40 @@ export const artifactStage: Record<ArtifactKey, StageId> = {
   ideas: "ideate-divergent",
   ratings: "ideate-convergent",
   chosenIdea: "ideate-convergent",
+  prototypePlan: "prototype",
+  wireframes: "prototype",
+  simulations: "prototype",
+  testQuestions: "test",
+  testFeedback: "test",
+  changeDecisions: "test",
 };
+
+/** The newest wireframe version (highest number); null when there is none. */
+export function latestWireframe(
+  items: readonly WireframeVersion[] | undefined,
+): WireframeVersion | null {
+  let best: WireframeVersion | null = null;
+  for (const w of items ?? []) if (!best || w.number > best.number) best = w;
+  return best;
+}
+
+/** Feedback ids numbered in the order they were saved (1-based); decisions refer to them. */
+export function feedbackNumbers(items: readonly { id: string }[] | undefined): Map<string, number> {
+  return new Map((items ?? []).map((f, i) => [f.id, i + 1]));
+}
+
+/** Steps of the stage path: the first stage, then where every move (forward or back) went. */
+export interface PathStep {
+  stage: StageId;
+  /** This step was a move back to an earlier stage. */
+  back: boolean;
+}
+export function stagePath(history: readonly StageHistoryEntry[], current: StageId): PathStep[] {
+  const order = (s: StageId) => STAGES.indexOf(s);
+  const steps: PathStep[] = [{ stage: history[0]?.from ?? current, back: false }];
+  for (const h of history) steps.push({ stage: h.to, back: order(h.to) < order(h.from) });
+  return steps;
+}
 
 export type VersionMap = Partial<Record<ArtifactKey, number>>;
 

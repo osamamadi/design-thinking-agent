@@ -65,6 +65,7 @@ export type BriefErrorCode =
   | "invalid_request"
   | "empty" // every text field is empty
   | "too_long" // more than BRIEF_MAX_CHARS
+  | "workshop_closed" // 409: the admin closed the workshop; saving is refused, reading still works
   | "network"
   | "unknown";
 

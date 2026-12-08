@@ -2,6 +2,7 @@
 // crash. Per project AND user (a shared computer never shows one student's draft to another).
 // Every storage call is guarded: blocked or corrupt storage just means "no saved draft".
 import { BRIEF_FIELDS, BRIEF_SOURCES, type BriefContent, type BriefSource } from "@/lib/types";
+import { BRIEF_KEYS, type BriefKey } from "./draft";
 
 export interface StoredDraft {
   draft: BriefContent;
@@ -9,6 +10,10 @@ export interface StoredDraft {
   base: BriefContent;
   /** null = there was no brief yet. */
   baseVersionId: string | null;
+  /** Comparisons still waiting for "take theirs" / "keep mine" (never dropped by a reload). */
+  compare?: BriefKey[];
+  /** Characters pasted into this draft so far (research signal, sent with the save). */
+  pasted?: number;
 }
 
 const PREFIX = "dta.briefDraft";
@@ -30,7 +35,7 @@ function asContent(value: unknown): BriefContent | null {
 }
 
 /** Strict parse: anything unexpected is treated as no draft. */
-export function parseStoredDraft(raw: string | null): StoredDraft | null {
+export function parseStoredDraft(raw: string | null): Required<StoredDraft> | null {
   if (!raw) return null;
   let value: unknown;
   try {
@@ -44,10 +49,18 @@ export function parseStoredDraft(raw: string | null): StoredDraft | null {
   const base = asContent(v.base);
   const id = v.baseVersionId;
   if (!draft || !base || (id !== null && typeof id !== "string")) return null;
-  return { draft, base, baseVersionId: id };
+  // Drafts stored before these fields existed have none: no open comparison, nothing pasted.
+  const compare = Array.isArray(v.compare)
+    ? BRIEF_KEYS.filter((key) => (v.compare as unknown[]).includes(key))
+    : [];
+  const pasted =
+    typeof v.pasted === "number" && Number.isFinite(v.pasted) && v.pasted > 0
+      ? Math.floor(v.pasted)
+      : 0;
+  return { draft, base, baseVersionId: id, compare, pasted };
 }
 
-export function readDraft(key: string | null): StoredDraft | null {
+export function readDraft(key: string | null): Required<StoredDraft> | null {
   if (!key || typeof window === "undefined") return null;
   try {
     return parseStoredDraft(window.sessionStorage.getItem(key));

@@ -111,16 +111,30 @@ export function JoinPanel({ joinCode, status, workshopName, className }: JoinPan
         </p>
       )}
 
-      {/* The slab: ink on paper inverted (dark plum / near-white), the highest contrast in both themes. */}
+      {/* The slab: ink on paper inverted (dark plum / near-white), the highest contrast in both
+          themes. Closed: a sunken dashed slab, the code struck through in muted text, and a
+          "closed" badge. Inactive by shape and label, not by low contrast (no opacity): muted on
+          surface-2 is 5.9:1 light / 7.1:1 dark, the badge danger on danger-soft 5.4:1 / 6.8:1. */}
       <div
         className={cx(
-          "flex flex-col items-center gap-3 rounded-lg bg-ink px-4 text-paper",
+          "flex flex-col items-center gap-3 rounded-lg px-4",
+          closed ? "border-2 border-dashed border-line bg-surface-2 text-muted" : "bg-ink text-paper",
           fullscreen ? "py-[6vh]" : "py-8 sm:py-10",
-          closed && "opacity-45",
         )}
       >
-        <span className={cx("text-paper/75", fullscreen ? "text-3xl" : "text-sm sm:text-base")}>
+        <span
+          className={cx(
+            "flex flex-wrap items-center justify-center gap-2",
+            !closed && "text-paper/75",
+            fullscreen ? "text-3xl" : "text-sm sm:text-base",
+          )}
+        >
           {he.admin.joinCode}
+          {closed && (
+            <span className="rounded-full bg-danger-soft px-2.5 py-0.5 font-semibold text-danger">
+              {p.closedBadge}
+            </span>
+          )}
         </span>
         <span className="sr-only">{p.codeSr(joinCode.split("").join(" "))}</span>
         <p
@@ -131,7 +145,7 @@ export function JoinPanel({ joinCode, status, workshopName, className }: JoinPan
           )}
         >
           {groups.map((g, i) => (
-            <span key={i} aria-hidden>
+            <span key={i} aria-hidden className={cx(closed && "line-through decoration-[0.06em]")}>
               {g}
             </span>
           ))}
