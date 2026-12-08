@@ -36,6 +36,7 @@ const [A, B] = QUESTIONNAIRE.items.map((item) => item.id);
 const NOW = 1_800_000_000_000;
 
 const verified: QuestionnaireDefinition = { ...QUESTIONNAIRE, verified: true };
+const unverified: QuestionnaireDefinition = { ...QUESTIONNAIRE, verified: false };
 
 /** Every item answered with `answer`, with optional overrides. */
 const all = (
@@ -76,11 +77,27 @@ const as = (uid: string) => async () => `tok-${uid}`;
 const student = (uid: string) => ({ uid, role: "student" as const });
 
 describe("the definition", () => {
-  it("is a clearly marked placeholder until the owner's file is in", () => {
-    expect(QUESTIONNAIRE.verified).toBe(false);
-    expect(QUESTIONNAIRE.source).toMatch(/PLACEHOLDER/);
-    expect(QUESTIONNAIRE.items.every((item) => item.text.startsWith("PLACEHOLDER"))).toBe(true);
-    expect(QUESTIONNAIRE.items.every((item) => item.he.startsWith("PLACEHOLDER"))).toBe(true);
+  it("holds the paper's 15 closed items: Empathy 4, Divergent 5, Convergent 3, Prototype 3, verified", () => {
+    expect(QUESTIONNAIRE.verified).toBe(true);
+    expect(QUESTIONNAIRE.source).not.toMatch(/PLACEHOLDER/);
+    expect(QUESTIONNAIRE.answerLabels).toEqual({ agree: "Agree", disagree: "Disagree" });
+    const bySection = new Map<string, number>();
+    for (const item of QUESTIONNAIRE.items) bySection.set(item.section, (bySection.get(item.section) ?? 0) + 1);
+    expect([...bySection]).toEqual([
+      ["The Empathy Phase", 4],
+      ["The Ideation Phase - Divergent Thinking", 5],
+      ["The Ideation Phase - Convergent Thinking", 3],
+      ["The Prototype Phase", 3],
+    ]);
+    expect(QUESTIONNAIRE.items).toHaveLength(15);
+    // Word for word from the paper's file, including its own wording.
+    expect(QUESTIONNAIRE.items.map((i) => i.text)).toContain(
+      "The Ideation - Convergent Phase allowed my team to arrive to agreed solutions",
+    );
+    expect(QUESTIONNAIRE.items[0].text).toBe("The Empathy Phase allowed me to better understand and define the challenge");
+    expect(QUESTIONNAIRE.items.some((i) => i.he.includes("PLACEHOLDER"))).toBe(false);
+    // No open questions and no Define or Test section.
+    expect(QUESTIONNAIRE.items.some((i) => /GenAI|prompts|topic|insights|Define|Test/.test(i.text))).toBe(false);
   });
 
   it("has unique, path-safe ids, non-empty sections, texts, translations and both answer labels", () => {
@@ -97,9 +114,9 @@ describe("the definition", () => {
   });
 
   it("an unverified questionnaire is never available in production", () => {
-    expect(isQuestionnaireAvailable(QUESTIONNAIRE, "production")).toBe(false);
-    expect(isQuestionnaireAvailable(QUESTIONNAIRE, "development")).toBe(true);
-    expect(isQuestionnaireAvailable(QUESTIONNAIRE, "test")).toBe(true);
+    expect(isQuestionnaireAvailable(unverified, "production")).toBe(false);
+    expect(isQuestionnaireAvailable(unverified, "development")).toBe(true);
+    expect(isQuestionnaireAvailable(unverified, "test")).toBe(true);
     expect(isQuestionnaireAvailable(verified, "production")).toBe(true);
   });
 });
@@ -202,7 +219,7 @@ describe("storage and the event", () => {
       ok: false,
       code: "invalid_request",
     });
-    const prod = { nodeEnv: "production" };
+    const prod = { nodeEnv: "production", definition: unverified };
     expect(await submitQuestionnaire(w.store, student("u1"), body, 1, prod)).toEqual({
       ok: false,
       code: "not_available",

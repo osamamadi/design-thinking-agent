@@ -155,6 +155,10 @@ function Card({
           }}
           className="flex flex-col gap-2"
         >
+          <p className="text-sm text-muted">
+            <span dir="ltr" lang="en" className="block">{end.q.instructionEn}</span>
+            <span dir="rtl" className="block">{end.q.instructionHe}</span>
+          </p>
           <div role="group" aria-label={end.q.itemsLabel} className="flex flex-col gap-4">
             {groupBySection(definition.items).map((group, g) => (
               <section key={`${g}-${group.section}`} aria-labelledby={`${titleId}-s${g}`} className="flex flex-col gap-1">

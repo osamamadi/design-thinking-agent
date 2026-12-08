@@ -32,11 +32,14 @@ export const end = {
      * `section` string. A section that is not here shows the English heading only.
      */
     sections: {
-      Empathy: "אמפתיה",
-      "Ideation-Divergent": "חשיבה מתפצלת (רעיונות)",
-      "Ideation-Convergent": "חשיבה מתכנסת (בחירת רעיון)",
-      Prototype: "אב־טיפוס",
+      "The Empathy Phase": "שלב האמפתיה",
+      "The Ideation Phase - Divergent Thinking": "שלב הרעיונות: פתיחה (חשיבה מתפצלת)",
+      "The Ideation Phase - Convergent Thinking": "שלב הרעיונות: בחירה (חשיבה מתכנסת)",
+      "The Prototype Phase": "שלב אב הטיפוס",
     } as Readonly<Record<string, string>>,
+    /** The paper's instruction line (English, as in the file) and its Hebrew, shown once above the items. */
+    instructionEn: "Please indicate with which of the following sentences you agree",
+    instructionHe: "סמנו עם אילו מהמשפטים הבאים אתם מסכימים",
     /** Hebrew shown beside the paper's own answer word. */
     answerHe: { agree: "מסכים/ה", disagree: "לא מסכים/ה" } satisfies Record<QuestionnaireAnswer, string>,
     clear: "ניקוי התשובה",

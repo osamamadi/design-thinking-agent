@@ -1,54 +1,113 @@
 // The reflection questionnaire of the paper (docs/must-list-contract.md A3).
 //
-// ============================== PLACEHOLDER: NOT THE PAPER'S ITEMS ==============================
-// The three items below are INVENTED stand-ins so the screens and the server can be built and
-// tested. `verified: false` keeps them out of production: with NODE_ENV=production the server
-// answers "not available", refuses every submission, and the end screen does not show the card.
-//
-// How to swap in the owner's file (THIS file only, nothing else changes):
-//  1. Replace `items` with the paper's items (closed agree / disagree items in four sections:
-//     Empathy 4, Ideation-Divergent 5, Ideation-Convergent 3, Prototype 3; 15 in all), in the
-//     paper's order. For each item:
-//     - `id`: a short stable ASCII id (letters, digits, "_" or "-", for example "q01"); never
-//       reuse or renumber an id once students have answered: stored answers and the export
-//       columns are keyed by it.
-//     - `section`: the section heading in the paper's ORIGINAL English wording. The Hebrew
-//       heading comes from src/i18n/end.he.ts `questionnaire.sections` by this exact string
-//       (an unknown section shows the English only).
-//     - `text`: the item in its ORIGINAL English wording, EXACT (no rewording, no shortening).
-//     - `he`: the Hebrew translation shown under it.
-//  2. Set `answerLabels` to the paper's two answer words exactly (agree / disagree).
-//  3. Set `source` to the full citation of the paper (and the page or table of the items).
-//  4. Set `verified: true`.
-//  5. Run `npm test` (src/lib/questionnaire/questionnaire.test.ts checks the shape).
-// ================================================================================================
+// Source: "Reflection on DT Workshop" (the owner's file, linked from section 3.1 of Unkelos-Shpigel et al.,
+// Media and Communication, 2026). Only the closed Agree / Disagree items are used (Empathy 4,
+// Ideation-Divergent 5, Ideation-Convergent 3, Prototype 3; 15 in all). The paper's open questions
+// (project topic, GenAI tool, prompts, how GenAI changed coping, other insights) are NOT included, and
+// there is no Define or Test section. `text` is the ORIGINAL English wording, word for word (including
+// "arrive to"); `he` is the owner-approved Hebrew translation (docs/QUESTIONNAIRE-ITEMS.md).
+// Answers and the export are keyed by `id`, which maps to the original English item: never reuse or
+// renumber an id once students have answered.
 import type { QuestionnaireDefinition } from "@/lib/types";
 
 export const QUESTIONNAIRE: QuestionnaireDefinition = {
-  source: "PLACEHOLDER: invented items, not from Unkelos-Shpigel et al. (2026). Replace before use.",
-  verified: false,
+  source:
+    "Reflection on DT Workshop (the owner's file), linked from section 3.1 of Unkelos-Shpigel et al. (2026), Media and Communication.",
+  verified: true,
   answerLabels: {
-    agree: "PLACEHOLDER agree",
-    disagree: "PLACEHOLDER disagree",
+    agree: "Agree",
+    disagree: "Disagree",
   },
   items: [
     {
-      id: "placeholder_1",
-      section: "Empathy",
-      text: "PLACEHOLDER item 1: the companion's questions made us think.",
-      he: "PLACEHOLDER פריט 1: השאלות של המלווה גרמו לנו לחשוב.",
+      id: "empathy_1",
+      section: "The Empathy Phase",
+      text: "The Empathy Phase allowed me to better understand and define the challenge",
+      he: "שלב האמפתיה איפשר לי להבין ולהגדיר טוב יותר את האתגר",
     },
     {
-      id: "placeholder_2",
-      section: "Empathy",
-      text: "PLACEHOLDER item 2: we wrote our own answers before asking for help.",
-      he: "PLACEHOLDER פריט 2: כתבנו תשובות משלנו לפני שביקשנו עזרה.",
+      id: "empathy_2",
+      section: "The Empathy Phase",
+      text: "The Empathy Phase allowed me to better understand the customer functional needs",
+      he: "שלב האמפתיה איפשר לי להבין טוב יותר את הצרכים התפקודיים של הלקוח",
     },
     {
-      id: "placeholder_3",
-      section: "Prototype",
-      text: "PLACEHOLDER item 3: the summary shows our team's own work.",
-      he: "PLACEHOLDER פריט 3: הסיכום מציג את העבודה של הצוות שלנו.",
+      id: "empathy_3",
+      section: "The Empathy Phase",
+      text: "The Empathy Phase allowed me to better understand the customer emotional needs",
+      he: "שלב האמפתיה איפשר לי להבין טוב יותר את הצרכים הרגשיים של הלקוח",
     },
+    {
+      id: "empathy_4",
+      section: "The Empathy Phase",
+      text: "The Empathy Phase allowed me to better understand the contribution of my system to the customer",
+      he: "שלב האמפתיה איפשר לי להבין טוב יותר את התרומה של המערכת שלי ללקוח",
+    },
+    {
+      id: "divergent_1",
+      section: "The Ideation Phase - Divergent Thinking",
+      text: "The Ideation - Divergent Phase allowed me to better understand my teammates' solutions",
+      he: "שלב הרעיונות (חשיבה מתפצלת) איפשר לי להבין טוב יותר את הפתרונות של חברי הצוות שלי",
+    },
+    {
+      id: "divergent_2",
+      section: "The Ideation Phase - Divergent Thinking",
+      text: "The Ideation - Divergent Phase improved my listening skills",
+      he: "שלב הרעיונות (חשיבה מתפצלת) שיפר את כישורי ההקשבה שלי",
+    },
+    {
+      id: "divergent_3",
+      section: "The Ideation Phase - Divergent Thinking",
+      text: "The Ideation - Divergent Phase improved my intuitive thinking skills",
+      he: "שלב הרעיונות (חשיבה מתפצלת) שיפר את כישורי החשיבה האינטואיטיבית שלי",
+    },
+    {
+      id: "divergent_4",
+      section: "The Ideation Phase - Divergent Thinking",
+      text: "The Ideation - Divergent Phase improved my initial solutions",
+      he: "שלב הרעיונות (חשיבה מתפצלת) שיפר את הפתרונות הראשוניים שלי",
+    },
+    {
+      id: "divergent_5",
+      section: "The Ideation Phase - Divergent Thinking",
+      text: "The Ideation - Divergent Phase improved my creative skills",
+      he: "שלב הרעיונות (חשיבה מתפצלת) שיפר את הכישורים היצירתיים שלי",
+    },
+    {
+      id: "convergent_1",
+      section: "The Ideation Phase - Convergent Thinking",
+      text: "The Ideation - Convergent Phase allowed my team to arrive to agreed solutions",
+      he: "שלב הרעיונות (חשיבה מתכנסת) איפשר לצוות שלי להגיע לפתרונות מוסכמים",
+    },
+    {
+      id: "convergent_2",
+      section: "The Ideation Phase - Convergent Thinking",
+      text: "The Ideation - Convergent Phase improved my argumentation skills",
+      he: "שלב הרעיונות (חשיבה מתכנסת) שיפר את כישורי הטיעון שלי",
+    },
+    {
+      id: "convergent_3",
+      section: "The Ideation Phase - Convergent Thinking",
+      text: "The Ideation - Convergent Phase improved my analytic thinking skills",
+      he: "שלב הרעיונות (חשיבה מתכנסת) שיפר את כישורי החשיבה האנליטית שלי",
+    },
+    {
+      id: "prototype_1",
+      section: "The Prototype Phase",
+      text: "The Prototype Phase allowed my team to better realize the agreed solution",
+      he: "שלב אב הטיפוס איפשר לצוות שלי לממש טוב יותר את הפתרון המוסכם",
+    },
+    {
+      id: "prototype_2",
+      section: "The Prototype Phase",
+      text: "The Prototype Phase improved my design skills",
+      he: "שלב אב הטיפוס שיפר את כישורי העיצוב שלי",
+    },
+    {
+      id: "prototype_3",
+      section: "The Prototype Phase",
+      text: "The Prototype Phase improved my creative skills",
+      he: "שלב אב הטיפוס שיפר את הכישורים היצירתיים שלי",
+    }
   ],
 };

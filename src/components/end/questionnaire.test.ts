@@ -16,11 +16,11 @@ const definition: QuestionnaireDefinition = {
   items: [
     {
       id: "a",
-      section: "Empathy",
+      section: "The Empathy Phase",
       text: "I   kept   my own   words & thought <first>.",
       he: "שמרתי על המילים שלי.",
     },
-    { id: "b", section: "Empathy", text: "Second English item.", he: "פריט שני בעברית." },
+    { id: "b", section: "The Empathy Phase", text: "Second English item.", he: "פריט שני בעברית." },
     { id: "c", section: "Unknown-Section-Token", text: "Third English item.", he: "פריט שלישי." },
   ],
 };
@@ -70,13 +70,13 @@ describe("QuestionnaireCard", () => {
   it("groups by section: English heading, Hebrew heading when known, English only otherwise", () => {
     const html = render(state());
     expect(count(html, "<h3")).toBe(2);
-    expect(html).toContain(">Empathy</span>");
-    expect(html).toContain(end.q.sections.Empathy);
+    expect(html).toContain(">The Empathy Phase</span>");
+    expect(html).toContain(end.q.sections["The Empathy Phase"]);
     expect(html).toContain(">Unknown-Section-Token</span>");
-    expect(html.indexOf(">Empathy<")).toBeLessThan(html.indexOf("Second English item."));
+    expect(html.indexOf(">The Empathy Phase<")).toBeLessThan(html.indexOf("Second English item."));
     expect(html.indexOf("Second English item.")).toBeLessThan(html.indexOf(">Unknown-Section-Token<"));
     expect(groupBySection(definition.items).map((g) => [g.section, g.items.map((i) => i.number)])).toEqual([
-      ["Empathy", [1, 2]],
+      ["The Empathy Phase", [1, 2]],
       ["Unknown-Section-Token", [3]],
     ]);
   });
