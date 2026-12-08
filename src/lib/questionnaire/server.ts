@@ -2,7 +2,8 @@
 // tested on the memory store. Answers are stored server-only at
 // `questionnaires/{workshopId}_{uid}` (firestore.rules: no browser access), overwritten on a
 // resubmit, with a `questionnaire_submitted` event on the team's project. Voluntary: nothing in
-// the app requires it, and it works in any workshop state (also after the workshop was closed).
+// the app requires it (a student may skip it entirely; nothing is sent then), and it works in any
+// workshop state (also after the workshop was closed). A submission must answer EVERY item.
 import type { Caller } from "@/lib/auth/session";
 import { toMillis } from "@/lib/data/convert";
 import { eventIds, writeEvent } from "@/lib/data/events";
@@ -66,9 +67,20 @@ export function knownAnswers(
   return out;
 }
 
+/** True when `answers` answers EVERY item of the definition (and nothing else). */
+export function isComplete(
+  answers: Record<string, QuestionnaireAnswer>,
+  definition: QuestionnaireDefinition,
+): boolean {
+  return (
+    Object.keys(answers).length === definition.items.length &&
+    definition.items.every((item) => isAnswer(answers[item.id]))
+  );
+}
+
 /**
- * POST /api/questionnaire `{ answers }`: exactly that key, at least one answer, only known item
- * ids, only "agree" / "disagree". Anything else is null (invalid_request).
+ * POST /api/questionnaire `{ answers }`: exactly that key, EVERY item of the definition answered,
+ * only known item ids, only "agree" / "disagree". Anything else is null (invalid_request).
  */
 export function parseQuestionnaireBody(
   value: unknown,
@@ -80,10 +92,11 @@ export function parseQuestionnaireBody(
   const answers = v.answers;
   if (typeof answers !== "object" || answers === null || Array.isArray(answers)) return null;
   const entries = Object.entries(answers);
-  if (entries.length === 0 || entries.length > definition.items.length) return null;
+  if (entries.length !== definition.items.length) return null;
   const known = new Set(definition.items.map((item) => item.id));
   if (entries.some(([id, answer]) => !known.has(id) || !isAnswer(answer))) return null;
-  return { answers: knownAnswers(answers, definition) };
+  const parsed = knownAnswers(answers, definition);
+  return isComplete(parsed, definition) ? { answers: parsed } : null;
 }
 
 /** The caller's team in their active workshop, or null. */
@@ -144,8 +157,9 @@ export async function submitQuestionnaire(
   const team = await studentTeam(store, caller.uid);
   if (!team) return fail("no_team");
   const answers = knownAnswers(body.answers, definition);
+  // A partial (or stale) set is refused here too, not only in the route's body parser.
+  if (!isComplete(answers, definition)) return fail("invalid_request");
   const answered = Object.keys(answers).length;
-  if (answered === 0) return fail("invalid_request");
 
   const doc: DocData = {
     workshopId: team.workshopId,

@@ -1,20 +1,27 @@
-// The questionnaire card shows the items and the answer words exactly as the definition gives
-// them, adds no answer words of its own, and is not shown at all when unavailable.
-// Rendered to static HTML: no DOM needed.
+// The questionnaire card shows the items (English original, Hebrew under it) and the answer words
+// exactly as the definition gives them, grouped by section, and is not shown at all when
+// unavailable. Rendered to static HTML: no DOM needed.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { end } from "@/i18n/end.he";
 import type { QuestionnaireDefinition, UseQuestionnaireResult } from "@/lib/types";
 import { QuestionnaireCard } from "./QuestionnaireCard";
+import { groupBySection } from "./QuestionItem";
 
 const definition: QuestionnaireDefinition = {
   source: "test",
   verified: true,
   answerLabels: { agree: "Strongly-Agree-Token", disagree: "Strongly-Disagree-Token" },
   items: [
-    { id: "a", text: "I   kept   my own   words & thought <first>." },
-    { id: "b", text: "שאלה בעברית עם English בתוכה." },
+    {
+      id: "a",
+      section: "Empathy",
+      text: "I   kept   my own   words & thought <first>.",
+      he: "שמרתי על המילים שלי.",
+    },
+    { id: "b", section: "Empathy", text: "Second English item.", he: "פריט שני בעברית." },
+    { id: "c", section: "Unknown-Section-Token", text: "Third English item.", he: "פריט שלישי." },
   ],
 };
 
@@ -31,22 +38,62 @@ const state = (patch: Partial<UseQuestionnaireResult> = {}): UseQuestionnaireRes
 const render = (s: UseQuestionnaireResult, d: QuestionnaireDefinition | null = definition) =>
   renderToStaticMarkup(createElement(QuestionnaireCard, { definition: d, state: s }));
 
+const count = (html: string, needle: string) => html.split(needle).length - 1;
+
 describe("QuestionnaireCard", () => {
-  it("renders every item and both answer words verbatim, once per item", () => {
+  it("renders every item verbatim: English (ltr, en) first, the Hebrew directly under it", () => {
     const html = render(state());
     // React escapes & and <, nothing else changes (spaces kept).
-    expect(html).toContain("I   kept   my own   words &amp; thought &lt;first&gt;.");
-    expect(html).toContain("שאלה בעברית עם English בתוכה.");
-    expect(html.split("Strongly-Agree-Token").length - 1).toBe(2);
-    expect(html.split("Strongly-Disagree-Token").length - 1).toBe(2);
-    expect(html).toContain('dir="auto"');
+    const english = "I   kept   my own   words &amp; thought &lt;first&gt;.";
+    expect(html).toContain(`<span dir="ltr" lang="en" class="block text-start text-base`);
+    expect(html).toContain(english);
+    for (const item of definition.items) {
+      expect(count(html, item.he)).toBe(1);
+      const en = html.indexOf(item.text.includes("&") ? english : item.text);
+      const he = html.indexOf(item.he);
+      expect(en).toBeGreaterThan(-1);
+      expect(he).toBeGreaterThan(en);
+    }
+    // Item b's English comes after item a's Hebrew: each pair stays together.
+    expect(html.indexOf("Second English item.")).toBeGreaterThan(html.indexOf(definition.items[0].he));
+    expect(html).toMatch(/<span dir="rtl" lang="he"[^>]*>שמרתי על המילים שלי\.<\/span>/);
   });
 
-  it("is voluntary: submit and skip are both there, and submit waits for one answer", () => {
+  it("shows both answer words verbatim once per item, with the Hebrew beside them", () => {
     const html = render(state());
-    expect(html).toContain(end.q.submit);
-    expect(html).toContain(end.q.skip);
-    expect(html).toMatch(/<button type="submit" disabled=""/);
+    expect(count(html, "Strongly-Agree-Token")).toBe(3);
+    expect(count(html, "Strongly-Disagree-Token")).toBe(3);
+    expect(count(html, `(${end.q.answerHe.agree})`)).toBe(3);
+    expect(count(html, `(${end.q.answerHe.disagree})`)).toBe(3);
+  });
+
+  it("groups by section: English heading, Hebrew heading when known, English only otherwise", () => {
+    const html = render(state());
+    expect(count(html, "<h3")).toBe(2);
+    expect(html).toContain(">Empathy</span>");
+    expect(html).toContain(end.q.sections.Empathy);
+    expect(html).toContain(">Unknown-Section-Token</span>");
+    expect(html.indexOf(">Empathy<")).toBeLessThan(html.indexOf("Second English item."));
+    expect(html.indexOf("Second English item.")).toBeLessThan(html.indexOf(">Unknown-Section-Token<"));
+    expect(groupBySection(definition.items).map((g) => [g.section, g.items.map((i) => i.number)])).toEqual([
+      ["Empathy", [1, 2]],
+      ["Unknown-Section-Token", [3]],
+    ]);
+  });
+
+  it("submit is disabled until every item is answered, and says how many are left; skip is there", () => {
+    const fresh = render(state());
+    expect(fresh).toContain(end.q.submit);
+    expect(fresh).toContain(end.q.skip);
+    expect(fresh).toMatch(/<button type="submit" disabled=""/);
+    expect(fresh).toContain(end.q.remaining(3));
+    // A partial set restored from an earlier (pre-rule) save is still not submittable.
+    const partial = render(state({ answers: { a: "agree", b: "disagree" } }));
+    expect(partial).toMatch(/<button type="submit" disabled=""/);
+    expect(partial).toContain(end.q.remaining(1));
+    const full = render(state({ answers: { a: "agree", b: "disagree", c: "agree" } }));
+    expect(full).toMatch(/<button type="submit"(?! disabled)/);
+    expect(full).toContain(end.q.allAnswered);
   });
 
   it("is not shown when unavailable or without a definition", () => {
@@ -55,7 +102,7 @@ describe("QuestionnaireCard", () => {
   });
 
   it("shows the saved state with a way to change the answers", () => {
-    const html = render(state({ answers: { a: "agree" }, submittedAt: 1 }));
+    const html = render(state({ answers: { a: "agree", b: "agree", c: "disagree" }, submittedAt: 1 }));
     expect(html).toContain(end.q.savedTitle);
     expect(html).toContain(end.q.change);
   });

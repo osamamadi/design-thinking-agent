@@ -4,13 +4,15 @@
 // Setting a password: any member (POST /api/team set_password, also the first password of a
 // migrated room) or the admin (POST /api/admin/teams/[id]/password). The hash is computed BEFORE
 // the transaction; the transaction writes the secret, `passwordSet: true` and the summary.
-// Changing the password removes nobody.
+// Changing the password removes nobody. A member cannot change it once the workshop is closed
+// (`workshop_closed`); the admin still can.
 import type { Team } from "@/lib/types";
 import { toTeam } from "./convert-team";
 import { type PasswordHasher, scryptHasher, validatePassword } from "./password";
 import { paths } from "./paths";
 import { readRooms, roomOf, upsertRoom, writeRooms } from "./rooms";
 import type { DocData, DocStore, StoreTransaction } from "./store";
+import { isWorkshopClosed } from "./workshops";
 
 export const secretDoc = (passwordHash: string, now: number) => ({ passwordHash, updatedAt: now });
 
@@ -32,8 +34,8 @@ export interface RoomPasswords {
     uid: string;
     password: string;
     now: number;
-  }): Promise<SetPasswordResult<"not_in_team">>;
-  /** The admin sets a room's password (no membership, no throttle). */
+  }): Promise<SetPasswordResult<"not_in_team" | "workshop_closed">>;
+  /** The admin sets a room's password (no membership, no throttle; also after a close). */
   setForTeam(input: {
     teamId: string;
     password: string;
@@ -69,17 +71,25 @@ export function createRoomPasswords(
       const valid = validatePassword(password);
       if (!valid) return { ok: false, code: "invalid_password" };
       // Cheap membership check first: a non-member costs no hashing.
-      const before = await store.list(paths.teams(), memberOf(uid));
-      if (!before.some((row) => row.data.workshopId === workshopId)) {
-        return { ok: false, code: "not_in_team" };
-      }
+      const before = (await store.list(paths.teams(), memberOf(uid))).find(
+        (row) => row.data.workshopId === workshopId,
+      );
+      if (!before) return { ok: false, code: "not_in_team" };
+      // The team's closed copy also costs no hashing (the transaction re-checks with the workshop doc).
+      if (isWorkshopClosed(before.data, null)) return { ok: false, code: "workshop_closed" };
       const passwordHash = await hasher.hash(valid);
       return store.transaction(async (tx) => {
-        const rows = await tx.list(paths.teams(), memberOf(uid));
-        const team = rows
-          .map((row) => toTeam(row.id, row.data))
-          .find((t) => t.workshopId === workshopId);
-        if (!team) return { ok: false, code: "not_in_team" } as const;
+        const [rows, workshopData] = await Promise.all([
+          tx.list(paths.teams(), memberOf(uid)),
+          tx.get(paths.workshop(workshopId)),
+        ]);
+        const row = rows.find((r) => r.data.workshopId === workshopId);
+        if (!row) return { ok: false, code: "not_in_team" } as const;
+        // Same check as chat: the team's copy OR the workshop doc, inside this transaction.
+        if (isWorkshopClosed(row.data, workshopData)) {
+          return { ok: false, code: "workshop_closed" } as const;
+        }
+        const team = toTeam(row.id, row.data);
         return { ok: true, team: await writePassword(tx, team, passwordHash, now) } as const;
       });
     },

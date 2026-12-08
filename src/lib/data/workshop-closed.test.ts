@@ -256,25 +256,37 @@ describe("stage moves and brief saves in a closed workshop", () => {
     expect(response.status).toBe(200);
   });
 
+  const saveBrief = () =>
+    briefRoute.POST(
+      post("/api/brief", "u1", {
+        projectId: lions.projectId,
+        baseVersionId: null,
+        content: {
+          customer: "ספריית הקמפוס",
+          stakeholders: "",
+          problems: "",
+          findings: "",
+          unknowns: "",
+          notes: "",
+          source: "none",
+        },
+        pasted: false,
+        pastedLength: 0,
+      }),
+    );
+
+  it("a brief save is refused when ONLY the workshop doc says closed (no team copy)", async () => {
+    await w.store.set(paths.workshop(w.workshop.id), { status: "closed" }, { merge: true });
+    expect(w.store.dump()[paths.team(lions.id)]?.workshopClosed).not.toBe(true);
+    const before = w.store.dump();
+    const response = await saveBrief();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ ok: false, code: "workshop_closed" });
+    expect(w.store.dump()).toEqual(before);
+  });
+
   it("brief saves are refused with 409 workshop_closed; reading still works", async () => {
-    const save = () =>
-      briefRoute.POST(
-        post("/api/brief", "u1", {
-          projectId: lions.projectId,
-          baseVersionId: null,
-          content: {
-            customer: "ספריית הקמפוס",
-            stakeholders: "",
-            problems: "",
-            findings: "",
-            unknowns: "",
-            notes: "",
-            source: "none",
-          },
-          pasted: false,
-          pastedLength: 0,
-        }),
-      );
+    const save = saveBrief;
     await close();
     const response = await save();
     expect(response.status).toBe(409);

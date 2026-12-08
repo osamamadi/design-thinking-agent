@@ -13,7 +13,7 @@ import type {
 import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
-import { QuestionItem } from "./QuestionItem";
+import { groupBySection, QuestionItem, SectionHeading } from "./QuestionItem";
 
 export interface QuestionnaireCardProps {
   /** null = no definition: the card is not shown. */
@@ -25,8 +25,9 @@ type Answers = Record<string, QuestionnaireAnswer>;
 type Mode = "form" | "saved" | "skipped";
 
 /**
- * The paper's reflection questionnaire. Voluntary: partial answers are fine, Skip and Submit sit
- * apart, and nothing else on the page depends on it. Not shown at all when unavailable.
+ * The paper's reflection questionnaire, grouped by section, each item in English with the Hebrew
+ * under it. Voluntary: skip the whole of it, or answer every item and submit (no partial submit).
+ * Skip and Submit sit apart, and nothing else on the page depends on it. Not shown when unavailable.
  */
 export function QuestionnaireCard({ definition, state }: QuestionnaireCardProps) {
   const titleId = useId();
@@ -76,9 +77,11 @@ function Card({
 
   const total = definition.items.length;
   const answered = definition.items.filter((i) => draft[i.id]).length;
+  // No partial submit: the server refuses anything but every item answered.
+  const complete = answered === total;
 
   const submit = async () => {
-    if (answered === 0 || saving) return;
+    if (!complete || saving) return;
     setSaving(true);
     setError(null);
     const result = await state.submit(draft);
@@ -152,25 +155,32 @@ function Card({
           }}
           className="flex flex-col gap-2"
         >
-          <ol aria-label={end.q.itemsLabel} className="flex flex-col divide-y divide-line">
-            {definition.items.map((item, i) => (
-              <QuestionItem
-                key={item.id}
-                item={item}
-                number={i + 1}
-                labels={definition.answerLabels}
-                value={draft[item.id]}
-                onChange={(v) => setAnswer(item.id, v)}
-                disabled={saving}
-              />
+          <div role="group" aria-label={end.q.itemsLabel} className="flex flex-col gap-4">
+            {groupBySection(definition.items).map((group, g) => (
+              <section key={`${g}-${group.section}`} aria-labelledby={`${titleId}-s${g}`} className="flex flex-col gap-1">
+                <SectionHeading id={`${titleId}-s${g}`} section={group.section} />
+                <ol className="flex flex-col divide-y divide-line">
+                  {group.items.map(({ item, number }) => (
+                    <QuestionItem
+                      key={item.id}
+                      item={item}
+                      number={number}
+                      labels={definition.answerLabels}
+                      value={draft[item.id]}
+                      onChange={(v) => setAnswer(item.id, v)}
+                      disabled={saving}
+                    />
+                  ))}
+                </ol>
+              </section>
             ))}
-          </ol>
+          </div>
 
           <div className="flex flex-col gap-3 border-t border-line pt-4">
             <p className="text-sm text-muted" aria-live="polite">
               {end.q.progress(answered, total)}
               {". "}
-              {answered === 0 ? end.q.needOne : answered < total ? end.q.partialOk : ""}
+              {complete ? end.q.allAnswered : end.q.remaining(total - answered)}
             </p>
             {error && (
               <p role="alert" className="flex items-start gap-2 text-sm font-medium text-danger">
@@ -179,13 +189,13 @@ function Card({
               </p>
             )}
             <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" disabled={answered === 0} loading={saving} loadingLabel={end.q.submitting}>
+              <Button type="submit" disabled={!complete} loading={saving} loadingLabel={end.q.submitting}>
                 {end.q.submit}
               </Button>
-              {/* Skip sits apart at the far end, quiet, so the two are never confused. */}
+              {/* Skip sits apart at the far end, as a full button: skipping is an equal choice. */}
               <Button
-                variant="ghost"
-                className="ms-auto text-muted"
+                variant="secondary"
+                className="ms-auto"
                 disabled={saving}
                 onClick={() => {
                   setError(null);

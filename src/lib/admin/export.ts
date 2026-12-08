@@ -189,7 +189,6 @@ export const MESSAGES_HEADER = [
 ] as const;
 export const EVENTS_HEADER = ["team", "participant", "type", "at", "data"] as const;
 export const PARTICIPANTS_HEADER = ["participant", "team", "consent_date"] as const;
-export const QUESTIONNAIRE_HEADER = ["team", "participant", "item", "answer", "submitted_at"] as const;
 
 export function messagesCsv(input: WorkshopExportInput, p = assignPseudonyms(input)): string {
   const rows = byTeamCreated(input.teams).flatMap((t) =>
@@ -237,28 +236,39 @@ export function participantsCsv(input: WorkshopExportInput, p = assignPseudonyms
 }
 
 /**
- * One row per answered item of every consenting student, in pseudonym order (P001...), items in
- * the questionnaire's order (ids no longer in it last, by id). A student who is no longer in any
- * team of the workshop has no pseudonym and is left out. Never names, emails or uids.
+ * The questionnaire file is WIDE: `team,participant,<one column per item id, definition
+ * order>,submitted_at`.
+ */
+export function questionnaireHeader(itemIds: readonly string[]): string[] {
+  return ["team", "participant", ...itemIds, "submitted_at"];
+}
+
+/**
+ * One row per consenting student who submitted, in pseudonym order (P001...), one column per item
+ * of the definition (values `agree` / `disagree`; empty only for an item a stored submission lacks,
+ * which the server no longer accepts). Answers to ids no longer in the definition are not
+ * exported. A non-consenting or skipped student has no row; a student who is no longer in any team
+ * of the workshop has no pseudonym and is left out. Never names, emails or uids.
  */
 export function questionnaireCsv(
   input: WorkshopExportInput,
-  itemOrder: readonly string[],
+  itemIds: readonly string[],
   p = assignPseudonyms(input),
 ): string {
   const byUid = new Map((input.questionnaires ?? []).map((q) => [q.uid, q]));
-  const rank = new Map(itemOrder.map((id, i) => [id, i]));
-  const order = (a: string, b: string) =>
-    (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity) || cmp(a, b);
   const rows = [...p.participant.entries()]
     .filter(([uid]) => p.agreed.has(uid) && byUid.has(uid))
     .flatMap(([uid, participant]) => {
       const q = byUid.get(uid);
       if (!q) return [];
-      const team = p.team.get(q.teamId) ?? "";
-      return Object.keys(q.answers)
-        .sort(order)
-        .map((item) => [team, participant, item, q.answers[item] ?? "", iso(q.submittedAt)]);
+      return [
+        [
+          p.team.get(q.teamId) ?? "",
+          participant,
+          ...itemIds.map((id) => (Object.hasOwn(q.answers, id) ? (q.answers[id] ?? "") : "")),
+          iso(q.submittedAt),
+        ],
+      ];
     });
-  return toCsv(QUESTIONNAIRE_HEADER, rows);
+  return toCsv(questionnaireHeader(itemIds), rows);
 }

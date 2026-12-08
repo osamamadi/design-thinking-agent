@@ -700,10 +700,16 @@ export interface UseAdminActionsResult {
 export const QUESTIONNAIRE_ANSWERS = ["agree", "disagree"] as const;
 export type QuestionnaireAnswer = (typeof QUESTIONNAIRE_ANSWERS)[number];
 
-/** One item of the paper's reflection questionnaire, in its original wording. Never translated. */
+/** One item of the paper's reflection questionnaire. */
 export interface QuestionnaireItem {
+  /** Short stable ASCII id; the stored answer key and the export column. Never reuse or renumber. */
   id: string;
+  /** The paper's section heading in its ORIGINAL English wording (for example "Empathy"). */
+  section: string;
+  /** The item in its ORIGINAL English wording, exactly as the paper words it. */
   text: string;
+  /** The Hebrew translation of `text`, shown under it. */
+  he: string;
 }
 
 /** The questionnaire definition (src/lib/questionnaire/items.ts). `verified` = the owner's exact items are in. */
@@ -725,7 +731,11 @@ export type QuestionnaireErrorCode =
 export type QuestionnaireResult<T extends object = object> =
   ({ ok: true } & T) | { ok: false; code: QuestionnaireErrorCode };
 
-/** POST /api/questionnaire body. Voluntary: any non-empty subset of the items. */
+/**
+ * POST /api/questionnaire body. A submission must answer EVERY item of the definition (agree /
+ * disagree), keyed by item id. Voluntary means the student may skip the whole questionnaire
+ * (nothing is sent then), not that items may be left out.
+ */
 export interface QuestionnaireBody {
   answers: Record<string, QuestionnaireAnswer>;
 }

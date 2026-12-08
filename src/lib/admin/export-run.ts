@@ -77,6 +77,7 @@ const BUILDERS: Record<ExportFile, (input: WorkshopExportInput) => string> = {
   messages: messagesCsv,
   events: eventsCsv,
   participants: participantsCsv,
+  // Wide: one column per item id, in the definition's order.
   questionnaire: (input) =>
     questionnaireCsv(
       input,

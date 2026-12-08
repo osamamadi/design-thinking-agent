@@ -6,7 +6,7 @@ import { createWorld, type World } from "@/lib/admin/test-world";
 import { createWorkshopRepository } from "@/lib/data/workshops";
 import { createUserRepository } from "@/lib/data/users";
 import { paths } from "@/lib/data/paths";
-import type { QuestionnaireDefinition, Team } from "@/lib/types";
+import type { QuestionnaireAnswer, QuestionnaireDefinition, Team } from "@/lib/types";
 import { fetchQuestionnaire, postQuestionnaire, type FetchLike } from "./client";
 import { QUESTIONNAIRE } from "./items";
 import {
@@ -32,10 +32,21 @@ vi.mock("@/lib/data/admin-store", () => ({ createAdminStore: () => mocks.store }
 
 const route = await import("@/app/api/questionnaire/route");
 
-const [A, B, C] = QUESTIONNAIRE.items.map((item) => item.id);
+const [A, B] = QUESTIONNAIRE.items.map((item) => item.id);
 const NOW = 1_800_000_000_000;
 
 const verified: QuestionnaireDefinition = { ...QUESTIONNAIRE, verified: true };
+
+/** Every item answered with `answer`, with optional overrides. */
+const all = (
+  answer: QuestionnaireAnswer = "agree",
+  overrides: Record<string, QuestionnaireAnswer> = {},
+): Record<string, QuestionnaireAnswer> => ({
+  ...Object.fromEntries(QUESTIONNAIRE.items.map((item) => [item.id, answer])),
+  ...overrides,
+});
+/** Every item answered except the first one. */
+const withoutA = () => Object.fromEntries(Object.entries(all()).filter(([id]) => id !== A));
 
 let w: World;
 let lions: Team;
@@ -69,13 +80,18 @@ describe("the definition", () => {
     expect(QUESTIONNAIRE.verified).toBe(false);
     expect(QUESTIONNAIRE.source).toMatch(/PLACEHOLDER/);
     expect(QUESTIONNAIRE.items.every((item) => item.text.startsWith("PLACEHOLDER"))).toBe(true);
+    expect(QUESTIONNAIRE.items.every((item) => item.he.startsWith("PLACEHOLDER"))).toBe(true);
   });
 
-  it("has unique, path-safe ids, non-empty texts and both answer labels", () => {
+  it("has unique, path-safe ids, non-empty sections, texts, translations and both answer labels", () => {
     const ids = QUESTIONNAIRE.items.map((item) => item.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.every((id) => /^[A-Za-z0-9_-]{1,40}$/.test(id))).toBe(true);
+    // "submitted_at", "team" and "participant" are export columns: an item id must not clash.
+    expect(ids.some((id) => ["team", "participant", "submitted_at"].includes(id))).toBe(false);
+    expect(QUESTIONNAIRE.items.every((item) => item.section.trim() !== "")).toBe(true);
     expect(QUESTIONNAIRE.items.every((item) => item.text.trim() !== "")).toBe(true);
+    expect(QUESTIONNAIRE.items.every((item) => item.he.trim() !== "")).toBe(true);
     expect(QUESTIONNAIRE.answerLabels.agree.trim()).not.toBe("");
     expect(QUESTIONNAIRE.answerLabels.disagree.trim()).not.toBe("");
   });
@@ -89,12 +105,9 @@ describe("the definition", () => {
 });
 
 describe("parseQuestionnaireBody", () => {
-  it("accepts any non-empty subset of known items with agree / disagree", () => {
-    expect(parseQuestionnaireBody({ answers: { [A]: "agree" } })).toEqual({
-      answers: { [A]: "agree" },
-    });
-    expect(parseQuestionnaireBody({ answers: { [A]: "agree", [B]: "disagree", [C]: "agree" } }))
-      .toBeTruthy();
+  it("accepts every item answered with agree / disagree", () => {
+    const answers = all("agree", { [B]: "disagree" });
+    expect(parseQuestionnaireBody({ answers })).toEqual({ answers });
   });
 
   it.each([
@@ -103,10 +116,13 @@ describe("parseQuestionnaireBody", () => {
     {},
     { answers: {} },
     { answers: [] },
-    { answers: { nope: "agree" } },
-    { answers: { [A]: "maybe" } },
-    { answers: { [A]: true } },
-    { answers: { [A]: "agree" }, extra: 1 },
+    { answers: { [A]: "agree" } },
+    { answers: withoutA() },
+    { answers: { ...withoutA(), nope: "agree" } },
+    { answers: { ...all(), nope: "agree" } },
+    { answers: all("maybe" as QuestionnaireAnswer) },
+    { answers: { ...all(), [A]: true } },
+    { answers: all(), extra: 1 },
     { answers: { __proto__: "agree" } },
   ])("refuses %j", (body) => {
     expect(parseQuestionnaireBody(body)).toBeNull();
@@ -114,47 +130,66 @@ describe("parseQuestionnaireBody", () => {
 });
 
 describe("storage and the event", () => {
-  it("stores the answers server-only per workshop and student, with the event", async () => {
-    const result = await submitQuestionnaire(w.store, student("u1"), {
-      answers: { [A]: "agree", [B]: "disagree" },
-    }, NOW);
+  it("all items answered: stored server-only per workshop and student, keyed by id, with the event", async () => {
+    const answers = all("agree", { [B]: "disagree" });
+    const result = await submitQuestionnaire(w.store, student("u1"), { answers }, NOW);
     expect(result).toEqual({ ok: true, submittedAt: NOW });
     const dump = w.store.dump();
     expect(dump[questionnairePath(w.workshop.id, "u1")]).toEqual({
       workshopId: w.workshop.id,
       uid: "u1",
       teamId: lions.id,
-      answers: { [A]: "agree", [B]: "disagree" },
+      answers,
       submittedAt: NOW,
       source: QUESTIONNAIRE.source,
     });
+    expect(Object.keys(answers).sort()).toEqual(QUESTIONNAIRE.items.map((i) => i.id).sort());
     const events = Object.entries(dump).filter(([path]) =>
       path.startsWith(`${paths.project({ projectId: lions.projectId })}/events/`),
     );
     expect(events.map(([, e]) => e)).toEqual([
-      { type: "questionnaire_submitted", at: NOW, authorUid: "u1", data: { answered: 2 } },
+      {
+        type: "questionnaire_submitted",
+        at: NOW,
+        authorUid: "u1",
+        data: { answered: QUESTIONNAIRE.items.length },
+      },
     ]);
   });
 
+  it("a missing item or an unknown item is refused and nothing is saved", async () => {
+    const before = JSON.stringify(w.store.dump());
+    const missing = await submitQuestionnaire(w.store, student("u1"), { answers: withoutA() }, 1);
+    expect(missing).toEqual({ ok: false, code: "invalid_request" });
+    const unknown = await submitQuestionnaire(
+      w.store,
+      student("u1"),
+      { answers: { ...withoutA(), nope: "agree" } },
+      1,
+    );
+    expect(unknown).toEqual({ ok: false, code: "invalid_request" });
+    expect(JSON.stringify(w.store.dump())).toBe(before);
+  });
+
   it("a resubmit overwrites the earlier answers", async () => {
-    await submitQuestionnaire(w.store, student("u1"), { answers: { [A]: "agree", [B]: "agree" } }, 1);
-    await submitQuestionnaire(w.store, student("u1"), { answers: { [C]: "disagree" } }, 2);
+    await submitQuestionnaire(w.store, student("u1"), { answers: all("agree") }, 1);
+    await submitQuestionnaire(w.store, student("u1"), { answers: all("disagree") }, 2);
     expect(await readQuestionnaire(w.store, student("u1"))).toEqual({
       ok: true,
       available: true,
-      answers: { [C]: "disagree" },
+      answers: all("disagree"),
       submittedAt: 2,
     });
   });
 
   it("works after the workshop was closed (the end screen)", async () => {
     await createWorkshopRepository(w.store).setStatus(w.workshop.id, "closed");
-    const result = await submitQuestionnaire(w.store, student("u1"), { answers: { [A]: "agree" } }, 5);
+    const result = await submitQuestionnaire(w.store, student("u1"), { answers: all() }, 5);
     expect(result.ok).toBe(true);
   });
 
   it("refuses: not a student, no team, unknown body, placeholder in production", async () => {
-    const body = { answers: { [A]: "agree" as const } };
+    const body = { answers: all() };
     expect(await submitQuestionnaire(w.store, { uid: "boss", role: "admin" }, body, 1)).toEqual({
       ok: false,
       code: "forbidden",
@@ -209,10 +244,10 @@ describe("/api/questionnaire", () => {
       answers: {},
       submittedAt: null,
     });
-    const saved = await postQuestionnaire({ [A]: "disagree" }, as("u1"), viaRoute);
+    const saved = await postQuestionnaire(all("agree", { [A]: "disagree" }), as("u1"), viaRoute);
     expect(saved.ok).toBe(true);
     const read = await fetchQuestionnaire(as("u1"), viaRoute);
-    expect(read).toMatchObject({ ok: true, answers: { [A]: "disagree" } });
+    expect(read).toMatchObject({ ok: true, answers: all("agree", { [A]: "disagree" }) });
     const response = await route.GET(
       new Request("http://test/api/questionnaire", { headers: { Authorization: "Bearer tok-u1" } }),
     );
@@ -224,7 +259,7 @@ describe("/api/questionnaire", () => {
       ok: false,
       code: "unauthorized",
     });
-    expect(await postQuestionnaire({ [A]: "agree" }, as("u2"), viaRoute)).toEqual({
+    expect(await postQuestionnaire(all(), as("u2"), viaRoute)).toEqual({
       ok: false,
       code: "no_team",
     });
@@ -232,8 +267,12 @@ describe("/api/questionnaire", () => {
       ok: false,
       code: "invalid_request",
     });
+    expect(await postQuestionnaire(withoutA(), as("u1"), viaRoute)).toEqual({
+      ok: false,
+      code: "invalid_request",
+    });
     vi.stubEnv("ADMIN_EMAILS", "boss@school.example");
-    expect(await postQuestionnaire({ [A]: "agree" }, as("boss"), viaRoute)).toEqual({
+    expect(await postQuestionnaire(all(), as("boss"), viaRoute)).toEqual({
       ok: false,
       code: "forbidden",
     });

@@ -1,6 +1,6 @@
 // /api/questionnaire (docs/must-list-contract.md A3): the paper's reflection questionnaire.
-// GET: the caller's own answers and whether the questionnaire is available. POST { answers }: save
-// (overwrites an earlier submission). Effective student role, in a team, any workshop state.
+// GET: the caller's own answers and whether the questionnaire is available. POST { answers }: save,
+// EVERY item answered or invalid_request (overwrites an earlier submission). Effective student role, in a team, any workshop state.
 // The logic lives in src/lib/questionnaire/server.ts. Both handlers read `request.headers` first
 // (authenticateRequest), so with cacheComponents they run at request time. Never cached.
 import { authenticateRequest } from "@/lib/auth/request";

@@ -1,8 +1,9 @@
 // Hebrew strings for the end screen (/end) and the questionnaire card (docs/must-list-contract.md,
-// track C1). The questionnaire ITEMS and ANSWER WORDS are never here: they come from the
-// definition exactly as the paper words them.
+// track C1). The questionnaire ITEMS (English original + Hebrew translation) and the paper's ANSWER
+// WORDS are never here: they come from the definition (src/lib/questionnaire/items.ts). Only the
+// Hebrew section headings and the Hebrew words shown beside the answers are here.
 
-import type { QuestionnaireErrorCode } from "@/lib/types";
+import type { QuestionnaireAnswer, QuestionnaireErrorCode } from "@/lib/types";
 import { iso } from "./he";
 
 export const end = {
@@ -20,17 +21,30 @@ export const end = {
   q: {
     title: "שאלון קצר לסיום",
     facts: [
-      "השאלון לא חובה.",
+      "השאלון לא חובה: אפשר לדלג עליו כולו, או לענות על כל הפריטים ולשלוח.",
       "הוא לוקח כמה דקות.",
       "נשתמש רק בתשובות של מי שהסכימו להשתתף במחקר.",
     ],
     sample: "שאלון לדוגמה: הפריטים עוד לא הוחלפו בשאלון מהמאמר. בגרסה האמיתית הוא לא יוצג כך.",
     itemsLabel: "פריטי השאלון",
+    /**
+     * Hebrew heading under the paper's English section heading, keyed by the definition's exact
+     * `section` string. A section that is not here shows the English heading only.
+     */
+    sections: {
+      Empathy: "אמפתיה",
+      "Ideation-Divergent": "חשיבה מתפצלת (רעיונות)",
+      "Ideation-Convergent": "חשיבה מתכנסת (בחירת רעיון)",
+      Prototype: "אב־טיפוס",
+    } as Readonly<Record<string, string>>,
+    /** Hebrew shown beside the paper's own answer word. */
+    answerHe: { agree: "מסכים/ה", disagree: "לא מסכים/ה" } satisfies Record<QuestionnaireAnswer, string>,
     clear: "ניקוי התשובה",
     clearFor: (n: number) => `ניקוי התשובה לפריט ${n}`,
     progress: (answered: number, total: number) => `עניתם על ${answered} מתוך ${total}`,
-    partialOk: "אפשר לשלוח גם בלי לענות על הכול.",
-    needOne: "כדי לשלוח, בחרו תשובה לפחות לפריט אחד.",
+    remaining: (left: number) =>
+      left === 1 ? "נשאר פריט אחד. כדי לשלוח צריך לענות על כל הפריטים." : `נשארו ${left} פריטים. כדי לשלוח צריך לענות על כל הפריטים.`,
+    allAnswered: "עניתם על הכול. אפשר לשלוח.",
     submit: "שליחת התשובות",
     submitting: "שולחים…",
     skip: "דילוג על השאלון",
