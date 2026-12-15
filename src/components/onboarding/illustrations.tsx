@@ -1,3 +1,5 @@
+import { he } from "@/i18n/he";
+import { STAGES } from "@/lib/types";
 // Slide illustrations: flat shape compositions in theme colours (CSS variables), no images.
 // All decorative (aria-hidden). viewBox 240x180. One per tutorial slide, same order.
 
@@ -16,6 +18,16 @@ const C = {
   pro: "var(--c-prototype)",
   test: "var(--c-test)",
 };
+
+/** Text colours of the stages (AA on the slide tint), same tokens as the stage bar in the chat. */
+const STAGE_INK = [
+  "var(--c-empathy-ink)",
+  "var(--c-define-ink)",
+  "var(--c-diverge-ink)",
+  "var(--c-converge-ink)",
+  "var(--c-prototype-ink)",
+  "var(--c-test-ink)",
+];
 
 function Frame({ children, mirror }: { children: React.ReactNode; mirror?: boolean }) {
   // mirror: flows that read in a direction (start to end) flip for RTL.
@@ -143,6 +155,11 @@ function ThinkFirst() {
   );
 }
 
+/** The stage bar's label, shortened for the picture: "רעיונות: פתיחה" -> "פתיחה". */
+function shortStageLabel(id: (typeof STAGES)[number]): string {
+  return he.stages[id].label.split(": ").pop() ?? "";
+}
+
 /** 3. Six stages: six notes in the stage colours, climbing from start to end. */
 function SixStages() {
   const notes: [number, number, number, string][] = [
@@ -163,10 +180,24 @@ function SixStages() {
         strokeDasharray="2 7"
         strokeLinecap="round"
       />
-      {notes.map(([x, y, r, color]) => (
+      {notes.map(([x, y, r, color], i) => (
         <g key={x}>
           <Note x={x} y={y} r={r} color={color} w={30} />
           <rect x={x - 8} y={y - 2} width="16" height="3.5" rx="1.75" fill={C.ink} opacity="0.3" />
+          {/* The whole picture is mirrored in RTL; flipping the label in place on its own centre
+              keeps the text readable and puts it under its (mirrored) square. */}
+          <g className="rtl:-scale-x-100" style={{ transformOrigin: `${x}px ${y + 26}px` }}>
+            <text
+              x={x}
+              y={y + 29}
+              textAnchor="middle"
+              fontSize="8.5"
+              fontWeight="600"
+              fill={STAGE_INK[i]}
+            >
+              {shortStageLabel(STAGES[i])}
+            </text>
+          </g>
         </g>
       ))}
     </Frame>

@@ -7,7 +7,6 @@ import { he } from "@/i18n/he";
 import { tutorial } from "@/i18n/tutorial.he";
 import { docDir, inlineSign, slide } from "@/components/motion";
 import { Button } from "@/components/ui/Button";
-import { IconButton } from "@/components/ui/IconButton";
 import { Logo } from "@/components/ui/Logo";
 import { cx } from "@/components/ui/cx";
 import { Slide } from "./Slide";
@@ -153,14 +152,16 @@ export function OnboardingSlider(props: OnboardingSliderProps) {
       )}
 
       <footer className="flex items-center justify-between gap-2 sm:gap-4">
-        <IconButton
-          aria-label={tutorial.prev}
+        {/* A visible "הקודם" like "הבא". Hidden on slide 1 but keeps its place (invisible), so the dots stay centred. */}
+        <Button
+          size="lg"
+          variant="secondary"
           onClick={() => go(index - 1)}
-          disabled={index === 0}
-          className="max-sm:hidden"
+          className={cx("max-sm:hidden", index === 0 && "invisible")}
         >
-          <ChevronRight aria-hidden className="ltr:-scale-x-100" />
-        </IconButton>
+          <ChevronRight aria-hidden className="size-5 ltr:-scale-x-100" />
+          {tutorial.prev}
+        </Button>
 
         <div className="flex min-w-0 items-center">
           {slides.map((_, i) => (
