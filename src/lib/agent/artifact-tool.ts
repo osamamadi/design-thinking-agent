@@ -71,50 +71,105 @@ const levelParam = (what: string) => ({
   enum: [...LEVELS],
 });
 
-export const UPDATE_ARTIFACT_DECLARATION: ToolDeclaration = {
-  name: "update_artifact",
-  description:
-    "Save one piece of the team's work, ONLY from what the students themselves wrote (never your own words, never a guess). " +
-    "persona (empathy): content. problem (define): hmw = the team's own How-Might-We sentence, mainValue, stakeholder. " +
-    "values (define): ONE value per call: value, stakeholder, priority (1 = most important); call again to change it. " +
-    "idea (ideate-divergent): ADDS one idea: text, author team|companion; a companion idea only after the team wrote one in this message, max 2 per turn. " +
-    "ratings (ideate-convergent): ideaId + the five levels exactly as the team rated them; never rate first. " +
-    "chosen_idea (ideate-convergent): ideaId + the team's own justification. " +
-    TEST_ARTIFACT_HELP +
-    "The server ignores calls the students' words do not back.",
-  parameters: {
-    properties: {
-      type: { type: "string", description: "Artifact type.", enum: [...ARTIFACT_TYPES] },
-      content: { type: "string", description: "persona: summarised from the students' text." },
-      hmw: {
-        type: "string",
-        description: "problem: the team's How-Might-We sentence, as written.",
-      },
-      mainValue: { type: "string", description: "problem: the main value, in the team's words." },
-      stakeholder: {
-        type: "string",
-        description:
-          "problem / values: who gets this value; test_question / test_feedback: the person (the team's words).",
-      },
-      value: { type: "string", description: "values: one value, in the team's words." },
-      priority: { type: "string", description: "values: the team's priority, 1 = most important." },
-      text: { type: "string", description: "idea: the idea in the author's words." },
-      author: { type: "string", description: "idea: who wrote it.", enum: ["team", "companion"] },
-      ideaId: { type: "string", description: "ratings / chosen_idea: the idea id, e.g. i3." },
-      desirability: levelParam("desirability"),
-      feasibility: levelParam("feasibility"),
-      viability: levelParam("viability"),
-      innovation: levelParam("innovation"),
-      complexity: levelParam("complexity"),
-      justification: {
-        type: "string",
-        description: "chosen_idea: why the team chose it, in the team's words.",
-      },
-      ...TEST_ARTIFACT_PARAMETERS,
-    },
-    required: ["type"],
-  },
+/** What each type means, for the tool description (one stage's types are sent per call). */
+const ARTIFACT_HELP: Record<ArtifactCallType, string> = {
+  persona: "persona (empathy): content. ",
+  problem: "problem (define): hmw = the team's own How-Might-We sentence, mainValue, stakeholder. ",
+  values:
+    "values (define): ONE value per call: value, stakeholder, priority (1 = most important); call again to change it. ",
+  idea: "idea (ideate-divergent): ADDS one idea: text, author team|companion; a companion idea only after the team wrote one in this message, max 2 per turn. ",
+  ratings:
+    "ratings (ideate-convergent): ideaId + the five levels exactly as the team rated them; never rate first. ",
+  chosen_idea: "chosen_idea (ideate-convergent): ideaId + the team's own justification. ",
+  ...TEST_ARTIFACT_HELP,
 };
+
+const ALL_PROPERTIES: ToolDeclaration["parameters"]["properties"] = {
+  content: { type: "string", description: "persona: summarised from the students' text." },
+  hmw: {
+    type: "string",
+    description: "problem: the team's How-Might-We sentence, as written.",
+  },
+  mainValue: { type: "string", description: "problem: the main value, in the team's words." },
+  stakeholder: {
+    type: "string",
+    description:
+      "problem / values: who gets this value; test_question / test_feedback: the person (the team's words).",
+  },
+  value: { type: "string", description: "values: one value, in the team's words." },
+  priority: { type: "string", description: "values: the team's priority, 1 = most important." },
+  text: { type: "string", description: "idea: the idea in the author's words." },
+  author: { type: "string", description: "idea: who wrote it.", enum: ["team", "companion"] },
+  ideaId: { type: "string", description: "ratings / chosen_idea: the idea id, e.g. i3." },
+  desirability: levelParam("desirability"),
+  feasibility: levelParam("feasibility"),
+  viability: levelParam("viability"),
+  innovation: levelParam("innovation"),
+  complexity: levelParam("complexity"),
+  justification: {
+    type: "string",
+    description: "chosen_idea: why the team chose it, in the team's words.",
+  },
+  ...TEST_ARTIFACT_PARAMETERS,
+};
+
+/** Which types use each parameter (the per-stage declaration keeps only its types' ones). */
+const PARAMETER_TYPES: Record<string, readonly ArtifactCallType[]> = {
+  content: ["persona"],
+  hmw: ["problem"],
+  mainValue: ["problem"],
+  stakeholder: ["problem", "values", "test_question", "test_feedback"],
+  value: ["values"],
+  priority: ["values"],
+  text: ["idea"],
+  author: ["idea"],
+  ideaId: ["ratings", "chosen_idea"],
+  desirability: ["ratings"],
+  feasibility: ["ratings"],
+  viability: ["ratings"],
+  innovation: ["ratings"],
+  complexity: ["ratings"],
+  justification: ["chosen_idea"],
+  description: ["prototype_plan"],
+  users: ["prototype_plan"],
+  task: ["prototype_plan"],
+  testGoal: ["prototype_plan"],
+  successSignal: ["prototype_plan"],
+  question: ["test_question"],
+  feedback: ["test_feedback"],
+  kind: ["test_feedback"],
+  feedbackId: ["change_decision"],
+  change: ["change_decision"],
+  decision: ["change_decision"],
+  reason: ["change_decision"],
+};
+
+/** `update_artifact` for the given types only (their help text and parameters). */
+export function updateArtifactDeclaration(types: readonly ArtifactCallType[]): ToolDeclaration {
+  const properties = Object.fromEntries(
+    Object.entries(ALL_PROPERTIES).filter(([key]) =>
+      (PARAMETER_TYPES[key] ?? []).some((t) => types.includes(t)),
+    ),
+  );
+  return {
+    name: "update_artifact",
+    description:
+      "Save one piece of the team's work, ONLY from what the students themselves wrote (never your own words, never a guess). " +
+      types.map((t) => ARTIFACT_HELP[t]).join("") +
+      "The server ignores calls the students' words do not back.",
+    parameters: {
+      properties: {
+        type: { type: "string", description: "Artifact type.", enum: [...types] },
+        ...properties,
+      },
+      required: ["type"],
+    },
+  };
+}
+
+/** Every type (the full declaration; the chat sends one stage's types, see tools.ts). */
+export const UPDATE_ARTIFACT_DECLARATION: ToolDeclaration =
+  updateArtifactDeclaration(ARTIFACT_TYPES);
 
 export type ArtifactCallCheck = { ok: true; call: ArtifactCall } | { ok: false; reason: string };
 

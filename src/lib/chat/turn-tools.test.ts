@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { companionFallback } from "@/i18n/companion.he";
 import { toProject } from "@/lib/data/convert";
 import { createMemoryStore } from "@/lib/data/memory-store";
 import { paths } from "@/lib/data/paths";
+import { PASTED_MATERIAL_LINE, stateBlock } from "@/lib/prompt/state";
 import {
   call,
   collect,
@@ -36,12 +38,12 @@ describe("chat turn with tools", () => {
     expect(provider.requests[0].tools?.map((t) => t.name)).toContain("suggest_stage_transition");
   });
 
-  it("runs ONE follow-up when the model returns only tool calls", async () => {
+  it("DISABLED follow-up (toolFollowUp: true): ONE follow-up when the model returns only tool calls", async () => {
     const provider = scriptedProvider(
       [call("flag_shortcut_request", { kind: "persona" })],
       [text("מה שמעתם מהמשתמשים?")],
     );
-    const { store, run } = setup(provider);
+    const { store, run } = setup(provider, { toolFollowUp: true });
     const events = await collect(await run("m1", "תכתוב לי פרסונה"));
     expect(deltaText(events)).toBe("מה שמעתם מהמשתמשים?");
     expect(events.at(-1)?.type).toBe("done");
@@ -52,18 +54,98 @@ describe("chat turn with tools", () => {
     expect(conv(store).shortcutRequests).toBe(1);
   });
 
-  it("with the follow-up off, a tools-only reply fails and saves nothing", async () => {
+  it("one model call: a tools-only reply gets the fixed question matched to what was applied", async () => {
     const provider = scriptedProvider([call("flag_shortcut_request", { kind: "ideas" })]);
     const seen: string[] = [];
     const { store, run } = setup(provider, {
-      toolFollowUp: false,
       onModelReply: (reply) => seen.push(...reply.toolCalls.map((c) => c.name)),
     });
     const events = await collect(await run("m1", "תן לי רעיונות"));
-    expect(events).toEqual([{ type: "error", code: "model_unavailable" }]);
+    expect(deltaText(events)).toBe(companionFallback.shortcut);
+    expect(events.at(-1)?.type).toBe("done");
     expect(provider.requests).toHaveLength(1);
     expect(seen).toEqual(["flag_shortcut_request"]);
+    expect(store.dump()[paths.message(ref, "m1_r")]).toMatchObject({
+      text: companionFallback.shortcut,
+    });
+    expect(conv(store).shortcutRequests).toBe(1);
+  });
+
+  it("a tools-only reply whose calls the server ignored gets the generic question", async () => {
+    const provider = scriptedProvider([
+      call("update_artifact", { type: "persona", content: PERSONA }),
+    ]);
+    const { store, run } = setup(provider);
+    const events = await collect(await run("m1", "בהפסקות"));
+    expect(deltaText(events)).toBe(companionFallback.generic);
+    expect(conv(store).artifacts).toEqual({});
+  });
+
+  it("a reply with no text and no tool calls still fails and saves nothing", async () => {
+    const provider = scriptedProvider([]);
+    const { store, run } = setup(provider);
+    const events = await collect(await run("m1", "שלום"));
+    expect(events).toEqual([{ type: "error", code: "model_unavailable" }]);
     expect(store.dump()[paths.message(ref, "m1_r")]).toBeUndefined();
+  });
+
+  it("sends only the current stage's tools and at most 10 history messages", async () => {
+    const seed: Record<string, Record<string, unknown>> = {};
+    for (let i = 0; i < 15; i++) {
+      seed[paths.message(ref, `old${i}`)] = {
+        role: i % 2 ? "companion" : "student",
+        text: `הודעה ${i}`,
+        createdAt: 10 + i,
+        status: "complete",
+        ...(i % 2 ? {} : { counted: true }),
+      };
+    }
+    const store = createMemoryStore({ ...projectSeed({ stage: "define" }), ...seed });
+    const provider = scriptedProvider([text("מי מקבל את הערך הזה?")]);
+    const { run } = setup(provider, { store });
+    await collect(await run("m1", "ערך חדש"));
+    const request = provider.requests[0];
+    expect(request.tools?.map((t) => t.name)).toEqual([
+      "update_artifact",
+      "suggest_stage_transition",
+      "flag_shortcut_request",
+    ]);
+    const typeEnum = request.tools?.[0].parameters.properties.type.enum;
+    expect(typeEnum).toEqual(["problem", "values"]);
+    const messages = request.history.flatMap((t) => t.text.split("\n\n"));
+    expect(messages).toHaveLength(10);
+    expect(messages.at(-1)).toContain("ערך חדש");
+  });
+
+  it("logs [usage] counts and saves one model_usage event per call (no text)", async () => {
+    const logs: { message: string; details?: Record<string, unknown> }[] = [];
+    const usage = { inputTokens: 6000, outputTokens: 80, thoughtsTokens: 120, cachedTokens: 4000 };
+    const provider = scriptedProvider([text("מה שמעתם?"), { type: "usage", usage }]);
+    const { store, run } = setup(provider, {
+      log: (message, details) => logs.push({ message, details }),
+    });
+    await collect(await run("m1", "שלום"));
+    expect(logs.find((l) => l.message === "[usage]")?.details).toEqual({
+      stage: "empathy",
+      call: 1,
+      ...usage,
+    });
+    expect(store.dump()[paths.event(ref, "model_usage-m1_r-1")]).toMatchObject({
+      type: "model_usage",
+      authorUid: null,
+      data: { stage: "empathy", call: 1, ...usage },
+    });
+  });
+
+  it("a mostly pasted message adds the pasted-material line; a typed one does not", async () => {
+    const provider = scriptedProvider([text("מה למדתם מזה?")], [text("מה למדתם מזה?")]);
+    const { run, prompts } = setup(provider);
+    const quote = "״אני מגיעה לספרייה רק אחרי העבודה ואין מקום״ אמרה סטודנטית בראיון";
+    await collect(await run("m1", quote, undefined, { pasted: true, pastedLength: quote.length }));
+    await collect(await run("m2", "אנחנו חושבים שזה קורה בערב"));
+    expect(prompts.map((p) => p.pastedMaterial)).toEqual([true, false]);
+    expect(stateBlock(prompts[0])).toContain(PASTED_MATERIAL_LINE);
+    expect(stateBlock(prompts[1])).not.toContain(PASTED_MATERIAL_LINE);
   });
 
   it("ignores and logs invalid tool calls; the reply is still saved", async () => {

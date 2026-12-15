@@ -50,7 +50,7 @@ describe("local e2e walk with the scripted model", () => {
               store,
               provider,
               systemPrompt: buildSystemPrompt,
-              toolFollowUp: true,
+              toolFollowUp: false,
               now: () => (clock += 1000),
               log: (message, details) => {
                 if (message.includes("ignored"))

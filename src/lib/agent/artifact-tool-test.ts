@@ -77,11 +77,15 @@ export const TEST_ARTIFACT_PARAMETERS = {
   reason: { type: "string" as const, description: "change_decision: why, in the team's words." },
 };
 
-export const TEST_ARTIFACT_HELP =
-  "prototype_plan (prototype): all five of description, users, task, testGoal, successSignal from the team's words; a new call replaces the plan. " +
-  "test_question (test): question (+ stakeholder if the team named one). " +
-  "test_feedback (test): stakeholder, feedback, kind; only feedback the team brought from a real person, never invented. " +
-  "change_decision (test): feedbackId, change, decision, reason, all as the team said them. ";
+export const TEST_ARTIFACT_HELP = {
+  prototype_plan:
+    "prototype_plan (prototype): all five of description, users, task, testGoal, successSignal from the team's words; a new call replaces the plan. ",
+  test_question: "test_question (test): question (+ stakeholder if the team named one). ",
+  test_feedback:
+    "test_feedback (test): stakeholder, feedback, kind; only feedback the team brought from a real person, never invented. ",
+  change_decision:
+    "change_decision (test): feedbackId, change, decision, reason, all as the team said them. ",
+} as const;
 
 type Check = { ok: true; call: TestArtifactCall } | { ok: false; reason: string };
 

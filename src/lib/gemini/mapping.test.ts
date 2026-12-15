@@ -1,7 +1,7 @@
-import { FunctionCallingConfigMode } from "@google/genai";
+import { FunctionCallingConfigMode, ThinkingLevel } from "@google/genai";
 import { describe, expect, it } from "vitest";
 import { TOOL_DECLARATIONS } from "@/lib/agent/tools";
-import { toChunks, toConfig, toContents } from "./mapping";
+import { thinkingConfigFor, toChunks, toConfig, toContents } from "./mapping";
 import type { StreamRequest } from "./types";
 
 const request: StreamRequest = {
@@ -78,5 +78,43 @@ describe("gemini mapping", () => {
     expect(toConfig(followUp).toolConfig?.functionCallingConfig?.mode).toBe(
       FunctionCallingConfigMode.NONE,
     );
+  });
+});
+
+describe("usage and thinking", () => {
+  it("adds one usage chunk with counts only when the response has usage metadata", () => {
+    const chunks = toChunks({
+      candidates: [{ content: { parts: [{ text: "שלום" }] } }],
+      usageMetadata: {
+        promptTokenCount: 6100,
+        candidatesTokenCount: 70,
+        thoughtsTokenCount: 150,
+        cachedContentTokenCount: 4096,
+        totalTokenCount: 6320,
+      },
+    });
+    expect(chunks).toEqual([
+      { type: "text", text: "שלום" },
+      {
+        type: "usage",
+        usage: { inputTokens: 6100, outputTokens: 70, thoughtsTokens: 150, cachedTokens: 4096 },
+      },
+    ]);
+    expect(toChunks({ candidates: [] })).toEqual([]);
+    expect(toChunks({ usageMetadata: {} })).toEqual([
+      {
+        type: "usage",
+        usage: { inputTokens: 0, outputTokens: 0, thoughtsTokens: 0, cachedTokens: 0 },
+      },
+    ]);
+  });
+
+  it("asks Gemini 3+ for low thinking and leaves older models at their default", () => {
+    expect(toConfig(request, "gemini-3-flash-preview").thinkingConfig).toEqual({
+      thinkingLevel: ThinkingLevel.LOW,
+    });
+    expect(thinkingConfigFor("gemini-2.5-flash")).toBeUndefined();
+    expect(thinkingConfigFor("models/gemini-2.0-flash")).toBeUndefined();
+    expect(toConfig(request).thinkingConfig).toBeUndefined();
   });
 });

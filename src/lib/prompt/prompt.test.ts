@@ -32,6 +32,7 @@ const baseState: PromptState = {
   brief: null,
   evidenceFromBrief: false,
   originQuestionDue: false,
+  pastedMaterial: false,
 };
 
 describe("buildSystemPrompt", () => {
@@ -107,6 +108,7 @@ describe("promptStateFor", () => {
       brief: null,
       evidenceFromBrief: false,
       originQuestionDue: false,
+      pastedMaterial: false,
     });
     expect(promptStateFor(conv, false)).toMatchObject({
       intensity: "HIGH",

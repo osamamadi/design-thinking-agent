@@ -315,7 +315,7 @@ export interface ReplyInProgress {
 /** A lock older than this is ignored (a crashed server never clears it). */
 export const REPLY_LOCK_TTL_MS = 120_000;
 /** Companion replies per team per day (Asia/Jerusalem calendar day). */
-export const DAILY_REPLY_LIMIT = 50;
+export const DAILY_REPLY_LIMIT = 100;
 
 /** One shared project per team. Stage fields are written by the server only. */
 export interface Project {
@@ -368,6 +368,10 @@ export const EVENT_TYPES = [
   "wireframe_version", // data: author ("companion" | "team"), number, components, stage
   "text_warning", // data: kind ("vague_feedback"), stage
   "questionnaire_submitted", // data: answered (number of items answered)
+  // Track B (docs/simplify-contract.md): one per model call; counts only, never text, and not in
+  // the CSV export allow-list. data: stage, call (1-based), inputTokens, outputTokens,
+  // thoughtsTokens, cachedTokens.
+  "model_usage",
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
@@ -688,7 +692,11 @@ export interface UseAdminActionsResult {
   /** Admin sets / resets a room's password (never readable afterwards). */
   resetRoomPassword: (teamId: string, password: string) => Promise<AdminResult>;
   /** Moves a student to another room of the same workshop (limit 4 still applies). */
-  moveMember: (teamId: string, uid: string, toTeamId: string) => Promise<AdminResult<{ deleted: boolean }>>;
+  moveMember: (
+    teamId: string,
+    uid: string,
+    toTeamId: string,
+  ) => Promise<AdminResult<{ deleted: boolean }>>;
   /** Removes a student from a room; `deleted` = the room was auto-deleted (empty, no messages). */
   removeMember: (teamId: string, uid: string) => Promise<AdminResult<{ deleted: boolean }>>;
   /** Fetches the CSV with the ID token and saves it through the browser (admin only). */
@@ -781,5 +789,59 @@ export interface WireframeSaveBody {
 export interface UseWireframeActionsResult {
   saving: boolean;
   /** Never throws; network errors resolve with `{ ok: false, code: "unknown" }`. */
-  saveWireframe: (baseWireframeId: string | null, spec: WireframeSpec) => Promise<WireframeSaveResult>;
+  saveWireframe: (
+    baseWireframeId: string | null,
+    spec: WireframeSpec,
+  ) => Promise<WireframeSaveResult>;
+}
+
+// ---- Track B (docs/simplify-contract.md): welcome back (presence) ----
+
+/** A key of the saved work (the `type` of an `artifact_saved` event). */
+export type ArtifactType = keyof Artifacts;
+
+/** One thing that happened while the caller was away (from the project's events, no text). */
+export interface SinceItem {
+  kind: "artifact" | "stage";
+  type?: ArtifactType;
+  stage?: StageId;
+  /** How many saves of this artifact type (artifact items only). */
+  count?: number;
+}
+
+export type PresenceErrorCode = "unauthorized" | "forbidden" | "no_team" | "unknown";
+
+/** POST /api/presence response. `previousSeenAt` null = the caller's first visit. */
+export type PresenceResult =
+  | { ok: true; previousSeenAt: number | null; since: SinceItem[] }
+  | { ok: false; code: PresenceErrorCode };
+
+/** One line of the welcome-back card: what the team should do next (texts live in the UI). */
+export type NextStepKey =
+  | "empathy_source"
+  | "empathy_persona"
+  | "empathy_move_on"
+  | "define_value"
+  | "define_hmw"
+  | "define_move_on"
+  | "divergent_more_ideas"
+  | "divergent_move_on"
+  | "convergent_rate"
+  | "convergent_choose"
+  | "convergent_move_on"
+  | "prototype_describe"
+  | "prototype_wireframe"
+  | "prototype_what_to_test"
+  | "test_questions"
+  | "test_feedback"
+  | "test_finish";
+
+export type WelcomeCheckKey = "persona" | "problem" | "ideas" | "chosen" | "wireframe";
+
+export interface WelcomeSummary {
+  stage: StageId;
+  doneStages: StageId[];
+  checks: { key: WelcomeCheckKey; done: boolean; progress?: { have: number; need: number } }[];
+  /** ONE line: the first missing step of the current stage. */
+  next: { key: NextStepKey; params?: Record<string, number> };
 }

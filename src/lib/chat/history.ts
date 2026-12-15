@@ -17,13 +17,24 @@ export function labelStudentText(message: Pick<Message, "authorName">, text: str
 }
 
 /**
- * Keeps messages up to and including the current student message, puts that message last,
+ * Messages sent to the model as chat history, the current one included (was 20; fewer input
+ * tokens per call). The server still reads HISTORY_LIMIT messages for its own checks.
+ */
+export const MODEL_HISTORY_MESSAGES = 10;
+
+/**
+ * Keeps the last `limit` messages up to and including the current student message, puts that message last,
  * drops empty texts and merges consecutive same-role turns (e.g. an earlier failed send that
  * never got a reply) so the model always sees alternating turns ending with the student.
  * Student texts carry their author's first name (`[Dana]: ...`); companion text is unchanged.
  */
-export function toModelHistory(recent: Message[], current: Message): ModelTurn[] {
-  const before = recent.filter((m) => m.id !== current.id && m.createdAt <= current.createdAt);
+export function toModelHistory(
+  recent: Message[],
+  current: Message,
+  limit: number = MODEL_HISTORY_MESSAGES,
+): ModelTurn[] {
+  const earlier = recent.filter((m) => m.id !== current.id && m.createdAt <= current.createdAt);
+  const before = limit > 1 ? earlier.slice(-(limit - 1)) : [];
   const turns: ModelTurn[] = [];
   for (const message of [...before, current]) {
     const raw = message.text.trim();

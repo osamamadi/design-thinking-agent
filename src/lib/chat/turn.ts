@@ -4,7 +4,7 @@
 // effects in one transaction, and always release the lock. Framework-free (no Next / Firebase imports) so it runs
 // against the in-memory store and a scripted provider in tests. The route only adds auth and
 // the real dependencies.
-import { TOOL_DECLARATIONS } from "@/lib/agent/tools";
+import { toolsForStage } from "@/lib/agent/tools";
 import { isAbortError, streamModelReply, type ModelReply } from "@/lib/agent/reply";
 import { beginTurn, releaseReplyLock } from "@/lib/data/begin-turn";
 import { createBriefRepository } from "@/lib/data/briefs";
@@ -13,15 +13,22 @@ import type { ProjectRef } from "@/lib/data/paths";
 import type { DocStore } from "@/lib/data/store";
 import { completeTurn } from "@/lib/data/turns";
 import type { UserSeed } from "@/lib/data/users";
-import { ModelError, type ModelProvider, type ToolCallChunk } from "@/lib/gemini/types";
+import {
+  ModelError,
+  type ModelProvider,
+  type ModelUsage,
+  type ToolCallChunk,
+} from "@/lib/gemini/types";
 import { companionMessageId } from "@/lib/ids";
-import { promptStateFor, type PromptState } from "@/lib/prompt/state";
+import { BRIEF_IN_PROMPT, promptStateFor, type PromptState } from "@/lib/prompt/state";
 import type { RetryOptions } from "@/lib/retry";
 import { isQuestionAnswered, previousCompanionText } from "@/lib/stage/intensity";
 import type { StudentText } from "@/lib/stage/text-match";
 import type { ChatErrorCode, ChatRequestBody, ChatStreamEvent, Message } from "@/lib/types";
+import { fallbackReply } from "./fallback-reply";
 import { toModelHistory } from "./history";
 import { encodeEvent } from "./ndjson";
+import { isMostlyPasted } from "./paste";
 
 export { isAbortError };
 
@@ -31,8 +38,9 @@ export interface ChatTurnDeps {
   /** Builds the system prompt for this turn's stage state (src/lib/prompt buildSystemPrompt). */
   systemPrompt: (state: PromptState) => Promise<string>;
   /**
-   * When the model calls tools but writes no text, make ONE follow-up call to get the text.
-   * Default true; the evals turn it off (the turn then fails with an empty reply).
+   * DISABLED by default (one model call per message; docs/DISABLED-FEATURES-token-work.md).
+   * When true and the model calls tools but writes no text, make ONE follow-up call to get the
+   * text. When false (default), the reply is a fixed question matched to what was saved.
    */
   toolFollowUp?: boolean;
   /** Observer for the raw model reply (evals); called before the turn is saved. */
@@ -143,12 +151,25 @@ export async function startChatTurn(
           previousCompanionText(recent, student),
         );
         const recentStudentMessages = recentStudentMessagesOf(recent, student);
-        // Exactly the version the turn's project snapshot points to, so the prompt and the
-        // recorded id always agree (versions are never changed).
-        const brief = project.brief
-          ? await createBriefRepository(deps.store).version(ref, project.brief.versionId)
-          : null;
-        const promptState = promptStateFor(project, questionAnswered, recentStudentMessages, brief);
+        // DISABLED (docs/DISABLED-FEATURES-token-work.md): the brief is only read for the prompt
+        // when BRIEF_IN_PROMPT is on. Then it is exactly the version the turn's project snapshot
+        // points to, so the prompt and the recorded id always agree (versions are never changed).
+        const brief =
+          BRIEF_IN_PROMPT && project.brief
+            ? await createBriefRepository(deps.store).version(ref, project.brief.versionId)
+            : null;
+        const pasted = isMostlyPasted(
+          student.text,
+          input.body.pasted ?? false,
+          input.body.pastedLength ?? 0,
+        );
+        const promptState = promptStateFor(
+          project,
+          questionAnswered,
+          recentStudentMessages,
+          brief,
+          pasted,
+        );
         turnBrief = {
           versionId: brief?.versionId ?? null,
           originQuestionDue: promptState.originQuestionDue,
@@ -162,22 +183,36 @@ export async function startChatTurn(
             history: toModelHistory(recent, student),
             currentText: student.text,
             signal: abort.signal,
-            tools: TOOL_DECLARATIONS,
+            tools: toolsForStage(project.stage),
           },
-          followUp: deps.toolFollowUp ?? true,
+          followUp: deps.toolFollowUp ?? false,
           onText: (text) => emit({ type: "delta", text }),
           sleep: deps.sleep,
           log,
           describe,
         });
         deps.onModelReply?.(reply);
+        const usage = reply.usage.flatMap((u, i) => (u ? [{ call: i + 1, usage: u }] : []));
+        for (const { call, usage: u } of usage) {
+          // Counts only, never text.
+          log("[usage]", { stage: project.stage, call, ...u });
+        }
 
         if (reply.aborted) {
           if (reply.text)
-            await saveTurn(reply.text, "stopped", questionAnswered, [], recentStudentMessages);
+            await saveTurn(
+              reply.text,
+              "stopped",
+              questionAnswered,
+              [],
+              recentStudentMessages,
+              usage,
+            );
           return;
         }
-        if (!reply.text.trim())
+        // Tools but no text: a fixed question matched to what was saved (no second model call).
+        const toolsOnly = !reply.text.trim() && reply.toolCalls.length > 0;
+        if (!reply.text.trim() && !toolsOnly)
           throw new ModelError("model_unavailable", false, "Empty model reply");
         const turn = await saveTurn(
           reply.text,
@@ -185,10 +220,12 @@ export async function startChatTurn(
           questionAnswered,
           reply.toolCalls,
           recentStudentMessages,
+          usage,
         );
         for (const ignored of turn.tools?.ignored ?? []) {
           log("chat: ignored invalid tool call", { name: ignored.name, reason: ignored.reason });
         }
+        if (toolsOnly) emit({ type: "delta", text: turn.companionText });
         emit({
           type: "done",
           messageId: replyId,
@@ -203,8 +240,11 @@ export async function startChatTurn(
         questionAnswered: boolean,
         toolCalls: ToolCallChunk[],
         recentStudentMessages: StudentText[],
+        usage: { call: number; usage: ModelUsage }[],
       ) =>
         completeTurn(deps.store, {
+          fallbackText: (tools) => fallbackReply(tools?.applied ?? []),
+          usage,
           ref,
           uid: input.uid,
           studentMessageId: student.id,

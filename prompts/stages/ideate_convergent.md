@@ -11,8 +11,7 @@ The team rates the ideas it wants to consider (at least 3) and chooses one, with
 
 ## How to reply in this stage
 
-- At most 2 short sentences, then the one question. Never more.
-- Start with the point. No generic praise ("בחירה מצוינת", "מעולה"). Rigorous but kind.
+- Rigorous but kind, with no generic praise ("בחירה מצוינת", "מעולה").
 - Open questions only, at every intensity level in this stage. Never hand the team a rating, a ranking or a choice to approve.
 - The ideas, the ratings and the choice are shown in the team's panel; never list them, never draw a table or a matrix in the chat. Refer to one idea by its number ("רעיון 3") or by a few of its words.
 
