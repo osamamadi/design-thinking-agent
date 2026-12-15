@@ -4,11 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { he } from "@/i18n/he";
 import type { FlowErrorCode } from "@/lib/types";
-import { useAuth, useFlowActions, useMyTeam, useRooms } from "@/lib/hooks";
+import { useFlowActions, useMyTeam, useRooms } from "@/lib/hooks";
 import { CreateRoomForm, type CreateRoomErrorField } from "@/components/flow/CreateRoomForm";
 import { FlowFrame } from "@/components/flow/FlowFrame";
 import { lockoutFrom, type Lockout } from "@/components/flow/Lockout";
-import { RoomChoice } from "@/components/flow/RoomChoice";
 import { RoomCreated } from "@/components/flow/RoomCreated";
 import type { RoomJoinError } from "@/components/flow/RoomRow";
 import { RoomsView } from "@/components/flow/RoomsView";
@@ -24,9 +23,9 @@ const LIST_CHANGES: FlowErrorCode[] = [
 ];
 
 export function TeamScreen() {
-  // Opens on the choice; "join" polls the rooms list, "create" is the new-room form.
-  const [view, setView] = useState<"choice" | "join" | "create">("choice");
-  // Came back to the choice from a sub-view (focus its title then, not on first load).
+  // Opens on the rooms list (it polls; "new room" sits on top of it); "create" is the new-room form.
+  const [view, setView] = useState<"list" | "create">("list");
+  // Came back to the list from the create form (focus its title then, not on first load).
   const [returned, setReturned] = useState(false);
   // The room this browser just opened, with the password the student typed (state only, never
   // stored): keeps /team open on the "share the password" confirmation.
@@ -40,13 +39,12 @@ export function TeamScreen() {
   const [lockout, setLockout] = useState<Lockout | null>(null);
   // Hold from the moment "open room" is pressed: the team listener can beat the POST response.
   const gate = useFlowGate("team", created !== null || creating);
-  const { user } = useAuth();
   const { team } = useMyTeam();
   const { createTeam, joinTeam } = useFlowActions();
   const router = useRouter();
   // Poll only while the list is on screen and the student has no room (Firestore read budget).
   const rooms = useRooms({
-    enabled: gate === "show" && view === "join" && !created && !creating && !team,
+    enabled: gate === "show" && view === "list" && !created && !creating && !team,
   });
 
   // The open room vanished from a refreshed list (auto-deleted): close it and say so.
@@ -99,27 +97,13 @@ export function TeamScreen() {
           onBack={() => {
             setCreateError(null);
             setReturned(true);
-            setView("choice");
+            setView("list");
           }}
           onSubmit={(name, password) => void create(name, password)}
         />
-      ) : view === "choice" ? (
-        <RoomChoice
-          workshopName={user?.activeWorkshop?.name ?? ""}
-          notice={notice}
-          focusTitle={returned}
-          onCreate={() => {
-            setNotice(null);
-            setView("create");
-          }}
-          onJoin={() => {
-            setNotice(null);
-            setView("join");
-          }}
-        />
       ) : (
         <RoomsView
-          workshopName={user?.activeWorkshop?.name ?? ""}
+          focusTitle={returned}
           status={rooms.status}
           rooms={rooms.rooms}
           stale={rooms.status === "ready" && rooms.error !== null}
@@ -138,14 +122,9 @@ export function TeamScreen() {
           notice={notice ?? (gone ? he.team.errors.not_found : null)}
           onNewRoom={() => {
             setNotice(null);
-            setView("create");
-          }}
-          onBack={() => {
-            setNotice(null);
             setOpenId(null);
             setJoinError(null);
-            setReturned(true);
-            setView("choice");
+            setView("create");
           }}
         />
       )}

@@ -61,7 +61,8 @@ export function CreateRoomForm(props: CreateRoomFormProps) {
         onSubmit(clean, password);
       }}
     >
-      <BackButton onClick={onBack} disabled={pending} />
+      {/* Back goes to the rooms list (the old "new or join" choice screen is gone). */}
+      <BackButton onClick={onBack} disabled={pending} label={he.team.backToRooms} />
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold leading-tight text-ink">{he.team.createTitle}</h1>
         <p className="text-muted">{he.team.createBody}</p>

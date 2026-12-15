@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { House, MessagesSquare, Settings, type LucideIcon } from "lucide-react";
+import { CircleQuestionMark, House, MessagesSquare, Settings, type LucideIcon } from "lucide-react";
 import { he } from "@/i18n/he";
+import { tutorial } from "@/i18n/tutorial.he";
 import type { UserRole } from "@/lib/types";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { cx } from "@/components/ui/cx";
@@ -31,6 +32,8 @@ export function itemsFor(role: UserRole): Item[] {
   return [
     { href: homeHref(role), label: he.shell.home, icon: House },
     { href: "/chat", label: he.shell.project, icon: MessagesSquare },
+    // The tutorial again (replay, nothing saved). Students only: the admin never sees it.
+    { href: "/how-it-works", label: tutorial.link, icon: CircleQuestionMark },
     { href: "/settings", label: he.shell.settings, icon: Settings },
   ];
 }
@@ -44,7 +47,7 @@ export interface NavLinksProps {
   onNavigate?: () => void;
 }
 
-/** Students: Home, Project, Settings. Admin: Home (= /admin), Settings. No "new chat": one project per team. */
+/** Students: Home, Project, How it works, Settings. Admin: Home (= /admin), Settings. No "new chat": one project per team. */
 export function NavLinks({ role, pathname, slim, onNavigate }: NavLinksProps) {
   if (!role) {
     return (

@@ -1,8 +1,12 @@
 "use client";
 
+import Link from "next/link";
+import { CircleQuestionMark } from "lucide-react";
 import { he } from "@/i18n/he";
+import { tutorial } from "@/i18n/tutorial.he";
 import type { Project, Team } from "@/lib/types";
 import { TopBar } from "@/components/shell/TopBar";
+import { Tooltip } from "@/components/ui/Tooltip";
 import type { BackActions } from "@/components/gamification/StageBackControl";
 import { ProgressRing } from "@/components/gamification/ProgressRing";
 import { StageJourneyBar } from "@/components/gamification/StageJourneyBar";
@@ -37,12 +41,15 @@ export function ChatHeader(props: ChatHeaderProps) {
   return (
     <TopBar
       actions={
-        <ProgressRing
-          size="sm"
-          value={project?.xp ?? 0}
-          label={he.gamification.conversationProgress}
-          color={stageTone[stage].cssFill}
-        />
+        <>
+          <HowItWorksLink />
+          <ProgressRing
+            size="sm"
+            value={project?.xp ?? 0}
+            label={he.gamification.conversationProgress}
+            color={stageTone[stage].cssFill}
+          />
+        </>
       }
       bottom={
         <>
@@ -66,5 +73,23 @@ export function ChatHeader(props: ChatHeaderProps) {
         </div>
       </div>
     </TopBar>
+  );
+}
+
+/** Icon link back to the tutorial (replay), 44px target, a tooltip on hover and focus. */
+function HowItWorksLink() {
+  return (
+    <Tooltip content={tutorial.linkHint}>
+      {(trigger) => (
+        <Link
+          href="/how-it-works"
+          aria-label={tutorial.link}
+          {...trigger}
+          className="inline-grid size-11 shrink-0 place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-ink"
+        >
+          <CircleQuestionMark aria-hidden className="size-5" />
+        </Link>
+      )}
+    </Tooltip>
   );
 }
