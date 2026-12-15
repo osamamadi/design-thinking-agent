@@ -1,3 +1,3 @@
-- [Workshop-wall design tokens](design_tokens_workshop_wall.md) — palette, stage colours, Rubik, radii, phase 1-5 patterns (brief), rooms v2 + 2026-11-27 redesign ("one sheet on the wall", /dev/redesign), wireframe sketch + editor
+- [Workshop-wall design tokens](design_tokens_workshop_wall.md) — palette, stage colours, Rubik, radii, phase 1-5 patterns (brief), rooms v2 + 2026-11-27 redesign ("one sheet on the wall", /dev/redesign), wireframe sketch + editor, welcome-back card
 - [MUST-list UI patterns](must_list_patterns.md) — /end screen, verbatim questionnaire card, simulation styling, wireframe editor dialog, brief a11y fixes
 - [Next 16 + QA gotchas](next16_app_gotchas.md) — dropped-segment error, Suspense for pathname, stale HMR, playwright-core via n8n, Date.now in render, prettier CRLF, worktree node_modules + Tailwind loader, Intl relative-time hydration, dummy Firebase env for worktree dev
