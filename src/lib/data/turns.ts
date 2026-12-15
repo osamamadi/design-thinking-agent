@@ -6,7 +6,7 @@
 import { applyToolCalls, type AppliedTools } from "@/lib/agent/apply";
 import { nextDailyReplies } from "@/lib/chat/daily-limit";
 import { ownsLock } from "@/lib/chat/reply-lock";
-import type { ToolCallChunk } from "@/lib/gemini/types";
+import type { ModelUsage, ToolCallChunk } from "@/lib/gemini/types";
 import type { StudentText } from "@/lib/stage/text-match";
 import type { Artifacts, BadgeId, PersistedMessageStatus, Project } from "@/lib/types";
 import { countComponents } from "@/lib/wireframe/outline";
@@ -68,10 +68,19 @@ export interface CompleteTurnInput {
   briefVersionId?: string | null;
   /** The prompt told the companion to ask the brief origin question (src/lib/brief/origin.ts). */
   originQuestionDue?: boolean;
+  /**
+   * The reply when `companionText` is empty (the model only called tools), chosen from what the
+   * tools actually did in this transaction (src/lib/chat/fallback-reply.ts).
+   */
+  fallbackText?: (tools: AppliedTools | undefined) => string;
+  /** Token counts of this turn's model calls, saved as `model_usage` events (counts only). */
+  usage?: readonly { call: number; usage: ModelUsage }[];
 }
 
 export interface CompleteTurnResult {
   companionMessageId: string;
+  /** The saved reply text (the fallback question when the model wrote none). */
+  companionText: string;
   xp: number;
   unlockedBadges: BadgeId[];
   /** False when this student message had already been counted. */
@@ -107,7 +116,13 @@ export async function completeTurn(
 
     if (studentData?.counted === true) {
       if (Object.keys(releaseLock).length > 0) tx.set(projectPath, releaseLock, { merge: true });
-      return { companionMessageId: replyId, xp: project.xp, unlockedBadges: [], counted: false };
+      return {
+        companionMessageId: replyId,
+        companionText: input.companionText,
+        xp: project.xp,
+        unlockedBadges: [],
+        counted: false,
+      };
     }
 
     const user = toUserProfile(input.uid, userData ?? {});
@@ -135,6 +150,10 @@ export async function completeTurn(
           })
         : undefined;
     const effects = tools?.effects ?? {};
+    const companionText =
+      input.companionText.trim() || !input.fallbackText
+        ? input.companionText
+        : input.fallbackText(tools);
     // Artifact badges: every member unlocks them on their next turn once the team's work is there.
     const artifacts: Artifacts = { ...project.artifacts, ...savedArtifacts(effects) };
     const unlockedBadges = [
@@ -149,7 +168,7 @@ export async function completeTurn(
       paths.message(ref, replyId),
       companionMessageDoc({
         id: replyId,
-        text: input.companionText,
+        text: companionText,
         status: input.status,
         now,
         briefVersionId: input.briefVersionId ?? null,
@@ -206,10 +225,30 @@ export async function completeTurn(
       tx.set(teamPath, { dailyReplies: nextDailyReplies(daily, now) }, { merge: true });
     }
     if (tools) writeToolEvents(tx, input, project, tools);
+    for (const { call, usage } of input.usage ?? []) {
+      // Counts only (never text); not in the CSV export allow-list (src/lib/admin/export.ts).
+      writeEvent(tx, ref, modelUsageEventId(replyId, call), {
+        type: "model_usage",
+        at: now,
+        authorUid: null,
+        data: {
+          stage: project.stage,
+          call,
+          inputTokens: usage.inputTokens,
+          outputTokens: usage.outputTokens,
+          thoughtsTokens: usage.thoughtsTokens,
+          cachedTokens: usage.cachedTokens,
+        },
+      });
+    }
 
-    return { companionMessageId: replyId, xp, unlockedBadges, counted: true, tools };
+    return { companionMessageId: replyId, companionText, xp, unlockedBadges, counted: true, tools };
   });
 }
+
+/** One `model_usage` event per model call of a reply (1-based call index). */
+export const modelUsageEventId = (replyMessageId: string, call: number) =>
+  `model_usage-${replyMessageId}-${call}`;
 
 /** Research events caused by the turn's applied tool calls (deterministic ids: no duplicates). */
 function writeToolEvents(

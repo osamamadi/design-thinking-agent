@@ -24,7 +24,7 @@ export function createGeminiProvider(): ModelProvider {
         response = await ai.models.generateContentStream({
           model,
           contents: toContents(request),
-          config: toConfig(request),
+          config: toConfig(request, model),
         });
       } catch (error) {
         throw toModelError(error);

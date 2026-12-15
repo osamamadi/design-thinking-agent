@@ -26,7 +26,22 @@ export interface ToolCallChunk {
   signature?: string;
 }
 
-export type ModelChunk = { type: "text"; text: string } | ToolCallChunk;
+/** Token counts the provider reported for one call (counts only, never text). */
+export interface ModelUsage {
+  inputTokens: number;
+  outputTokens: number;
+  thoughtsTokens: number;
+  /** Input tokens served from Google's (implicit) cache. */
+  cachedTokens: number;
+}
+
+/** The provider's latest usage report of the call (streams repeat it; the last one wins). */
+export interface UsageChunk {
+  type: "usage";
+  usage: ModelUsage;
+}
+
+export type ModelChunk = { type: "text"; text: string } | ToolCallChunk | UsageChunk;
 
 export interface StreamRequest {
   systemPrompt: string;
@@ -38,6 +53,7 @@ export interface StreamRequest {
   /** Functions the model may call. */
   tools?: ToolDeclaration[];
   /**
+   * DISABLED by default (one model call per message, ChatTurnDeps.toolFollowUp).
    * Follow-up request: the model answered the history with these calls and no text. The provider
    * appends them and a `{ ok: true }` response for each, and asks for text only (no new calls).
    */

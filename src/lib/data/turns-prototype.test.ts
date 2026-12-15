@@ -24,6 +24,7 @@ import {
 import { toProject } from "./convert";
 import { createMemoryStore } from "./memory-store";
 import { paths } from "./paths";
+import { BRIEF_IN_PROMPT } from "@/lib/prompt/state";
 import type { DocData } from "./store";
 
 const project = (store: ReturnType<typeof createMemoryStore>) =>
@@ -132,43 +133,47 @@ describe("Test turns", () => {
     expect(stateBlock(prompts[1])).toContain("The last feedback (f1) was flagged as vague");
   });
 
-  it("a stakeholder from the brief counts (the brief version is read in the turn)", async () => {
-    const store = createMemoryStore({
-      ...testSeed(),
-      [paths.project(ref)]: {
-        ...testSeed()[paths.project(ref)],
-        brief: { versionId: "b1", versionNumber: 1, savedAt: 1, qualifies: true },
-      },
-      [paths.briefVersion(ref, "b1")]: {
-        versionId: "b1",
-        versionNumber: 1,
-        source: "interviews",
-        customer: "דיקנט הסטודנטים",
-        stakeholders: "מנהלת הספרייה, רכזי המלגות",
-        problems: "",
-        findings: "x",
-        unknowns: "",
-        notes: "",
-      },
-    });
-    const feedback = {
-      type: "test_feedback",
-      stakeholder: "מנהלת הספרייה",
-      feedback: FEEDBACK,
-      kind: "quote",
-    };
-    const msg = FEEDBACK_MSG.replace("פגשנו את רכזת המלגות.", "פגשנו אותה אתמול.");
-    const { run } = setup(
-      scriptedProvider([text("מה עשתה אחר כך?"), call("update_artifact", feedback)]),
-      {
-        store,
-      },
-    );
-    await collect(await run("m1", msg));
-    expect(project(store).artifacts.testFeedback?.items[0]).toMatchObject({
-      stakeholder: "מנהלת הספרייה",
-    });
-  });
+  // DISABLED while the brief is hidden (BRIEF_IN_PROMPT, docs/DISABLED-FEATURES-token-work.md).
+  it.skipIf(!BRIEF_IN_PROMPT)(
+    "a stakeholder from the brief counts (the brief version is read in the turn)",
+    async () => {
+      const store = createMemoryStore({
+        ...testSeed(),
+        [paths.project(ref)]: {
+          ...testSeed()[paths.project(ref)],
+          brief: { versionId: "b1", versionNumber: 1, savedAt: 1, qualifies: true },
+        },
+        [paths.briefVersion(ref, "b1")]: {
+          versionId: "b1",
+          versionNumber: 1,
+          source: "interviews",
+          customer: "דיקנט הסטודנטים",
+          stakeholders: "מנהלת הספרייה, רכזי המלגות",
+          problems: "",
+          findings: "x",
+          unknowns: "",
+          notes: "",
+        },
+      });
+      const feedback = {
+        type: "test_feedback",
+        stakeholder: "מנהלת הספרייה",
+        feedback: FEEDBACK,
+        kind: "quote",
+      };
+      const msg = FEEDBACK_MSG.replace("פגשנו את רכזת המלגות.", "פגשנו אותה אתמול.");
+      const { run } = setup(
+        scriptedProvider([text("מה עשתה אחר כך?"), call("update_artifact", feedback)]),
+        {
+          store,
+        },
+      );
+      await collect(await run("m1", msg));
+      expect(project(store).artifacts.testFeedback?.items[0]).toMatchObject({
+        stakeholder: "מנהלת הספרייה",
+      });
+    },
+  );
 
   it("never simulates the customer in Test and never suggests a next stage", async () => {
     const store = createMemoryStore(testSeed());

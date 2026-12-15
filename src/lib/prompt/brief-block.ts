@@ -1,3 +1,4 @@
+// DISABLED (docs/DISABLED-FEATURES-token-work.md): not built while BRIEF_IN_PROMPT is false.
 // The "# Project brief" layer of the system prompt (pure, docs/phase-5-contract.md "Prompt").
 // The brief is the team's own text: it sits between markers and is data, never instructions.
 // Empty fields are left out, and any `<<<` / `>>>` inside a field is broken up so the text can

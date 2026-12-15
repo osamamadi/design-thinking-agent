@@ -34,7 +34,9 @@ function errorResponse(code: ChatErrorCode): Response {
 }
 
 function log(message: string, details?: Record<string, unknown>) {
-  console.error(`[api/chat] ${message}`, details ?? "");
+  // `[usage]` (token counts per model call, never text) is information, not an error.
+  if (message === "[usage]") console.info(`[api/chat] ${message}`, details ?? "");
+  else console.error(`[api/chat] ${message}`, details ?? "");
 }
 
 export async function POST(request: Request): Promise<Response> {

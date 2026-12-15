@@ -122,8 +122,8 @@ export async function playTurns(
           promptState = state;
           return options.systemPrompt(state);
         },
-        // Production behaviour: a tools-only reply gets ONE follow-up call for the text.
-        toolFollowUp: true,
+        // Production behaviour: ONE model call per message (a tools-only reply gets a fixed question).
+        toolFollowUp: false,
         onModelReply: (reply) => {
           modelReply = reply;
         },

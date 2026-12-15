@@ -1,9 +1,9 @@
 // System prompt layering (docs/phase-2-contract.md "Prompt layering"). Static layers first:
 // base, guardrails, stage file, then the artifacts block (if any) and the state block.
-// The last 20 messages are sent as chat history, not as part of this string.
+// The last MODEL_HISTORY_MESSAGES (src/lib/chat/history.ts) are sent as chat history, not here.
 import { stageFileName } from "@/lib/stage/order";
 import { briefBlock } from "./brief-block";
-import { artifactsBlock, stateBlock, type PromptState } from "./state";
+import { artifactsBlock, BRIEF_IN_PROMPT, stateBlock, type PromptState } from "./state";
 
 /** Reads a prompt file by its path relative to `prompts/` (e.g. `stages/empathy.md`). */
 export type PromptFileReader = (relativePath: string) => Promise<string>;
@@ -25,17 +25,20 @@ export async function buildSystemPrompt(
     read(GUARDRAILS_FILE),
     read(stageFile(state)),
   ]);
-  // The brief block (if any) sits between the stage file and the artifacts block.
+  // Static layers first, byte-identical between calls of a stage, so Google's implicit cache can
+  // reuse that prefix; the per-turn layers (artifacts, state) come last.
+  // DISABLED (docs/DISABLED-FEATURES-token-work.md): the brief block, between the stage file and
+  // the artifacts block, is only built when BRIEF_IN_PROMPT is on.
   const layers = [
     base,
     guardrails,
     stage,
-    briefBlock(state.brief),
+    BRIEF_IN_PROMPT ? briefBlock(state.brief) : null,
     artifactsBlock(state),
     stateBlock(state),
   ];
   return layers
-    .map((layer) => layer?.trim())
+    .map((layer) => layer?.replace(/\r\n/g, "\n").trim())
     .filter((layer): layer is string => Boolean(layer))
     .join(LAYER_SEPARATOR);
 }

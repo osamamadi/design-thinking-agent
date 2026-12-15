@@ -55,7 +55,16 @@ export interface PromptState {
   evidenceFromBrief: boolean;
   /** Tell the companion to ask, once, how the team got a quote or finding (src/lib/brief/origin.ts). */
   originQuestionDue: boolean;
+  /** The current student message is mostly pasted (src/lib/chat/paste.ts). */
+  pastedMaterial: boolean;
 }
+
+/**
+ * DISABLED (docs/DISABLED-FEATURES-token-work.md): the project brief is hidden, so it is not
+ * read, not built into the prompt (brief-block.ts), not named in the state block, and the
+ * origin question is never due. Set to true (and restore the prompt text) to turn it back on.
+ */
+export const BRIEF_IN_PROMPT = false;
 
 /** The project fields the prompt state reads (older callers may leave out the brief ones). */
 export type PromptConversation = StageState & Partial<Pick<Project, "briefOriginAskedAt">>;
@@ -69,6 +78,7 @@ export function promptStateFor(
   questionAnswered: boolean,
   recentStudentMessages: readonly (StudentText | string)[] = [],
   brief: Brief | null = null,
+  pastedMaterial = false,
 ): PromptState {
   const questionsAnswered = conversation.questionsAnsweredInStage + (questionAnswered ? 1 : 0);
   const studentMessagesInStage = Math.floor(conversation.messagesInStage / 2) + 1;
@@ -86,9 +96,10 @@ export function promptStateFor(
     transitionReady,
     nextStage: nextStage(conversation.stage),
     persona,
-    brief,
+    brief: BRIEF_IN_PROMPT ? brief : null,
     evidenceFromBrief: conversation.evidence?.origin === "brief",
-    originQuestionDue: originQuestionDue(conversation, transitionReady),
+    originQuestionDue: BRIEF_IN_PROMPT && originQuestionDue(conversation, transitionReady),
+    pastedMaterial,
     evidenceRecorded: conversation.evidence !== null,
     studentsWrotePersona: studentWrotePersona(messages.map((m) => m.text)),
     artifacts: conversation.artifacts,
@@ -121,6 +132,9 @@ export const BRIEF_SAVED_LINE = "Project brief: saved.";
 export const NO_BRIEF_LINE = "Project brief: none. The work is not based on real data.";
 export const ORIGIN_QUESTION_DUE_LINE =
   "Brief origin question: due. The brief is what lets this team leave Empathy.";
+/** Added when the current message is mostly pasted (docs/simplify-contract.md, Track B 7). */
+export const PASTED_MATERIAL_LINE =
+  "The team's current message is mostly pasted text: treat it as real material they brought (for example interview quotes or notes). Do not refuse or criticise it; ask, in your one question, what it means to them or what they learned from it.";
 
 /** Stage-specific facts the model cannot see by itself (what the server will accept). */
 function stageFacts(state: PromptState): string[] {
@@ -128,7 +142,7 @@ function stageFacts(state: PromptState): string[] {
   switch (state.stage) {
     case "empathy":
       return [
-        `Source of the team's information (interviews, observations or data) recorded: ${state.evidenceRecorded && state.evidenceFromBrief ? "yes (from the project brief)" : yesNo(state.evidenceRecorded, "The team has not said where its information comes from; never assume interviews exist.")}`,
+        `Source of the team's information (interviews, observations or data) recorded: ${BRIEF_IN_PROMPT && state.evidenceRecorded && state.evidenceFromBrief ? "yes (from the project brief)" : yesNo(state.evidenceRecorded, "The team has not said where its information comes from; never assume interviews exist.")}`,
         `The students wrote a persona themselves (own text, 30+ words, in their last 3 messages): ${yesNo(state.studentsWrotePersona, "Do not save a persona and do not talk as if one exists.")}`,
         ...(state.originQuestionDue ? [ORIGIN_QUESTION_DUE_LINE] : []),
       ];
@@ -168,8 +182,9 @@ export function stateBlock(state: PromptState): string {
     "# Current state",
     `Stage: ${state.stage} (${position}). Intensity: ${state.intensity}. Questions answered in this stage: ${state.questionsAnswered}.`,
     transition,
-    state.brief ? BRIEF_SAVED_LINE : NO_BRIEF_LINE,
+    ...(BRIEF_IN_PROMPT ? [state.brief ? BRIEF_SAVED_LINE : NO_BRIEF_LINE] : []),
     ...stageFacts(state),
+    ...(state.pastedMaterial ? [PASTED_MATERIAL_LINE] : []),
     `Intensity levels: ${INTENSITY_MEANING.HIGH} ${INTENSITY_MEANING.MEDIUM} ${INTENSITY_MEANING.LOW}`,
   ].join("\n");
 }

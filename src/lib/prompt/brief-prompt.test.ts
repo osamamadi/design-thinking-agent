@@ -7,6 +7,7 @@ import { buildSystemPrompt, LAYER_SEPARATOR, type PromptFileReader } from "./bui
 import { BRIEF_CLOSE, BRIEF_OPEN, briefBlock } from "./brief-block";
 import { readPromptFile } from "./files";
 import {
+  BRIEF_IN_PROMPT,
   BRIEF_SAVED_LINE,
   NO_BRIEF_LINE,
   ORIGIN_QUESTION_DUE_LINE,
@@ -73,7 +74,8 @@ describe("briefBlock", () => {
   });
 });
 
-describe("state block lines", () => {
+// DISABLED while the brief is hidden (BRIEF_IN_PROMPT, docs/DISABLED-FEATURES-token-work.md).
+describe.skipIf(!BRIEF_IN_PROMPT)("state block lines", () => {
   it("every stage says whether a brief is saved", () => {
     for (const stage of ["empathy", "define", "test"] as const) {
       const none = stateBlock(promptStateFor({ ...ready, stage, evidence: null }, false));
@@ -98,7 +100,7 @@ describe("state block lines", () => {
   });
 });
 
-describe("origin question", () => {
+describe.skipIf(!BRIEF_IN_PROMPT)("origin question", () => {
   it("due only in empathy, with brief evidence, never asked, transition conditions met this turn", () => {
     expect(promptStateFor(ready, true, [], brief()).originQuestionDue).toBe(true);
     // Without this turn's answer only 1 question is answered: not ready, not due.
@@ -127,7 +129,7 @@ describe("origin question", () => {
   });
 });
 
-describe("prompt layering with a brief", () => {
+describe.skipIf(!BRIEF_IN_PROMPT)("prompt layering with a brief", () => {
   const files: Record<string, string> = {
     "base.md": "BASE",
     "guardrails.md": "GUARD",

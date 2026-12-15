@@ -12,6 +12,7 @@ import { buildSystemPrompt, type PromptFileReader } from "@/lib/prompt/build";
 import type { DocData } from "@/lib/data/store";
 import type { ModelProvider } from "@/lib/gemini/types";
 import type { PromptState } from "@/lib/prompt/state";
+import { BRIEF_IN_PROMPT } from "@/lib/prompt/state";
 import { call, collect, projectSeed, ref, scriptedProvider, setup, text } from "./turn-test-utils";
 
 const PERSONA = "נועה, סטודנטית שעובדת בערב";
@@ -75,51 +76,58 @@ const doc = (store: MemoryStore, path: string) => store.dump()[path];
 const ANSWER = "ראיינו שלוש סטודנטיות שעובדות בערב";
 
 describe("chat turn with a project brief (mock LLM)", () => {
-  it("puts the brief in the prompt and records its version on both messages and the event", async () => {
-    const store = readyStore();
-    const brief = await withBrief(store);
-    const provider = scriptedProvider([text("כתבתם על ספריית הקמפוס; מה עוד?")]);
-    const { run, texts, prompts } = promptCapture(store, provider);
-    await collect(await run("m1", "שלום"));
+  // DISABLED while the brief is hidden (BRIEF_IN_PROMPT, docs/DISABLED-FEATURES-token-work.md).
+  it.skipIf(!BRIEF_IN_PROMPT)(
+    "puts the brief in the prompt and records its version on both messages and the event",
+    async () => {
+      const store = readyStore();
+      const brief = await withBrief(store);
+      const provider = scriptedProvider([text("כתבתם על ספריית הקמפוס; מה עוד?")]);
+      const { run, texts, prompts } = promptCapture(store, provider);
+      await collect(await run("m1", "שלום"));
 
-    expect(texts[0]).toContain("# Project brief");
-    expect(texts[0]).toContain(`Quotes and findings: ${QUALIFYING.findings}`);
-    expect(texts[0]).toContain("Project brief: saved.");
-    expect(prompts[0].brief?.versionId).toBe(brief.versionId);
-    expect(doc(store, paths.message(ref, "m1")).briefVersionId).toBe(brief.versionId);
-    expect(doc(store, paths.message(ref, "m1_r")).briefVersionId).toBe(brief.versionId);
-    expect(doc(store, paths.event(ref, "message_sent-m1")).data).toMatchObject({
-      briefVersionId: brief.versionId,
-    });
-  });
+      expect(texts[0]).toContain("# Project brief");
+      expect(texts[0]).toContain(`Quotes and findings: ${QUALIFYING.findings}`);
+      expect(texts[0]).toContain("Project brief: saved.");
+      expect(prompts[0].brief?.versionId).toBe(brief.versionId);
+      expect(doc(store, paths.message(ref, "m1")).briefVersionId).toBe(brief.versionId);
+      expect(doc(store, paths.message(ref, "m1_r")).briefVersionId).toBe(brief.versionId);
+      expect(doc(store, paths.event(ref, "message_sent-m1")).data).toMatchObject({
+        briefVersionId: brief.versionId,
+      });
+    },
+  );
 
-  it("the reply records the version its prompt used, even if a teammate saves meanwhile", async () => {
-    const store = readyStore();
-    const v1 = await withBrief(store);
-    let resume = () => {};
-    const gate = new Promise<void>((resolve) => (resume = resolve));
-    const gated: ModelProvider = {
-      name: "test",
-      async *stream() {
-        await gate;
-        yield text("ומה עוד?");
-      },
-    };
-    const { run, texts } = promptCapture(store, gated);
-    const stream = await run("m1", "שלום");
-    const v2 = await saveBrief(store, {
-      ref,
-      uid: "u1",
-      name: "Dana",
-      input: saveInput({ ...QUALIFYING, notes: "עוד" }, v1.versionId),
-      now: 50,
-    });
-    resume();
-    await collect(stream);
-    expect(v2.ok && v2.brief.versionId).not.toBe(v1.versionId);
-    expect(doc(store, paths.message(ref, "m1_r")).briefVersionId).toBe(v1.versionId);
-    expect(texts[0]).not.toContain("Notes: עוד");
-  });
+  it.skipIf(!BRIEF_IN_PROMPT)(
+    "the reply records the version its prompt used, even if a teammate saves meanwhile",
+    async () => {
+      const store = readyStore();
+      const v1 = await withBrief(store);
+      let resume = () => {};
+      const gate = new Promise<void>((resolve) => (resume = resolve));
+      const gated: ModelProvider = {
+        name: "test",
+        async *stream() {
+          await gate;
+          yield text("ומה עוד?");
+        },
+      };
+      const { run, texts } = promptCapture(store, gated);
+      const stream = await run("m1", "שלום");
+      const v2 = await saveBrief(store, {
+        ref,
+        uid: "u1",
+        name: "Dana",
+        input: saveInput({ ...QUALIFYING, notes: "עוד" }, v1.versionId),
+        now: 50,
+      });
+      resume();
+      await collect(stream);
+      expect(v2.ok && v2.brief.versionId).not.toBe(v1.versionId);
+      expect(doc(store, paths.message(ref, "m1_r")).briefVersionId).toBe(v1.versionId);
+      expect(texts[0]).not.toContain("Notes: עוד");
+    },
+  );
 
   it("brief text is never saved as the team's persona", async () => {
     const longPersona =
@@ -135,44 +143,47 @@ describe("chat turn with a project brief (mock LLM)", () => {
     expect(project(store).artifacts.persona).toBeUndefined();
   });
 
-  it("asks the origin question once, does not block the transition, and records versions on the move", async () => {
-    const store = readyStore();
-    const brief = await withBrief(store);
-    expect(project(store).evidence).toMatchObject({ origin: "brief" });
-    const provider = scriptedProvider([
-      call("suggest_stage_transition", { to: "define", reason: "מוכנים" }),
-      text("כתבתם ש״הכול סגור״; איך הגעתם לזה?"),
-    ]);
-    const { run, prompts, texts } = promptCapture(store, provider);
-    await collect(await run("m1", ANSWER));
+  it.skipIf(!BRIEF_IN_PROMPT)(
+    "asks the origin question once, does not block the transition, and records versions on the move",
+    async () => {
+      const store = readyStore();
+      const brief = await withBrief(store);
+      expect(project(store).evidence).toMatchObject({ origin: "brief" });
+      const provider = scriptedProvider([
+        call("suggest_stage_transition", { to: "define", reason: "מוכנים" }),
+        text("כתבתם ש״הכול סגור״; איך הגעתם לזה?"),
+      ]);
+      const { run, prompts, texts } = promptCapture(store, provider);
+      await collect(await run("m1", ANSWER));
 
-    expect(prompts[0].originQuestionDue).toBe(true);
-    expect(texts[0]).toContain("Brief origin question: due.");
-    expect(project(store).briefOriginAskedAt).not.toBeNull();
-    expect(project(store).pendingTransition).toMatchObject({ to: "define" });
-    expect(doc(store, paths.event(ref, "brief_origin_asked-m1_r"))).toMatchObject({
-      type: "brief_origin_asked",
-      authorUid: null,
-      data: { briefVersionId: brief.versionId, stage: "empathy" },
-    });
+      expect(prompts[0].originQuestionDue).toBe(true);
+      expect(texts[0]).toContain("Brief origin question: due.");
+      expect(project(store).briefOriginAskedAt).not.toBeNull();
+      expect(project(store).pendingTransition).toMatchObject({ to: "define" });
+      expect(doc(store, paths.event(ref, "brief_origin_asked-m1_r"))).toMatchObject({
+        type: "brief_origin_asked",
+        authorUid: null,
+        data: { briefVersionId: brief.versionId, stage: "empathy" },
+      });
 
-    await collect(await run("m2", "עדיין חושבים על זה, אבל נראה לנו שכן"));
-    expect(prompts[1].originQuestionDue).toBe(false);
-    expect(Object.keys(store.dump()).filter((p) => p.includes("brief_origin_asked"))).toHaveLength(
-      1,
-    );
+      await collect(await run("m2", "עדיין חושבים על זה, אבל נראה לנו שכן"));
+      expect(prompts[1].originQuestionDue).toBe(false);
+      expect(
+        Object.keys(store.dump()).filter((p) => p.includes("brief_origin_asked")),
+      ).toHaveLength(1);
 
-    // The team confirms without answering: the move records the brief version.
-    const moved = await runStageAction(store, {
-      uid: "u1",
-      body: { projectId: "p1", action: "confirm" },
-      now: 9_000,
-    });
-    expect(moved.result).toEqual({ ok: true, stage: "define" });
-    expect(project(store).stageHistory.at(-1)?.briefVersionId).toBe(brief.versionId);
-    const transition = Object.values(store.dump()).find((d) => d.type === "stage_transition");
-    expect(transition?.data).toMatchObject({ briefVersionId: brief.versionId });
-  });
+      // The team confirms without answering: the move records the brief version.
+      const moved = await runStageAction(store, {
+        uid: "u1",
+        body: { projectId: "p1", action: "confirm" },
+        now: 9_000,
+      });
+      expect(moved.result).toEqual({ ok: true, stage: "define" });
+      expect(project(store).stageHistory.at(-1)?.briefVersionId).toBe(brief.versionId);
+      const transition = Object.values(store.dump()).find((d) => d.type === "stage_transition");
+      expect(transition?.data).toMatchObject({ briefVersionId: brief.versionId });
+    },
+  );
 
   it("a stopped reply does not use up the origin question", async () => {
     const store = readyStore();
@@ -235,7 +246,9 @@ describe("older documents without any brief fields", () => {
       originQuestionDue: false,
       transitionReady: true,
     });
-    expect(texts[0]).toContain("Project brief: none. The work is not based on real data.");
+    expect(texts[0].includes("Project brief: none. The work is not based on real data.")).toBe(
+      BRIEF_IN_PROMPT,
+    );
     expect(texts[0]).toContain("recorded: yes\n");
     expect(doc(store, paths.message(ref, "m1")).briefVersionId).toBeNull();
     expect(doc(store, paths.message(ref, "m1_r")).briefVersionId).toBeNull();

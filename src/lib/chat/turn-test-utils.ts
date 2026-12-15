@@ -4,7 +4,7 @@ import { paths } from "@/lib/data/paths";
 import { newProjectDoc } from "@/lib/data/projects";
 import type { ModelChunk, ModelProvider, StreamRequest } from "@/lib/gemini/types";
 import type { PromptState } from "@/lib/prompt/state";
-import type { ChatStreamEvent } from "@/lib/types";
+import type { ChatRequestBody, ChatStreamEvent } from "@/lib/types";
 import { createNdjsonParser } from "./ndjson";
 import { startChatTurn, type ChatTurnDeps } from "./turn";
 
@@ -78,12 +78,17 @@ export function setup(
     sleep: async () => {},
     ...options,
   };
-  const run = (messageId: string, body: string, signal = new AbortController().signal) =>
+  const run = (
+    messageId: string,
+    body: string,
+    signal = new AbortController().signal,
+    extra: Pick<ChatRequestBody, "pasted" | "pastedLength"> = {},
+  ) =>
     startChatTurn(deps, {
       uid: "u1",
       authorName: "Dana",
       userSeed: seed,
-      body: { projectId: "p1", messageId, text: body },
+      body: { projectId: "p1", messageId, text: body, ...extra },
       signal,
     });
   return { store, run, prompts };

@@ -1,13 +1,16 @@
-// Streams one model reply with tools: text is forwarded as it arrives, tool calls are collected
-// silently. If the model called tools but wrote no text, ONE follow-up call (function responses
-// `{ ok: true }`) gets the text, unless `followUp` is off. Framework-free.
+// Streams one model reply with tools: text is forwarded as it arrives, tool calls and the token
+// usage are collected silently. ONE model call per student message: when the model calls tools
+// but writes no text, the chat turn shows a fixed question (src/lib/chat/fallback-reply.ts).
+// DISABLED (docs/DISABLED-FEATURES-token-work.md): with `followUp` on, ONE follow-up call
+// (function responses `{ ok: true }`) gets the text instead. Framework-free.
 import { modelRetryDelay } from "@/lib/gemini/errors";
-import type { ModelProvider, StreamRequest, ToolCallChunk } from "@/lib/gemini/types";
+import type { ModelProvider, ModelUsage, StreamRequest, ToolCallChunk } from "@/lib/gemini/types";
 import { withRetry, type RetryOptions } from "@/lib/retry";
 
 export interface ReplyOptions {
   provider: ModelProvider;
   request: StreamRequest;
+  /** Make a second call for the text after a tools-only reply. Production: false. */
   followUp: boolean;
   onText: (text: string) => void;
   sleep?: RetryOptions["sleep"];
@@ -21,6 +24,8 @@ export interface ModelReply {
   toolCalls: ToolCallChunk[];
   aborted: boolean;
   followedUp: boolean;
+  /** Token usage of each model call of this reply, in order (null = the provider sent none). */
+  usage: (ModelUsage | null)[];
 }
 
 export function isAbortError(error: unknown): boolean {
@@ -53,6 +58,7 @@ async function streamOnce(options: ReplyOptions, request: StreamRequest) {
 
   let text = "";
   const toolCalls: ToolCallChunk[] = [];
+  let usage: ModelUsage | null = null;
   let result = first.result;
   try {
     while (!result.done) {
@@ -60,6 +66,8 @@ async function streamOnce(options: ReplyOptions, request: StreamRequest) {
       if (chunk.type === "text") {
         text += chunk.text;
         options.onText(chunk.text);
+      } else if (chunk.type === "usage") {
+        usage = chunk.usage;
       } else {
         toolCalls.push(chunk);
       }
@@ -70,13 +78,13 @@ async function streamOnce(options: ReplyOptions, request: StreamRequest) {
     if (!isAbortError(error) && !signal.aborted) throw error;
   }
   if (signal.aborted) await first.iterator.return?.();
-  return { text, toolCalls, aborted: signal.aborted };
+  return { text, toolCalls, aborted: signal.aborted, usage };
 }
 
 export async function streamModelReply(options: ReplyOptions): Promise<ModelReply> {
-  const first = await streamOnce(options, options.request);
+  const { usage, ...first } = await streamOnce(options, options.request);
   if (first.aborted || first.text.trim() || first.toolCalls.length === 0 || !options.followUp) {
-    return { ...first, followedUp: false };
+    return { ...first, followedUp: false, usage: [usage] };
   }
   const second = await streamOnce(options, { ...options.request, toolCalls: first.toolCalls });
   if (second.toolCalls.length > 0) {
@@ -89,5 +97,6 @@ export async function streamModelReply(options: ReplyOptions): Promise<ModelRepl
     toolCalls: first.toolCalls,
     aborted: second.aborted,
     followedUp: true,
+    usage: [usage, second.usage],
   };
 }

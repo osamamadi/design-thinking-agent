@@ -1,6 +1,7 @@
 // Phase 3 chat turn: research events and author labels in the model history.
 import { describe, expect, it } from "vitest";
 import { paths } from "@/lib/data/paths";
+import { ModelError, type ModelProvider } from "@/lib/gemini/types";
 import type { Message } from "@/lib/types";
 import { authorLabel, toModelHistory } from "./history";
 import { call, collect, ref, scriptedProvider, text } from "./turn-test-utils";
@@ -107,12 +108,16 @@ describe("research events of a chat turn", () => {
 
   it("a failed reply writes no tool events", async () => {
     const w = teamWorld();
-    await collect(
-      await w.send(scriptedProvider([call("flag_shortcut_request", { kind: "persona" })]), "m1", {
-        text: "תכתוב לי פרסונה",
-      }),
-    );
-    // The follow-up repeats the tools-only script: an empty reply, nothing applied.
+    // The stream breaks after the tool call: no reply is saved, nothing is applied.
+    const failing: ModelProvider = {
+      name: "failing",
+      async *stream() {
+        yield call("flag_shortcut_request", { kind: "persona" });
+        throw new ModelError("model_unavailable", false, "broken stream");
+      },
+    };
+    const events = await collect(await w.send(failing, "m1", { text: "תכתוב לי פרסונה" }));
+    expect(events.at(-1)).toEqual({ type: "error", code: "model_unavailable" });
     expect(w.event("shortcut_request-m1")).toBeUndefined();
   });
 });
