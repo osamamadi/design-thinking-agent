@@ -11,6 +11,7 @@ import type { BackActions } from "@/components/gamification/StageBackControl";
 import { ProgressRing } from "@/components/gamification/ProgressRing";
 import { StageJourneyBar } from "@/components/gamification/StageJourneyBar";
 import { stageTone } from "@/components/gamification/stages";
+import { WelcomeTriggerButton } from "@/components/welcome/WelcomeTrigger";
 import { StageStrip } from "./StageStrip";
 import { TeamBadge } from "./TeamBadge";
 
@@ -42,6 +43,7 @@ export function ChatHeader(props: ChatHeaderProps) {
     <TopBar
       actions={
         <>
+          <WelcomeTriggerButton />
           <HowItWorksLink />
           <ProgressRing
             size="sm"
