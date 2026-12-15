@@ -29,7 +29,7 @@ const workshopsRoute = await import("@/app/api/admin/workshops/route");
 const workshopRoute = await import("@/app/api/admin/workshops/[id]/route");
 const exportRoute = await import("@/app/api/admin/workshops/[id]/export/route");
 const teamsRoute = await import("@/app/api/admin/teams/[id]/route");
-const joinRoute = await import("@/app/api/workshop/join/route");
+const joinRoute = await import("@/app/api/workshop/join/join-handler");
 const teamRoute = await import("@/app/api/team/route");
 const consentRoute = await import("@/app/api/consent/route");
 

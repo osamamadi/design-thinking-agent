@@ -29,7 +29,7 @@ vi.mock("@/lib/firebase/admin", () => ({
 vi.mock("@/lib/data/admin-store", () => ({ createAdminStore: () => mocks.store }));
 
 const teamRoute = await import("@/app/api/team/route");
-const joinRoute = await import("@/app/api/workshop/join/route");
+const joinRoute = await import("@/app/api/workshop/join/join-handler");
 const membersRoute = await import("@/app/api/admin/teams/[id]/members/route");
 const passwordRoute = await import("@/app/api/admin/teams/[id]/password/route");
 

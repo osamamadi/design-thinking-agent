@@ -1,78 +1,25 @@
-// /api/brief (docs/phase-5-contract.md): the team's project brief, for team members only.
-// GET ?projectId= reads the current brief; POST saves a new version (no model call), refused with
-// `workshop_closed` (409) once the admin closed the workshop. The brief
-// itself is server-only in Firestore; the logic lives in src/lib/data/briefs.ts. Both handlers read
-// `request.headers` first (authenticateRequest), so with cacheComponents they run at request time.
-import { authenticateRequest } from "@/lib/auth/request";
+// /api/brief: unhooked while the project brief is hidden (docs/simplify-contract.md, Track A).
+// GET and POST both answer 404 `not_found`; the real handlers are ./brief-handlers.ts.
+import { connection } from "next/server";
 import { BRIEF_ERROR_STATUS } from "@/lib/brief/client";
-import { BRIEF_MAX_BODY_BYTES, parseBriefSaveBody } from "@/lib/brief/content";
-import { describe } from "@/lib/chat/turn";
-import { readBriefForMember, saveBrief } from "@/lib/data/briefs";
-import { isValidId } from "@/lib/ids";
-import type { BriefErrorCode, BriefGetResult, BriefSaveResult } from "@/lib/types";
+import type { BriefGetResult } from "@/lib/types";
 
 // No `runtime` export: it is rejected with cacheComponents, and Node.js is already the default.
 
-function json(result: BriefGetResult | BriefSaveResult): Response {
+function notFound(): Response {
+  const result: BriefGetResult = { ok: false, code: "not_found" };
   return Response.json(result, {
-    status: result.ok ? 200 : BRIEF_ERROR_STATUS[result.code],
+    status: BRIEF_ERROR_STATUS.not_found,
     headers: { "Cache-Control": "no-store" },
   });
 }
 
-const fail = (code: BriefErrorCode) => json({ ok: false, code });
-
-function log(message: string, details?: Record<string, unknown>) {
-  console.error(`[api/brief] ${message}`, details ?? "");
+// DISABLED (docs/DISABLED-FEATURES.md): was `export { GET, POST } from "./brief-handlers";`
+export async function GET(): Promise<Response> {
+  await connection(); // answer at request time, never a prerendered response
+  return notFound();
 }
 
-export async function GET(request: Request): Promise<Response> {
-  const auth = await authenticateRequest(request, log);
-  if (!auth.ok) return fail(auth.code);
-  const projectId = new URL(request.url).searchParams.get("projectId");
-  if (!isValidId(projectId)) return fail("invalid_request");
-  try {
-    return json(await readBriefForMember(auth.store, { projectId }, auth.caller.uid));
-  } catch (error) {
-    log("read failed", describe(error));
-    return fail("unknown");
-  }
-}
-
-export async function POST(request: Request): Promise<Response> {
-  const auth = await authenticateRequest(request, log);
-  if (!auth.ok) return fail(auth.code);
-
-  // Hard cap on the raw body: refuse a declared oversize body before reading it, and check the
-  // real size too (the header can be missing or wrong).
-  if (Number(request.headers.get("content-length") ?? 0) > BRIEF_MAX_BODY_BYTES) {
-    return fail("invalid_request");
-  }
-  let raw: unknown;
-  try {
-    const text = await request.text();
-    if (new TextEncoder().encode(text).length > BRIEF_MAX_BODY_BYTES) {
-      return fail("invalid_request");
-    }
-    raw = JSON.parse(text);
-  } catch {
-    return fail("invalid_request");
-  }
-  const body = parseBriefSaveBody(raw);
-  if (!body) return fail("invalid_request");
-
-  try {
-    const result = await saveBrief(auth.store, {
-      ref: { projectId: body.projectId },
-      uid: auth.caller.uid,
-      name: auth.caller.name,
-      input: body.input,
-      now: Date.now(),
-    });
-    if (!result.ok) log("save refused", { code: result.code });
-    return json(result);
-  } catch (error) {
-    log("save failed", describe(error));
-    return fail("unknown");
-  }
+export async function POST(): Promise<Response> {
+  return notFound();
 }

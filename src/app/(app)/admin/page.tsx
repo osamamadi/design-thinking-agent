@@ -1,6 +1,9 @@
-import { AdminWorkshopsScreen } from "./AdminWorkshopsScreen";
+import { redirect } from "next/navigation";
+import { DEFAULT_WORKSHOP_ID } from "@/lib/flow/default-workshop";
 
-// Client shell under the (app) layout; data only through the role-checked /api/admin routes.
+// The admin lands straight in the one default workshop (docs/simplify-contract.md, Track A).
+// DISABLED (docs/DISABLED-FEATURES.md): the workshop list (<AdminWorkshopsScreen /> from
+// "./AdminWorkshopsScreen", with the "new workshop" form). Render it again to bring it back.
 export default function AdminPage() {
-  return <AdminWorkshopsScreen />;
+  redirect(`/admin/workshops/${DEFAULT_WORKSHOP_ID}`);
 }

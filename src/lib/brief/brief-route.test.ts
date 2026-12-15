@@ -21,7 +21,7 @@ vi.mock("@/lib/firebase/admin", () => ({
 }));
 vi.mock("@/lib/data/admin-store", () => ({ createAdminStore: () => mocks.store }));
 
-const route = await import("@/app/api/brief/route");
+const route = await import("@/app/api/brief/brief-handlers");
 
 let store: MemoryStore;
 beforeEach(() => {

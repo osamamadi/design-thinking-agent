@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { he } from "@/i18n/he";
 import type { AdminWorkshopSummary, LoadStatus, WorkshopStatus } from "@/lib/types";
-import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
@@ -12,6 +10,7 @@ import { textDir } from "@/components/ui/bidi";
 import { cx } from "@/components/ui/cx";
 import { longDate } from "@/components/shell/dates";
 import { CodeWithCopy, StatusBadge } from "./bits";
+import { WorkshopStatusControl } from "./WorkshopStatusControl";
 
 export interface WorkshopListProps {
   status: LoadStatus;
@@ -88,29 +87,8 @@ function WorkshopRow({
   rowError,
   onSetStatus,
 }: WorkshopListProps & { workshop: AdminWorkshopSummary }) {
-  const [confirming, setConfirming] = useState(false);
   const pending = pendingId === w.id;
   const error = rowError?.id === w.id ? rowError.message : null;
-  const questionId = useId();
-  const groupRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  // Set by Cancel / Esc so focus goes back to "Close" (not on first render).
-  const returnFocus = useRef(false);
-
-  useEffect(() => {
-    if (confirming) {
-      groupRef.current?.focus();
-    } else if (returnFocus.current) {
-      returnFocus.current = false;
-      closeRef.current?.focus();
-    }
-  }, [confirming]);
-
-  function cancel() {
-    if (pending) return;
-    returnFocus.current = true;
-    setConfirming(false);
-  }
 
   return (
     <li className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-paper/60">
@@ -136,63 +114,13 @@ function WorkshopRow({
         <CodeWithCopy code={w.joinCode} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {w.status === "open" && confirming ? (
-          // Focus lands on the group so its name and question are read; Esc cancels.
-          <div
-            ref={groupRef}
-            role="group"
-            tabIndex={-1}
-            aria-label={he.admin.closeConfirmLabel(w.name)}
-            aria-describedby={questionId}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                e.stopPropagation();
-                cancel();
-              }
-            }}
-            className="flex flex-wrap items-center gap-2 rounded-md bg-danger-soft px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <p id={questionId} className="text-sm text-ink">
-              {he.admin.closeConfirm}
-            </p>
-            <Button
-              variant="primary"
-              loading={pending}
-              loadingLabel={he.admin.closing}
-              onClick={() => onSetStatus(w.id, "closed")}
-            >
-              {he.admin.closeDo}
-            </Button>
-            <Button variant="ghost" disabled={pending} onClick={cancel}>
-              {he.admin.cancel}
-            </Button>
-          </div>
-        ) : w.status === "open" ? (
-          <Button
-            ref={closeRef}
-            variant="ghost"
-            className="-ms-4 text-muted"
-            onClick={() => setConfirming(true)}
-          >
-            {he.admin.close}
-          </Button>
-        ) : (
-          <Button
-            variant="secondary"
-            loading={pending}
-            loadingLabel={he.admin.reopening}
-            onClick={() => onSetStatus(w.id, "open")}
-          >
-            {he.admin.reopen}
-          </Button>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
-        )}
-      </div>
+      <WorkshopStatusControl
+        name={w.name}
+        status={w.status}
+        pending={pending}
+        error={error}
+        onSetStatus={(next) => onSetStatus(w.id, next)}
+      />
     </li>
   );
 }

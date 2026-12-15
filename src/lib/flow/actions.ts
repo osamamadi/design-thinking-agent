@@ -14,7 +14,7 @@ import { createTeamMembership } from "@/lib/data/team-membership";
 import { createTeamRepository, type TeamResult } from "@/lib/data/teams";
 import { throttled, throttleKeys } from "@/lib/data/throttle";
 import { createUserRepository } from "@/lib/data/users";
-import { createWorkshopRepository } from "@/lib/data/workshops";
+import { createWorkshopRepository, ensureDefaultWorkshop } from "@/lib/data/workshops";
 import type {
   ConsentResult,
   FlowErrorCode,
@@ -52,6 +52,25 @@ export async function saveConsent(
   return { ok: true };
 }
 
+/**
+ * POST /api/session for a student (also an admin viewing as a student): makes sure the default
+ * workshop exists and points `activeWorkshop` at it, ALWAYS, also when the old value is a test
+ * workshop. Every server lookup of "my team" (rooms, team actions, questionnaire) goes through
+ * `activeWorkshop`, so a leftover room in an old workshop is never picked. Real admins: untouched.
+ */
+export async function enterDefaultWorkshop(
+  deps: FlowDeps,
+  caller: Caller,
+): Promise<{ id: string; name: string } | null> {
+  if (caller.role !== "student") return null;
+  const now = (deps.now ?? Date.now)();
+  const workshop = await ensureDefaultWorkshop(deps.store, now);
+  const active = { id: workshop.id, name: workshop.name };
+  await createUserRepository(deps.store).setActiveWorkshop(caller.uid, active);
+  return active;
+}
+
+/** DISABLED (docs/DISABLED-FEATURES.md): kept for when join codes return; no route calls it. */
 export async function joinWorkshop(
   deps: FlowDeps,
   caller: Caller,

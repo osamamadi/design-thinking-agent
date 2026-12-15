@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { subscribeMyTeams, subscribeProject } from "@/lib/data/client";
+import { teamInDefaultWorkshop } from "@/lib/flow/default-workshop";
 import type { LoadStatus, Project, Team, UseProjectResult, UseTeamResult } from "@/lib/types";
-import { useAuth, useFirebaseUser } from "./auth";
+import { useFirebaseUser } from "./auth";
 
 interface Keyed<T> {
   key: string;
@@ -12,12 +13,12 @@ interface Keyed<T> {
 }
 
 /**
- * Live team of the signed-in student in their active workshop (`null` = none yet).
- * Listens to `teams where memberIds array-contains uid` and picks the active workshop's team.
+ * Live team of the signed-in student in the default workshop (`null` = none yet).
+ * Listens to `teams where memberIds array-contains uid` and picks the DEFAULT workshop's team, so
+ * a leftover room in an old test workshop is never picked (docs/simplify-contract.md, Track A).
  */
 export function useMyTeam(): UseTeamResult {
   const uid = useFirebaseUser()?.uid ?? null;
-  const workshopId = useAuth().user?.activeWorkshop?.id ?? null;
   const [state, setState] = useState<Keyed<Team[]> | null>(null);
 
   useEffect(() => {
@@ -33,8 +34,7 @@ export function useMyTeam(): UseTeamResult {
   }, [uid]);
 
   if (!uid || state?.key !== uid) return { status: "loading", team: null };
-  const team = workshopId ? (state.data.find((t) => t.workshopId === workshopId) ?? null) : null;
-  return { status: state.status, team };
+  return { status: state.status, team: teamInDefaultWorkshop(state.data) };
 }
 
 /** Live project doc (`null` while loading, or when it does not exist / is not readable). */

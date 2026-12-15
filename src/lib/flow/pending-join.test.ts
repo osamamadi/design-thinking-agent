@@ -105,17 +105,18 @@ describe("join-screen hold + flow step", () => {
     researchConsent: { agreed: true, at: 1 },
     activeWorkshop: { id: "w1", name: "W" },
   };
-  const step = (pendingJoin: boolean, hasTeam = false) =>
-    flowStep({ user, sessionChecked: true, teamStatus: "ready", hasTeam, pendingJoin }).step;
+  // DISABLED (docs/DISABLED-FEATURES.md): a pending link no longer changes the flow step.
+  const step = (hasTeam: boolean) =>
+    flowStep({ user, sessionChecked: true, teamStatus: "ready", hasTeam }).step;
 
-  it("a pending link sends a student with a workshop but no room to /join, never one in a room", () => {
+  it("a pending link is stored, but the flow stays on /team (join links are disabled)", () => {
     const storage = memoryStorage();
     expect(pendingJoinActive("w1", T0, storage)).toBe(false);
     expect(step(false)).toBe("team");
     savePendingJoin("123456", T0, storage);
     expect(pendingJoinActive("w1", T0, storage)).toBe(true);
-    expect(step(true)).toBe("workshop");
-    expect(step(true, true)).toBe("ready");
+    expect(step(false)).toBe("team");
+    expect(step(true)).toBe("ready");
   });
 
   it("the hold applies only while a holder is mounted and the workshop is unchanged", () => {

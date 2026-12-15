@@ -31,9 +31,10 @@ export function WorkshopTeamSection(props: WorkshopTeamSectionProps) {
   const { workshop, team, status, myUid, onRetry, onSetPassword, onLeave } = props;
   return (
     <SettingsSection title={he.settings.workshopTitle}>
-      {!workshop ? (
-        <Empty text={he.settings.noWorkshop} href="/join" cta={he.settings.noWorkshopCta} />
-      ) : status === "loading" ? (
+      {/* DISABLED (docs/DISABLED-FEATURES.md): with no workshop this showed
+          <Empty text={he.settings.noWorkshop} href="/join" cta={he.settings.noWorkshopCta} />.
+          The server now sets the default workshop on sign-in, so "none" only means "not yet". */}
+      {!workshop || status === "loading" ? (
         <LoadingRegion label={he.common.loading} className="flex flex-col gap-3">
           <Skeleton className="h-5 w-48" />
           <Skeleton className="h-5 w-40" />

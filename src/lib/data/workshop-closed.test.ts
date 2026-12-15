@@ -27,7 +27,7 @@ vi.mock("@/lib/firebase/admin", () => ({
 vi.mock("@/lib/data/admin-store", () => ({ createAdminStore: () => mocks.store }));
 
 const stageRoute = await import("@/app/api/stage/route");
-const briefRoute = await import("@/app/api/brief/route");
+const briefRoute = await import("@/app/api/brief/brief-handlers");
 const workshopRoute = await import("@/app/api/admin/workshops/[id]/route");
 
 const NOW = Date.UTC(2026, 11, 6, 10);

@@ -14,3 +14,4 @@
 - [Local e2e gotchas](e2e-local-gotchas.md) — browser pane popup sign-in fails (use __dtaE2E), *.localhost per account, hidden-tab cards, 45 s JS limit
 - [Closed workshop + questionnaire](closed-workshop-and-questionnaire.md) — closed check in tx, admin exempt; all-items rule; wide export; /dev layout guard; contrast recipe
 - [Rooms gotchas](rooms-gotchas.md) — no unicode escapes via tooling; pure code/password-format; BodyError; fake hasher in tests; throttle up-front; pending join
+- [Default workshop simplification](simplify-default-workshop.md) — session forces activeWorkshop=default; unhook routes via sibling handler file + 404 route

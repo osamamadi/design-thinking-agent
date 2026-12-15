@@ -1,13 +1,8 @@
-import { Suspense } from "react";
-import { he } from "@/i18n/he";
-import { JoinLink } from "./JoinLink";
+import { redirect } from "next/navigation";
 
-// /join/<code>: the link a lecturer shares. The client part reads the segment with useParams,
-// so it sits inside Suspense (cacheComponents: runtime params must not block the static shell).
+// DISABLED (docs/DISABLED-FEATURES.md): join links (/join/<code>) are not used any more; an old
+// link lands in the app. To turn it back on, restore the Suspense + <JoinLink /> page from git
+// (commit 455a0e4: src/app/(flow)/join/[code]/page.tsx).
 export default function JoinLinkPage() {
-  return (
-    <Suspense fallback={<p role="status">{he.join.link.opening}</p>}>
-      <JoinLink />
-    </Suspense>
-  );
+  redirect("/");
 }

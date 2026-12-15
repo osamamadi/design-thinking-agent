@@ -13,17 +13,22 @@ import { ProgressSummary } from "@/components/home/ProgressSummary";
 import { TeamProjectCard } from "@/components/home/TeamProjectCard";
 import { InviteNote } from "@/components/team/InviteNote";
 
-/** Students only: an admin opening `/` is replaced to /admin (the admin has no home page). */
+/**
+ * Nobody stays on `/`: an admin is replaced to /admin, a student to /chat (AppFrame only renders
+ * this page for a student whose flow step is "ready", i.e. who has a team; docs/simplify-contract.md).
+ */
 export function HomeScreen() {
   const { user } = useAuth();
   const router = useRouter();
   const admin = user?.role === "admin";
-  // Until the role is known (or while an admin is being sent away) only the loading state shows.
-  const student = !!user && !admin;
+  // DISABLED (docs/DISABLED-FEATURES.md): the student home (<StudentHome />) is not shown any
+  // more; set `student` back to `!!user && !admin` and drop the /chat redirect to bring it back.
+  const student = false;
 
   useEffect(() => {
-    if (admin) router.replace("/admin");
-  }, [admin, router]);
+    if (!user) return;
+    router.replace(admin ? "/admin" : "/chat");
+  }, [user, admin, router]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">

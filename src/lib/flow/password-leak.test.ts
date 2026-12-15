@@ -26,7 +26,7 @@ vi.mock("@/lib/data/admin-store", () => ({ createAdminStore: () => mocks.store }
 
 const roomsRoute = await import("@/app/api/rooms/route");
 const teamRoute = await import("@/app/api/team/route");
-const joinRoute = await import("@/app/api/workshop/join/route");
+const joinRoute = await import("@/app/api/workshop/join/join-handler");
 const consentRoute = await import("@/app/api/consent/route");
 const sessionRoute = await import("@/app/api/session/route");
 const passwordRoute = await import("@/app/api/admin/teams/[id]/password/route");

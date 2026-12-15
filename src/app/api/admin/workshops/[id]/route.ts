@@ -4,7 +4,8 @@
 import { parseWorkshopStatusBody } from "@/lib/admin/access";
 import { handleAdminRoute, idParam, readJson } from "@/lib/admin/server";
 import { buildWorkshopDetail } from "@/lib/admin/views";
-import { createWorkshopRepository } from "@/lib/data/workshops";
+import { createWorkshopRepository, ensureDefaultWorkshop } from "@/lib/data/workshops";
+import { DEFAULT_WORKSHOP_ID } from "@/lib/flow/default-workshop";
 
 // No `runtime` export: it is rejected with cacheComponents, and Node.js is already the default.
 
@@ -13,6 +14,8 @@ type Context = { params: Promise<{ id: string }> };
 export async function GET(request: Request, { params }: Context): Promise<Response> {
   return handleAdminRoute(request, "workshops/[id]", async ({ store }) => {
     const id = await idParam(params);
+    // The admin lands here from /admin before any student signed in: create it when missing.
+    if (id === DEFAULT_WORKSHOP_ID) await ensureDefaultWorkshop(store, Date.now());
     const detail = id ? await buildWorkshopDetail(store, id) : null;
     return detail ? { ok: true, ...detail } : { ok: false, code: "not_found" };
   });

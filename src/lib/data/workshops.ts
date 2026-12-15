@@ -3,6 +3,8 @@
 // Closing / reopening also writes `workshopClosed` on every team of the workshop, so the students'
 // team listener moves them to the end screen and the server refuses chat, stage moves and brief
 // saves (docs/must-list-contract.md A2).
+import { he } from "@/i18n/he";
+import { DEFAULT_WORKSHOP_ID } from "@/lib/flow/default-workshop";
 import { newId } from "@/lib/ids";
 import type { Project, Workshop, WorkshopStatus } from "@/lib/types";
 import {
@@ -112,6 +114,27 @@ export function createWorkshopRepository(
     },
   };
   return repo;
+}
+
+/**
+ * The one default workshop (docs/simplify-contract.md, Track A): read it, or create it when it is
+ * missing. Create-if-absent, so two first sign-ins at once cannot overwrite each other (nor an
+ * admin's close). It has NO join code and no joinCodes/{code} doc: nobody joins by code any more
+ * (toWorkshop reads the missing code as "").
+ */
+export async function ensureDefaultWorkshop(store: DocStore, now: number): Promise<Workshop> {
+  const path = paths.workshop(DEFAULT_WORKSHOP_ID);
+  const existing = await store.get(path);
+  if (existing) return toWorkshop(DEFAULT_WORKSHOP_ID, existing);
+  const doc = {
+    name: he.admin.defaultWorkshopName,
+    status: "open",
+    createdBy: "system",
+    createdAt: now,
+  };
+  if (await store.create(path, doc)) return toWorkshop(DEFAULT_WORKSHOP_ID, doc);
+  // Lost the race: someone else created it in between.
+  return toWorkshop(DEFAULT_WORKSHOP_ID, (await store.get(path)) ?? doc);
 }
 
 /**

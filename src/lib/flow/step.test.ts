@@ -8,7 +8,12 @@ const student = {
   researchConsent: { agreed: true, at: 1 },
   activeWorkshop: { id: "w1", name: "W" },
 };
-const base: FlowStepInput = { user: student, sessionChecked: true, teamStatus: "ready", hasTeam: true };
+const base: FlowStepInput = {
+  user: student,
+  sessionChecked: true,
+  teamStatus: "ready",
+  hasTeam: true,
+};
 
 describe("flowStep with a closed workshop", () => {
   it("sends a student with a team to the end screen", () => {
@@ -16,7 +21,10 @@ describe("flowStep with a closed workshop", () => {
   });
 
   it("returns to ready when the workshop is open (missing = open)", () => {
-    expect(flowStep({ ...base, workshopClosed: false })).toEqual({ status: "ready", step: "ready" });
+    expect(flowStep({ ...base, workshopClosed: false })).toEqual({
+      status: "ready",
+      step: "ready",
+    });
     expect(flowStep(base)).toEqual({ status: "ready", step: "ready" });
   });
 
@@ -34,9 +42,6 @@ describe("flowStep with a closed workshop", () => {
       status: "loading",
       step: "team",
     });
-    expect(
-      flowStep({ ...base, user: { ...student, activeWorkshop: null }, workshopClosed: true }).step,
-    ).toBe("workshop");
     expect(
       flowStep({ ...base, user: { ...student, researchConsent: null }, workshopClosed: true }).step,
     ).toBe("consent");

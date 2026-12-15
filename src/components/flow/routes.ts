@@ -10,18 +10,20 @@ import type { FlowStep } from "@/lib/types";
 /** The student-flow screens, in order (docs/phase-3-contract.md, "Routes and UI"). */
 export type FlowScreen = Exclude<FlowStep, "ready">;
 
-export const FLOW_ORDER: readonly FlowScreen[] = ["consent", "workshop", "team"];
+// DISABLED (docs/DISABLED-FEATURES.md): "workshop" (/join) left the trail; to bring it back,
+// restore ["consent", "workshop", "team"].
+export const FLOW_ORDER: readonly FlowScreen[] = ["consent", "team"];
 
 export const FLOW_PATH: Record<FlowScreen, string> = {
   consent: "/consent",
-  workshop: "/join",
+  workshop: "/join", // unreachable: flowStep never returns "workshop", /join redirects to /
   team: "/team",
   end: "/end",
 };
 
-/** Where a student at `step` belongs; "ready" = the app home. */
+/** Where a student at `step` belongs; "ready" = the team chat (students never see the home page). */
 export function pathForStep(step: FlowStep): string {
-  return step === "ready" ? "/" : FLOW_PATH[step];
+  return step === "ready" ? "/chat" : FLOW_PATH[step];
 }
 
 /**

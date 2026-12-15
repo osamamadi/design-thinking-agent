@@ -695,6 +695,8 @@ export const he = {
   },
   admin: {
     title: "ניהול הסדנאות",
+    /** Name of the one default workshop the server creates (src/lib/data/workshops.ts). */
+    defaultWorkshopName: "סדנת Design Thinking",
     workshopsLabel: "רשימת הסדנאות",
     allWorkshops: "כל הסדנאות",
     backToWorkshop: "חזרה לסדנה",

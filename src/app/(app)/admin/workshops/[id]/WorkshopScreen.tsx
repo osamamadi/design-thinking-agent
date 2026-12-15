@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { he } from "@/i18n/he";
-import type { AdminResult, ExportFile } from "@/lib/types";
+import type { AdminResult, ExportFile, WorkshopStatus } from "@/lib/types";
 import { useAdminActions, useAdminWorkshop } from "@/lib/hooks";
 import { useRefreshTracker } from "@/components/admin/AdminPage";
 import type { MemberActionsProps } from "@/components/admin/RoomMembers";
@@ -22,7 +22,10 @@ export function WorkshopScreen() {
 
 function Workshop({ id }: { id: string }) {
   const { status, error, data, refresh } = useAdminWorkshop(id);
-  const { downloadExport, moveMember, removeMember, resetRoomPassword } = useAdminActions();
+  const { downloadExport, moveMember, removeMember, resetRoomPassword, setWorkshopStatus } =
+    useAdminActions();
+  const [statusPending, setStatusPending] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const tracker = useRefreshTracker(data, error, refresh);
   const [exporting, setExporting] = useState<ExportFile | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -88,8 +91,23 @@ function Workshop({ id }: { id: string }) {
     return adminErrorText(result.code);
   };
 
+  // Close / reopen (the same PATCH the workshop list used); the list refresh shows the new status.
+  const onSetStatus = async (next: WorkshopStatus) => {
+    setStatusPending(true);
+    setStatusError(null);
+    const result = await setWorkshopStatus(id, next);
+    if (result.ok) refresh();
+    else setStatusError(he.admin.statusError);
+    setStatusPending(false);
+  };
+
   return (
     <WorkshopView
+      statusControl={{
+        pending: statusPending,
+        error: statusError,
+        onSetStatus: (next) => void onSetStatus(next),
+      }}
       status={status}
       error={error}
       data={data}

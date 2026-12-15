@@ -186,18 +186,21 @@ describe("team action", () => {
 
 describe("flowStep", () => {
   const base = { sessionChecked: true, teamStatus: "ready" as const, hasTeam: false };
-  const user = { role: "student" as const, researchConsent: null, activeWorkshop: null };
+  const user = { role: "student" as const, researchConsent: null };
 
-  it("walks consent -> workshop -> team -> ready; admin is always ready", () => {
+  it("walks consent -> team -> ready (no workshop step); admin is always ready", () => {
     expect(flowStep({ ...base, user: null }).status).toBe("loading");
     expect(flowStep({ ...base, user }).step).toBe("consent");
     expect(flowStep({ ...base, sessionChecked: false, user }).status).toBe("loading");
     const consented = { ...user, researchConsent: { agreed: false, at: 1 } };
-    expect(flowStep({ ...base, user: consented }).step).toBe("workshop");
-    const inWorkshop = { ...consented, activeWorkshop: { id: "w1", name: "W" } };
-    expect(flowStep({ ...base, user: inWorkshop })).toEqual({ status: "ready", step: "team" });
-    expect(flowStep({ ...base, teamStatus: "loading", user: inWorkshop }).status).toBe("loading");
-    expect(flowStep({ ...base, hasTeam: true, user: inWorkshop })).toEqual({
+    expect(flowStep({ ...base, user: consented })).toEqual({ status: "ready", step: "team" });
+    // The rooms list waits for /api/session (it creates the default workshop).
+    expect(flowStep({ ...base, sessionChecked: false, user: consented })).toEqual({
+      status: "loading",
+      step: "team",
+    });
+    expect(flowStep({ ...base, teamStatus: "loading", user: consented }).status).toBe("loading");
+    expect(flowStep({ ...base, hasTeam: true, user: consented })).toEqual({
       status: "ready",
       step: "ready",
     });
