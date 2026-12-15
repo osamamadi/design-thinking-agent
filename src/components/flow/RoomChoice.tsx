@@ -16,7 +16,10 @@ export interface RoomChoiceProps {
 }
 
 /**
- * /team opens here: open a new room, or join one a teammate already opened. Two rows in one
+ * NOT USED on /team any more (docs/simplify-contract.md, Track C): the rooms list now carries the
+ * "new room" button itself. Kept for the dev showcase (/dev/flow) and in case the choice returns.
+ *
+ * /team used to open here: open a new room, or join one a teammate already opened. Two rows in one
  * sheet, same weight. The tiles reuse the screen's objects: the yellow note (something new) and
  * the lock tile that every room row carries.
  */

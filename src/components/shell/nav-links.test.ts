@@ -15,7 +15,12 @@ describe("nav links", () => {
     expect(items[0].prefix).toBe(true);
   });
 
-  it("student: home, project, settings (unchanged)", () => {
-    expect(itemsFor("student").map((i) => i.href)).toEqual(["/", "/chat", "/settings"]);
+  it("student: home, project, the tutorial replay, settings", () => {
+    expect(itemsFor("student").map((i) => i.href)).toEqual([
+      "/",
+      "/chat",
+      "/how-it-works",
+      "/settings",
+    ]);
   });
 });

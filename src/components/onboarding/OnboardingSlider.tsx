@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { AnimatePresence, motion, type PanInfo } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 import { he } from "@/i18n/he";
+import { tutorial } from "@/i18n/tutorial.he";
 import { docDir, inlineSign, slide } from "@/components/motion";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -13,7 +14,13 @@ import { Slide } from "./Slide";
 import { slideIllustrations, slideTints } from "./illustrations";
 
 export interface OnboardingSliderProps {
-  /** Called by both Skip and Start. */
+  /**
+   * "first": the first-time tutorial (Skip + "start", the caller saves `onboardingCompleted`).
+   * "replay": opened again from the app; nothing is saved, the last button goes back to the chat
+   * and Escape closes it (the screen around it supplies its own header and close icon).
+   */
+  mode?: "first" | "replay";
+  /** first: Skip and Start. replay: the last button and Escape. */
   onComplete: () => void;
   completing?: boolean;
   error?: string | null;
@@ -21,12 +28,19 @@ export interface OnboardingSliderProps {
 
 const SWIPE_PX = 60;
 
+/** A modal (the shell drawer, a dialog) owns the keyboard while it is open. */
+function modalOpen() {
+  return document.querySelector('[aria-modal="true"]') !== null;
+}
+
 /**
  * Swipe/drag on touch, arrows + dots on desktop, arrow keys (reading-direction aware).
  * "Next" travels toward the inline end, which is LEFT in RTL.
  */
-export function OnboardingSlider({ onComplete, completing, error }: OnboardingSliderProps) {
-  const slides = he.onboarding.slides;
+export function OnboardingSlider(props: OnboardingSliderProps) {
+  const { mode = "first", onComplete, completing, error } = props;
+  const replay = mode === "replay";
+  const slides = tutorial.slides;
   const total = slides.length;
   const [[index, direction], setPos] = useState<[number, number]>([0, 0]);
   const baseId = useId();
@@ -41,11 +55,21 @@ export function OnboardingSlider({ onComplete, completing, error }: OnboardingSl
     [total],
   );
 
-  // Arrow keys anywhere on the page (the slider is the whole screen). In RTL, ArrowLeft moves forward.
+  // Arrow keys anywhere on the page (the slider is the screen's content). In RTL, ArrowLeft moves
+  // forward. Replay: Escape closes.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || modalOpen()) return;
+      if (replay && e.key === "Escape") {
+        e.preventDefault();
+        onComplete();
+        return;
+      }
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, [contenteditable]"))
+      if (
+        e.target instanceof HTMLElement &&
+        e.target.closest("input, textarea, select, [contenteditable]")
+      )
         return;
       e.preventDefault();
       const forward = (e.key === "ArrowRight") === (dir === "ltr");
@@ -56,7 +80,7 @@ export function OnboardingSlider({ onComplete, completing, error }: OnboardingSl
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [dir, total]);
+  }, [dir, total, replay, onComplete]);
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
     // Positive = dragged toward the inline end (left in RTL) = back, like swiping right in LTR.
@@ -72,20 +96,25 @@ export function OnboardingSlider({ onComplete, completing, error }: OnboardingSl
   return (
     <section
       aria-roledescription="carousel"
-      aria-label={he.onboarding.regionLabel}
-      className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-4 pb-6 pt-4 sm:px-8"
+      aria-label={tutorial.regionLabel}
+      className={cx(
+        "mx-auto flex w-full max-w-5xl flex-col px-4 pb-6 sm:px-8",
+        replay ? "min-h-0 flex-1 pt-2" : "min-h-dvh pt-4",
+      )}
     >
-      <header className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <Logo className="size-8" />
-          <bdi>{he.app.name}</bdi>
-        </span>
-        {!last && (
-          <Button variant="ghost" onClick={onComplete} disabled={completing}>
-            {he.onboarding.skip}
-          </Button>
-        )}
-      </header>
+      {!replay && (
+        <header className="flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <Logo className="size-8" />
+            <bdi>{he.app.name}</bdi>
+          </span>
+          {!last && (
+            <Button variant="ghost" onClick={onComplete} disabled={completing}>
+              {tutorial.skip}
+            </Button>
+          )}
+        </header>
+      )}
 
       <div className="relative flex flex-1 items-center overflow-hidden py-6" aria-live="polite">
         <AnimatePresence initial={false} custom={direction} mode="popLayout">
@@ -110,7 +139,7 @@ export function OnboardingSlider({ onComplete, completing, error }: OnboardingSl
               body={s.body}
               illustration={<Illustration />}
               tint={slideTints[index]}
-              positionLabel={he.onboarding.slideOf(index + 1, total)}
+              positionLabel={tutorial.slideOf(index + 1, total)}
               headingId={`${baseId}-h`}
             />
           </motion.div>
@@ -125,7 +154,7 @@ export function OnboardingSlider({ onComplete, completing, error }: OnboardingSl
 
       <footer className="flex items-center justify-between gap-2 sm:gap-4">
         <IconButton
-          aria-label={he.onboarding.prev}
+          aria-label={tutorial.prev}
           onClick={() => go(index - 1)}
           disabled={index === 0}
           className="max-sm:hidden"
@@ -138,15 +167,16 @@ export function OnboardingSlider({ onComplete, completing, error }: OnboardingSl
             <button
               key={i}
               type="button"
-              aria-label={he.onboarding.goTo(i + 1)}
+              aria-label={tutorial.goTo(i + 1)}
               aria-current={i === index ? "step" : undefined}
               onClick={() => go(i)}
+              // 7 dots: 28px each below sm (fits 375px beside the button), 44px from sm.
               className="grid h-11 w-7 place-items-center rounded-full sm:w-11"
             >
               <span
                 aria-hidden
                 className={cx(
-                  "block h-2.5 rounded-full transition-all duration-300",
+                  "block h-2.5 rounded-full transition-all duration-300 motion-reduce:transition-none",
                   i === index ? "w-7 bg-primary" : "w-2.5 bg-line hover:bg-faint",
                 )}
               />
@@ -159,13 +189,13 @@ export function OnboardingSlider({ onComplete, completing, error }: OnboardingSl
             size="lg"
             onClick={onComplete}
             loading={completing}
-            loadingLabel={he.onboarding.saving}
+            loadingLabel={tutorial.saving}
           >
-            {he.onboarding.start}
+            {replay ? tutorial.replay.backToChat : tutorial.start}
           </Button>
         ) : (
           <Button size="lg" variant="secondary" onClick={() => go(index + 1)}>
-            {he.onboarding.next}
+            {tutorial.next}
             <ChevronRight aria-hidden className="size-5 rtl:-scale-x-100" />
           </Button>
         )}

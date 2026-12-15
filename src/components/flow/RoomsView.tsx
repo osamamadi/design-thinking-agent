@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { CircleAlert, Plus, RefreshCw } from "lucide-react";
 import { he } from "@/i18n/he";
+import { roomsText } from "@/i18n/tutorial.he";
 import type { LoadStatus, RoomSummary } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -13,7 +14,8 @@ import type { Lockout } from "./Lockout";
 import { RoomRow, type RoomJoinError } from "./RoomRow";
 
 export interface RoomsViewProps {
-  workshopName: string;
+  /** Unused since every student is in the one default workshop (kept for the dev showcase). */
+  workshopName?: string;
   status: LoadStatus;
   rooms: RoomSummary[];
   /** A background refresh failed: the last list stays, a quiet line says so. */
@@ -31,31 +33,60 @@ export interface RoomsViewProps {
   onEdit: () => void;
   /** Screen-level notice (the room is gone, the workshop closed). */
   notice: string | null;
-  /** From the empty state: no rooms yet, open the first one. */
+  /** "New room" on top of the list (and the empty state's action): opens the create form. */
   onNewRoom: () => void;
-  /** Back to the choice (open a new room / join one). */
-  onBack: () => void;
+  /** Only the dev showcase still has a choice screen to go back to; /team does not. */
+  onBack?: () => void;
+  /** Came back from the create form: move focus to the title (not on first load). */
+  focusTitle?: boolean;
 }
 
-/** /team "join a room": the workshop's rooms as one sheet of rows; tap one to type its password. */
+/**
+ * /team: the rooms as one sheet of rows, with "new room" right under the title (never at the end
+ * of a long list). Tap a room to type its password inline. No separate "new or join" screen.
+ */
 export function RoomsView(props: RoomsViewProps) {
-  const { workshopName, status, rooms, stale, onRefresh, notice, onNewRoom, onBack } = props;
+  const { status, rooms, stale, onRefresh, notice, onNewRoom, onBack, focusTitle } = props;
   const title = useRef<HTMLHeadingElement>(null);
-  // Arrived from the choice: keyboard and screen-reader users land on the new view's title.
-  useEffect(() => title.current?.focus(), []);
+  useEffect(() => {
+    if (focusTitle || onBack) title.current?.focus();
+  }, [focusTitle, onBack]);
+  const busy = props.pendingId !== null;
+  // The empty state carries its own (bigger) invitation: no second button above it.
+  const empty = status === "ready" && rooms.length === 0;
 
   return (
     <div className="flex flex-col gap-6">
-      <BackButton onClick={onBack} disabled={props.pendingId !== null} />
-      <div className="flex min-w-0 flex-col gap-2">
-        <h1
-          ref={title}
-          tabIndex={-1}
-          className="text-2xl font-bold leading-tight text-ink focus:outline-none"
-        >
-          {he.team.joinTitle}
-        </h1>
-        <p className="max-w-prose text-muted">{he.team.joinBody(workshopName)}</p>
+      {onBack && <BackButton onClick={onBack} disabled={busy} />}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-2">
+          <h1
+            ref={title}
+            tabIndex={-1}
+            className="text-2xl font-bold leading-tight text-ink focus:outline-none"
+          >
+            {roomsText.title}
+          </h1>
+          <p className="max-w-prose text-muted text-pretty">{roomsText.body}</p>
+        </div>
+        {!empty && (
+          <Button
+            variant="secondary"
+            size="lg"
+            onClick={onNewRoom}
+            disabled={busy}
+            className="shrink-0 self-start ps-3 sm:self-auto"
+          >
+            {/* The yellow note = something new (same tile the create screens use). */}
+            <span
+              aria-hidden
+              className="grid size-7 place-items-center rounded-xs bg-note text-on-note shadow-note motion-safe:-rotate-3"
+            >
+              <Plus className="size-4" strokeWidth={2.75} />
+            </span>
+            {roomsText.newRoom}
+          </Button>
+        )}
       </div>
 
       {notice && (
@@ -91,14 +122,14 @@ export function RoomsView(props: RoomsViewProps) {
           onRetry={onRefresh}
           className="rounded-lg border border-line"
         />
-      ) : rooms.length === 0 ? (
+      ) : empty ? (
         <EmptyState
-          title={he.team.emptyTitle}
-          body={he.team.joinEmptyBody}
+          title={roomsText.emptyTitle}
+          body={roomsText.emptyBody}
           action={
             <Button size="lg" onClick={onNewRoom}>
               <Plus aria-hidden className="size-5" />
-              {he.team.createOption}
+              {roomsText.emptyAction}
             </Button>
           }
           className="rounded-lg border-2 border-dashed border-line"
@@ -116,7 +147,7 @@ export function RoomsView(props: RoomsViewProps) {
                 open={props.openId === room.id}
                 onToggle={() => props.onOpen(props.openId === room.id ? null : room.id)}
                 pending={props.pendingId === room.id}
-                busy={props.pendingId !== null && props.pendingId !== room.id}
+                busy={busy && props.pendingId !== room.id}
                 error={props.joinError?.teamId === room.id ? props.joinError.message : null}
                 lockout={props.lockout}
                 onSubmit={(password) => props.onJoin(room.id, password)}
