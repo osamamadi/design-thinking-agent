@@ -4,6 +4,15 @@
 > Updated then for: JSON wireframes (6.3, 6.4), parallel agents (14), the questionnaire and closing a workshop (5, 9, 10).
 > Sections not mentioned there are still as of 2026-11-26; `docs/STATUS-REPORT.md` has the current state.
 >
+> **Decisions of 2026-12-14/15 (the lecturer wants it simpler, ready in 2 weeks). These override anything below that disagrees.**
+> - **No workshop code for now.** Every student lands in ONE default workshop (`workshops/default`, created by the server at sign-in); the admin manages that one workshop. Flow: sign in, tutorial (first time), consent, rooms list, team chat. The `/join` routes, the workshop list, "create workshop" and the code panel are unhooked, not deleted: see `docs/DISABLED-FEATURES.md` for every call site and how to turn them back on. Room passwords, the 4-member limit and one room per student stay.
+> - **Project Brief hidden** (two serious bugs unfixed, extra step, about 2,000 tokens per message). Not in the UI, not in the prompt. Re-enable steps and the bugs are in `docs/DISABLED-FEATURES.md`.
+> - **Cheaper companion:** exactly one model call per message (a tools-only reply gets a fixed Hebrew question), only the current stage's tools, 10 history messages to the model, thinking `LOW`, daily limit 100 replies per team, real token counts logged per call (`[usage]` log + `model_usage` event, not exported). Measurements and the before/after table: `docs/token-report.md`.
+> - **Paste detection acts:** a mostly-pasted message tells the companion to welcome the material and ask what it means to the team; pasted text is never refused. `message_sent` still records `pasted` / `pastedLength`.
+> - **Tutorial:** 7 slides, replayable at `/how-it-works` ("איך זה עובד" in the menu and the chat header).
+> - **Coming back:** signing in again or opening another browser lands in the team chat at the same stage. A "welcome back" card (stage bar, saved items, one "השלב הבא" line, what teammates saved since the last visit) opens after a new sign-in or more than 20 minutes away, built from saved data with no Gemini call; `memberSeen/{teamId}_{uid}` (server-only) stores `lastSeenAt`. Reopen from the chat header ("איפה אנחנו?").
+> - Contract for this round: `docs/simplify-contract.md`. The sections below still describe the older design (workshop codes, brief, 20 history messages, 50 replies a day, about $1.5-2 per student).
+
 > Read this file first in every new session. It explains what the project is, why it exists,
 > what the final product must do, and the decisions already made. Details per phase are in
 > `docs/phase-*.md`; the original plan (Arabic) is in `docs/PLAN.md`; conventions are in `CLAUDE.md`.

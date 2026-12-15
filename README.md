@@ -4,7 +4,27 @@ A Socratic AI companion that guides student teams through a Design Thinking work
 Next.js + Firebase (Auth + Firestore) + Gemini. The app always runs against the real Firebase project and the real
 Gemini API. Deployed on Vercel: https://design-thinking-agent.vercel.app
 
-## Where the project stands (updated 2026-11-30)
+## Where the project stands (updated 2026-12-15)
+
+**Branch `simplify-2w` (not on `master`, not pushed until the owner approves).** The lecturer wants it simpler and ready in
+2 weeks. Contract: [docs/simplify-contract.md](docs/simplify-contract.md). What changed on that branch:
+
+- **One default workshop, no workshop code.** Flow: sign in, tutorial (first time), consent, rooms list, team chat.
+  Join codes, `/join`, the workshop list and "create workshop" are unhooked, not deleted:
+  [docs/DISABLED-FEATURES.md](docs/DISABLED-FEATURES.md) lists every call site and how to turn them back on.
+- **Project Brief hidden** (UI, routes and prompt). Its two serious bugs are listed in the same file and must be fixed first.
+- **Cheaper companion:** one model call per message, stage-only tools, 10 history messages, thinking low, daily limit 100,
+  real token counts logged per call. Numbers: [docs/token-report.md](docs/token-report.md). **Real Gemini behaviour with these
+  changes is not tested yet** (the fixed Hebrew questions and the shortened prompts need a human read once the paid key exists).
+- **New tutorial** (7 slides, replay at `/how-it-works`), rooms list with a "new room" button, paste detection that tells the
+  companion, and a "welcome back" card with saved progress (`/api/presence`, `memberSeen`).
+- To test: push the branch, use the Vercel Preview URL. Preview needs the env vars ticked for Preview and the Preview domain
+  added to Firebase Auth authorized domains. Data is the same real Firebase project as production.
+- Not done yet: cognitive-forcing rating buttons, decide-first gate, collapsed suggestions (see the plan in chat / STATUS notes).
+
+The older status below (2026-11-30) is still useful for history, but parts of it are superseded by the list above.
+
+## Earlier status (2026-11-30)
 
 **Read this first if you are coming back to the project.** On 2026-11-30 all the work was merged into **`master`**
 at the owner's request, including **unfinished parts with known defects** (see "Known defects in what was released").
