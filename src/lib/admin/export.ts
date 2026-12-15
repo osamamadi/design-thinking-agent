@@ -98,6 +98,8 @@ export function consentedMessages(messages: Message[], agreed: Set<string>): Mes
 export function consentedEvents(exportTeam: ExportTeam, agreed: Set<string>): ProjectEvent[] {
   const teamAgreed = exportTeam.team.memberIds.some((uid) => agreed.has(uid));
   return exportTeam.events
+    // `model_usage` (token counts per model call) is operational, not research data: never exported.
+    .filter((e) => e.type !== "model_usage")
     .filter((e) => (e.authorUid === null ? teamAgreed : agreed.has(e.authorUid)))
     .sort((a, b) => a.at - b.at || cmp(a.id, b.id));
 }

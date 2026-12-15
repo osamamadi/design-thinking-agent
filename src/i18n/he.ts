@@ -813,6 +813,7 @@ export const he = {
       session_start: "תחילת מפגש",
       brief_saved: "תקציר הפרויקט נשמר",
       brief_origin_asked: "המלווה שאל על מקור הממצא",
+      model_usage: "שימוש במודל (מספרים בלבד)",
       wireframe_version: "גרסה חדשה של השרטוט",
       text_warning: "אזהרה על טקסט",
       questionnaire_submitted: "השאלון נשמר",

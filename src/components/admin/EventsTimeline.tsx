@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import {
   ArrowLeftRight,
   Clipboard,
+  Cpu,
   Hand,
   Lightbulb,
   MessageSquare,
@@ -39,6 +40,7 @@ const ICONS: Record<EventType, LucideIcon> = {
   artifact_saved: Save,
   brief_saved: Clipboard,
   brief_origin_asked: Lightbulb,
+  model_usage: Cpu,
   session_start: PlayCircle,
   wireframe_version: Save,
   text_warning: Hand,

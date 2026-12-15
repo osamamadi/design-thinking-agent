@@ -3,6 +3,7 @@
 // POST /api/presence reads the caller's previous visit, writes `now` at most once a minute, and
 // lists what changed in the project since then from its events (counts and kinds, never text).
 import type { Caller } from "@/lib/auth/session";
+import { DEFAULT_WORKSHOP_ID } from "@/lib/flow/default-workshop";
 import type { ArtifactType, PresenceResult, SinceItem, Team } from "@/lib/types";
 import { STAGES } from "@/lib/types";
 import { toMillis, toProjectEvent } from "./convert";
@@ -10,11 +11,8 @@ import { paths } from "./paths";
 import type { DocStore } from "./store";
 import { createTeamRepository } from "./teams";
 
-/**
- * The workshop every student is in (docs/simplify-contract.md Track A 1).
- * TODO(merge): use DEFAULT_WORKSHOP_ID from src/lib/data/workshops.ts (Track A) once merged.
- */
-export const PRESENCE_WORKSHOP_ID = "default";
+/** The workshop every student is in (docs/simplify-contract.md Track A 1). */
+export const PRESENCE_WORKSHOP_ID: string = DEFAULT_WORKSHOP_ID;
 
 /** `lastSeenAt` is rewritten at most this often (the client polls every 5 minutes). */
 export const SEEN_WRITE_GAP_MS = 60_000;
