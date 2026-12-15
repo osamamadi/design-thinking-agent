@@ -101,7 +101,7 @@ and `pathForStep("ready")` back to `"/"`.
 | `src/app/api/brief/route.ts:17-25` | `GET` and `POST` answer 404 `not_found`; real handlers in `brief-handlers.ts`. |
 | `src/app/api/brief/brief-handlers.ts:1` | The real handlers (unrouted). `brief-route.test.ts` and `workshop-closed.test.ts` import them. |
 | `src/components/admin/TeamWork.tsx:11, 23-28` | `BRIEF_SHOWN = false` hides the brief section in the admin team view. |
-| `src/app/(app)/chat/ChatScreen.tsx:7, 30, 84-91` | **NOT done by Track A (file not owned)**: `useBrief(...)` and the `brief={...}` prop on `<ChatView>` still render the brief section in the work panel, which now shows its error state because `/api/brief` is 404. Remove both (the prop is optional) to finish hiding it. |
+| `src/app/(app)/chat/ChatScreen.tsx:6, 29` | DONE at merge: `useBrief(...)` and the `brief={...}` prop on `<ChatView>` were removed (comment `DISABLED` left at line 29). To re-enable, restore both: `const brief = useBrief(projectId, project?.brief ?? null);` and the `brief={{ status, brief, based, onRetry, editHref: "/brief", myUid }}` prop. |
 
 Still shown (not changed): the "מקור המידע" (real data) column in `TeamsTable.tsx` and the source line in
 `TeamView.tsx`, both from `project.brief.qualifies`; with the brief hidden they read "no" for every team.

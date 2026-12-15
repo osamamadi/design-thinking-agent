@@ -4,7 +4,6 @@ import Link from "next/link";
 import { he } from "@/i18n/he";
 import {
   useAuth,
-  useBrief,
   useChat,
   useFlowActions,
   useMyTeam,
@@ -27,7 +26,7 @@ export function ChatScreen() {
   const chat = useChat(projectId);
   const stageActions = useStageActions(projectId);
   const { status: projectStatus, project } = useProject(team?.projectId);
-  const brief = useBrief(projectId, project?.brief ?? null);
+  // DISABLED (docs/DISABLED-FEATURES.md): the project brief (useBrief + the `brief` prop of ChatView).
   const wireframeActions = useWireframeActions(team?.projectId);
   const { leaveTeam, setRoomPassword } = useFlowActions();
   const reload = () => window.location.reload();
@@ -81,14 +80,6 @@ export function ChatScreen() {
       onLeave={leave}
       onSetPassword={setPassword}
       wireframeActions={wireframeActions}
-      brief={{
-        status: projectStatus === "loading" ? "loading" : brief.status,
-        brief: brief.brief,
-        based: project?.brief?.qualifies === true,
-        onRetry: brief.refresh,
-        editHref: "/brief",
-        myUid: user?.uid ?? null,
-      }}
     />
   );
 }

@@ -30,7 +30,7 @@ export function itemsFor(role: UserRole): Item[] {
     ];
   }
   return [
-    { href: homeHref(role), label: he.shell.home, icon: House },
+    // No "home" item for students: "/" redirects them to /chat (docs/simplify-contract.md).
     { href: "/chat", label: he.shell.project, icon: MessagesSquare },
     // The tutorial again (replay, nothing saved). Students only: the admin never sees it.
     { href: "/how-it-works", label: tutorial.link, icon: CircleQuestionMark },

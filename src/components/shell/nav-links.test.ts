@@ -15,9 +15,8 @@ describe("nav links", () => {
     expect(items[0].prefix).toBe(true);
   });
 
-  it("student: home, project, the tutorial replay, settings", () => {
+  it("student: project, the tutorial replay, settings (no home item)", () => {
     expect(itemsFor("student").map((i) => i.href)).toEqual([
-      "/",
       "/chat",
       "/how-it-works",
       "/settings",
