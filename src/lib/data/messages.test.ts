@@ -93,6 +93,7 @@ describe("completeTurn", () => {
     });
     expect(result).toEqual({
       companionMessageId: "m1_r",
+      companionText: "reply",
       xp: 3,
       unlockedBadges: ["first-answer"],
       counted: true,
